@@ -153,6 +153,7 @@ pub fn build_auth_status(user: &str) -> Value {
 fn verify_crypt_hash(password: &str, stored_hash: &str) -> bool {
     use std::ffi::{CStr, CString, c_char};
 
+    #[cfg_attr(not(target_env = "musl"), link(name = "crypt"))]
     unsafe extern "C" {
         fn crypt(phrase: *const c_char, setting: *const c_char) -> *mut c_char;
     }
