@@ -41,16 +41,44 @@ impl Default for InitOptions {
     }
 }
 
-pub fn detect_default_ssh_pubkey() -> Option<String> {
-    let home = std::env::var_os("HOME")
+fn ssh_home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)?;
-    for rel in ["id_ed25519.pub", "id_rsa.pub"] {
-        if home.join(".ssh").join(rel).is_file() {
+        .map(|h| PathBuf::from(h).join(".ssh"))
+}
+
+#[must_use]
+pub fn detect_default_ssh_pubkey() -> Option<String> {
+    let ssh_dir = ssh_home_dir()?;
+    for rel in ["linuxbox_ed25519.pub", "id_ed25519.pub", "id_rsa.pub"] {
+        if ssh_dir.join(rel).is_file() {
             return Some(format!("~/.ssh/{rel}"));
         }
     }
     None
+}
+
+fn generate_default_ed25519_pubkey() -> Option<String> {
+    let ssh_dir = ssh_home_dir()?;
+    let priv_path = ssh_dir.join("linuxbox_ed25519");
+    let pub_path = ssh_dir.join("linuxbox_ed25519.pub");
+    if pub_path.is_file() {
+        return Some("~/.ssh/linuxbox_ed25519.pub".to_string());
+    }
+    if fs::create_dir_all(&ssh_dir).is_err() {
+        return None;
+    }
+    let status = std::process::Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "linuxbox"])
+        .arg("-f")
+        .arg(&priv_path)
+        .status()
+        .ok()?;
+    if status.success() && pub_path.is_file() {
+        Some("~/.ssh/linuxbox_ed25519.pub".to_string())
+    } else {
+        None
+    }
 }
 
 fn toml_escape(s: &str) -> String {
@@ -69,8 +97,7 @@ pub fn render_init_toml(opts: &InitOptions, pubkey_path: &str, password: &str) -
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|r| format!("remote = \"{}\"\n", toml_escape(r)))
-        .unwrap_or_default();
+        .map_or_default(|r| format!("remote = \"{}\"\n", toml_escape(r)));
 
     format!(
         "# ==============================================================================\n\
@@ -142,6 +169,10 @@ swappiness = {swappiness}\n",
     )
 }
 
+/// Generates a validated `linuxbox.toml` config file in the workspace.
+///
+/// # Errors
+/// Returns an error if the target config already exists (without `--force`) or SSOT validation fails.
 pub fn run_init(root: &Path, opts: &InitOptions) -> Result<PathBuf> {
     let out_path = if opts.out.is_absolute() {
         opts.out.clone()
@@ -185,11 +216,12 @@ pub fn run_init(root: &Path, opts: &InitOptions) -> Result<PathBuf> {
 
     let pubkey_path = match &opts.ssh_pubkey {
         Some(p) => p.trim().to_string(),
-        None => detect_default_ssh_pubkey().unwrap_or_default(),
+        None => detect_default_ssh_pubkey()
+            .or_else(generate_default_ed25519_pubkey)
+            .unwrap_or_default(),
     };
     let password = match &opts.ssh_password {
         Some(pw) => pw.clone(),
-        None if !pubkey_path.is_empty() => String::new(),
         None => DEFAULTS.network.ssh_default_password.clone(),
     };
 

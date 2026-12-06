@@ -1,10 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="g_nura_browser" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1d4ed8"/>
-      <stop offset="100%" stop-color="#60a5fa"/>
+    <radialGradient id="ff_globe" cx="46%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#311068"/>
+    </radialGradient>
+    <linearGradient id="ff_flame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="48%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#dc2626"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#g_nura_browser)" stroke="#f8fafc" stroke-width="2"/>
-  <text x="32" y="39" font-family="DejaVu Sans,sans-serif" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">WEB</text>
+  <circle cx="32" cy="34" r="22" fill="url(#ff_globe)"/>
+  <path d="M51 22 C47 12, 34 6, 21 11 C12 15, 7 25, 8 36 C9 50, 21 58, 35 57 C47 56, 56 46, 56 34 C53 41, 45 45, 36 44 C26 43, 21 35, 24 27 C27 21, 35 19, 41 22 C37 15, 45 14, 51 22 Z" fill="url(#ff_flame)"/>
+  <path d="M22 14 L27 22 L17 24 Z" fill="#fef08a"/>
 </svg>

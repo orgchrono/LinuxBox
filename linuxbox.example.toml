@@ -2,7 +2,7 @@
 # LinuxBox — User Configuration (copy to linuxbox.toml to customize)
 # ==============================================================================
 
-edition = "fusion"
+edition = "linuxbox"
 board = "btv-e9-xt-mx5"
 remote = "btv-e9-nec"
 profiles = ["base-desktop", "hub-sala", "linuxtv"]
@@ -12,9 +12,9 @@ hostname = "box"
 mdns_hostname = "box.local"
 user = "box"
 ssh_port = 22
-# Recommended: configure ssh_pubkey_path (e.g. "~/.ssh/id_ed25519.pub") and clear or change ssh_password on the Box.
-ssh_password = "1"
-ssh_pubkey_path = ""
+# Recommended: authenticate with Ed25519 SSH key (~/.ssh/linuxbox_ed25519.pub); leave ssh_password empty.
+ssh_password = ""
+ssh_pubkey_path = "~/.ssh/linuxbox_ed25519.pub"
 usb_gadget_ip = "172.16.42.1"
 
 [leds]
@@ -58,7 +58,7 @@ triple_tap_window_ms = 2500
 # Theme choices for PCBox (E16): "Nura-CyberDark" | "Nura-Nordic-Blue" | "Nura-MacOS-Glass" | "winter"
 theme = "Nura-CyberDark"
 browser = "firefox-esr"
-xorg_driver = "fbdev"
+xorg_driver = "modesetting"
 audio_output = "hdmi"
 web_hub_port = 8080
 keymap_console = "us"
@@ -67,6 +67,6 @@ locale = "en_US.UTF-8"
 
 [memory]
 # Keep within 75% of physical board RAM
-zram_mb = 512
+zram_mb = 256
 zram_algo = "lz4"
-swappiness = 80
+swappiness = 30

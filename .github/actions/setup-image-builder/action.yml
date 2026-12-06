@@ -1,0 +1,34 @@
+name: Setup LinuxBox Image Builder
+description: Install Linux image build dependencies, Rust toolchain, and build linuxbox CLI
+
+runs:
+  using: composite
+  steps:
+    - name: Install Linux dependencies and cross-build tools
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          pkg-config libudev-dev device-tree-compiler dosfstools e2fsprogs \
+          jq kmod parted python3 u-boot-tools xz-utils xxd curl gzip tar
+        if apt-cache policy qemu-user-static 2>/dev/null | grep -qE "Candidate:[[:space:]]+[^(<]"; then
+          sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
+          sudo update-binfmts --enable qemu-arm || true
+        else
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-user-binfmt
+          sudo systemctl restart systemd-binfmt || true
+        fi
+
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: armv7-unknown-linux-musleabihf
+
+    - name: Cache Cargo artifacts
+      uses: Swatinem/rust-cache@v2
+
+    - name: Build linuxbox CLI and static armv7 daemon (release)
+      shell: bash
+      run: |
+        cargo build --release -p linuxbox-cli
+        ./target/release/linuxbox --config linuxbox.example.toml build-daemon --arch armv7

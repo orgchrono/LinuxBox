@@ -1,13 +1,8 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf()
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn non_test_code_lines(raw: &str) -> String {
@@ -30,21 +25,29 @@ fn rust_sources_contain_no_banned_ssot_hardcodes() {
     let banned_rust_literals = [
         "btv-e9-xt-mx5",
         "btv-e9-nec",
-        "default_value = \"fusion\"",
+        "default_value = \"linuxbox\"",
         "default_value = \".linuxbox/stage\"",
         "web_hub_port = 8080",
+        "emulator-5554",
+        "192.168.",
+        "google.com.br",
+        "127.0.0.1:5555",
     ];
 
     for dir in crates_dirs {
-        for entry in fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
+        for entry in walkdir::WalkDir::new(&dir) {
+            let entry = entry.unwrap();
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            let path = entry.path();
             if path.extension().and_then(|e| e.to_str()) != Some("rs") {
                 continue;
             }
             if path.file_name().and_then(|n| n.to_str()) == Some("defaults.rs") {
                 continue;
             }
-            let raw = fs::read_to_string(&path).unwrap();
+            let raw = fs::read_to_string(path).unwrap();
             let scanned = non_test_code_lines(&raw);
             for pat in banned_rust_literals {
                 assert!(
@@ -89,11 +92,13 @@ fn remote_keymaps_never_emit_pointer_buttons() {
 fn desktop_session_start_hides_raw_x_output_behind_splash() {
     let root = repo_root();
     let start = fs::read_to_string(root.join("assets/usr-local-bin/start-desktop")).unwrap();
-    assert!(start.contains("linuxbox-daemon splash"), "start-desktop must show the loading splash");
+    assert!(start.contains("linuxbox-splash"), "start-desktop must prefer the native C loading splash");
+    assert!(start.contains("linuxbox-daemon splash"), "start-desktop must keep linuxbox-daemon splash fallback");
     assert!(
         start.contains("-nolisten tcp >\"$STARTX_LOG\" 2>&1"),
         "startx output must go to a log, not the tty1 console"
     );
+    assert!(root.join("assets/c/linuxbox-splash.c").is_file());
     assert!(root.join("assets/usr-local-bin/tty-splash").is_file());
 }
 
@@ -111,6 +116,26 @@ fn target_assets_contain_no_legacy_root_kodi_ipc_file() {
             !raw.contains("/tmp/linuxbox-kodi-action.json"),
             "Forbidden legacy IPC file '/tmp/linuxbox-kodi-action.json' in {}",
             path.display()
+        );
+    }
+}
+
+#[test]
+fn ssot_defaults_and_privilege_scripts_never_hardcode_default_password_or_nopasswd_all() {
+    let root = repo_root();
+    let defaults_raw = fs::read_to_string(root.join("catalog/defaults.toml")).unwrap();
+    assert!(
+        defaults_raw.contains("ssh_default_password = \"\""),
+        "catalog/defaults.toml must keep ssh_default_password empty (never hardcoded)"
+    );
+    for rel in [
+        "builder/build-image.sh",
+        "crates/linuxbox-cli/src/ota/apply_ota.sh",
+    ] {
+        let raw = fs::read_to_string(root.join(rel)).unwrap();
+        assert!(
+            !raw.contains("NOPASSWD: ALL") && !raw.contains("NOPASSWD:ALL"),
+            "{rel} must use narrow LINUXBOX_APPLIANCE sudoers allowlists instead of NOPASSWD: ALL"
         );
     }
 }

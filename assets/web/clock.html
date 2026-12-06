@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="__HTML_LANG__" data-title-key="clock_title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinuxBox — Nixie Clock</title>
+<link rel="stylesheet" href="/static/common.css">
+</head>
+<body class="clock-body">
+<main class="clock-main">
+  <h1 class="clock-time" id="clk">00:00:00</h1>
+  <div class="clock-date" id="dt" data-i18n="clock_loading">Loading...</div>
+</main>
+<footer class="clock-bar">LinuxBox Appliance <a href="/" data-i18n="back_hub">Back to Hub</a></footer>
+<script>window.LB_BOOT = { lang: "__HTML_LANG__", i18n: __I18N_WEBHUB_JSON__ };</script>
+<script defer src="/static/common.js"></script>
+<script defer src="/static/clock.js"></script>
+</body>
+</html>

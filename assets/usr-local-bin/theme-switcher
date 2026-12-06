@@ -13,7 +13,7 @@ ensure_custom_themes() {
     [ ! -d "$THEMES_DIR/winter" ] && return 0
     for tname in "Nura-CyberDark" "Nura-Nordic-Blue" "Nura-MacOS-Glass"; do
         if [ ! -d "$THEMES_DIR/$tname" ] || [ ! -s "$THEMES_DIR/$tname/borders.cfg" ] || [ ! -s "$THEMES_DIR/$tname/imageclasses.cfg" ]; then
-            rm -rf "$THEMES_DIR/$tname" 2>/dev/null || true
+            rm -rf "${THEMES_DIR:?}/${tname:?}" 2>/dev/null || true
             cp -a "$THEMES_DIR/winter" "$THEMES_DIR/$tname" 2>/dev/null || true
             if [ -d "$THEMES_DIR/$tname" ]; then
                 find "$THEMES_DIR/$tname" -name "*.cfg" -exec sed -i 's/255 255 255/220 235 255/g' {} + 2>/dev/null || true

@@ -22,6 +22,7 @@ Add modules before adding crates; add a crate only for a distinct build target o
 6. **English only** in code, comments, logs, tests, skills, and root docs; localized text only in `i18n/*.toml` and `docs/i18n/`.
 7. **Anti-flaky tests**: no wall-clock sleeps, real network, or live hardware in unit tests; inject clocks and file paths; assert behavior through real entrypoints and negative paths; never write tautological assertions.
 8. **Never run `cargo build` inside `stage::render_to_dir()` or tests** (Cargo lock deadlock); build daemons only via `linuxbox build-daemon` / OTA / pipeline.
+9. **Input isolation & zero hardcodes**: `ir-daemon` must never reopen `/dev/uinput` or `/sys/devices/virtual/` devices (exclude virtual/LinuxBox nodes and avoid bare `"ir"` substring matches); never hardcode LAN IPs, ports, URLs, or ADB emulator serials outside SSOT (`catalog/defaults.toml`, `constants.json`) and dynamic `discover_box()`; single-instance X11 C11 daemons must use `flock()` and dirty-flag redraws; read-only status routes (`/api/cast`) must never spawn external resident daemons (`adb` server).
 
 ## Verification
 ```sh

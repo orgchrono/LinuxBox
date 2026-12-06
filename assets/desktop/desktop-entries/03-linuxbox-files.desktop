@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Files
+Name[pt_BR]=Arquivos
+Name[es]=Archivos
+Comment=PCManFM File Manager
+Comment[pt_BR]=Gerenciador de Arquivos PCManFM
+Comment[es]=Gestor de Archivos PCManFM
+Exec=/usr/local/bin/linuxbox-daemon desktop-ctl --open-files
+Icon=/usr/share/pixmaps/linuxbox_files.svg
+Terminal=false
+Categories=System;FileManager;

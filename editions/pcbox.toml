@@ -1,9 +1,0 @@
-id = "pcbox"
-name = "PCBox"
-description = "Lightweight desktop Mini-PC workstation (E16 + Tint2 + Firefox/NetSurf + Web Hub + Local Tools), zero Kodi overhead."
-default_mode = "pcbox"
-rootfs_layers = ["minirootfs", "core-rootfs", "pc-rootfs"]
-base_profiles = ["base-desktop", "hub-sala"]
-supports_mode_switch = false
-builder_target = "pcbox"
-estimated_ram_mb = 210

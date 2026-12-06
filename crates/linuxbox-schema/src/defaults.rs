@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use schemars::JsonSchema;
@@ -28,11 +29,16 @@ pub struct DefaultsValuesSpec {
 pub struct NetworkDefaultsSpec {
     pub web_hub_port: u16,
     pub kodi_jsonrpc_port: u16,
+    pub slyguy_proxy_port: u16,
     pub obs_websocket_port: u16,
     pub ssh_port: u16,
+    pub adb_tcp_port: u16,
     pub kodi_jsonrpc_host: String,
     pub ssh_default_password: String,
     pub ssh_connect_timeout_sec: u64,
+    pub input_udp_port: u16,
+    pub vnc_port: u16,
+    pub kodi_eventserver_port: u16,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -56,6 +62,8 @@ pub struct PathsDefaultsSpec {
     pub power_state_file: String,
     pub session_mode_file: String,
     pub standby_hold_file: String,
+    pub input_token_file: String,
+    pub cast_state_file: String,
     pub ir_last_events_file: String,
     pub ir_overrides_file: String,
     pub ir_learning_lock_file: String,
@@ -77,6 +85,13 @@ pub struct PathsDefaultsSpec {
     pub settings_gui_bin: String,
     pub app_menu_bin: String,
     pub open_url_bin: String,
+    pub kodi_db_bin: String,
+    pub daemon_bin: String,
+    pub display_json: String,
+    pub perf_hud_flag: String,
+    pub perf_hud_json: String,
+    pub perf_hud_mode: String,
+    pub perf_hud_pid: String,
     pub state_relpath: String,
     pub stage_relpath: String,
     pub out_relpath: String,
@@ -101,6 +116,10 @@ pub struct IrDefaultsSpec {
     pub kodi_jsonrpc_timeout_ms: u32,
     pub capture_default_sec: u64,
     pub learn_timeout_sec: u64,
+    #[serde(default)]
+    pub default_linuxtv_actions: BTreeMap<String, String>,
+    #[serde(default)]
+    pub default_pcbox_actions: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -147,6 +166,38 @@ pub struct HardwareDefaultsSpec {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct StreamingPlatformSpec {
+    pub id: String,
+    pub name: String,
+    pub addon_id: String,
+    pub auth_kind: String,
+    pub category: String,
+    pub accent_hex: String,
+    pub login_builtin: String,
+    pub open_builtin: String,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub favorite_label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SocProfileSpec {
+    pub family: String,
+    pub compatible_hints: Vec<String>,
+    pub default_cpu_governor: String,
+    pub default_gpu_governor: String,
+    pub default_gpu_polling_ms: u32,
+    pub default_cma_mb: u32,
+    pub max_gpio_chips: u32,
+    pub max_gpio_lines_per_chip: u32,
+    #[serde(default)]
+    pub default_kernel_modules: Vec<String>,
+    #[serde(default)]
+    pub default_ir_modules: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct DefaultsSpec {
     pub defaults: DefaultsValuesSpec,
     pub network: NetworkDefaultsSpec,
@@ -154,11 +205,55 @@ pub struct DefaultsSpec {
     pub ir: IrDefaultsSpec,
     pub leds: LedsDefaultsSpec,
     pub hardware: HardwareDefaultsSpec,
+    #[serde(default)]
+    pub streaming_platforms: Vec<StreamingPlatformSpec>,
+    #[serde(default)]
+    pub soc_profiles: Vec<SocProfileSpec>,
 }
 
 impl DefaultsSpec {
+    /// Serializes canonical SSOT constants to pretty JSON for `/etc/linuxbox/constants.json`.
+    ///
+    /// # Errors
+    /// Returns an error if `serde_json` fails to serialize `DefaultsSpec`.
     pub fn to_constants_json(&self) -> Result<String, SchemaError> {
         Ok(serde_json::to_string_pretty(self)? + "\n")
+    }
+
+    /// Finds the declarative `SoC` profile matching a chip/board `soc` identifier.
+    #[must_use]
+    pub fn find_soc_profile(&self, soc: &str) -> Option<&SocProfileSpec> {
+        let low = soc.trim().to_ascii_lowercase();
+        if low.is_empty() {
+            return None;
+        }
+        self.soc_profiles.iter().find(|prof| {
+            prof.family.eq_ignore_ascii_case(&low)
+                || prof
+                    .compatible_hints
+                    .iter()
+                    .any(|hint| low.contains(&hint.to_ascii_lowercase()))
+        })
+    }
+
+    /// Returns `(max_gpio_chips, max_gpio_lines_per_chip)` from SSOT `[[soc_profiles]]`.
+    #[must_use]
+    pub fn gpio_limits_for_soc(&self, soc: &str) -> (u32, u32) {
+        self.find_soc_profile(soc)
+            .map_or((8, 256), |prof| (prof.max_gpio_chips.max(1), prof.max_gpio_lines_per_chip.max(1)))
+    }
+
+    /// Returns `true` when `soc` maps to the `rk322x` SSOT family.
+    #[must_use]
+    pub fn is_rk322x_family(&self, soc: &str) -> bool {
+        self.find_soc_profile(soc)
+            .is_some_and(|prof| prof.family == "rk322x")
+    }
+
+    /// Looks up a declarative streaming platform entry by ID.
+    #[must_use]
+    pub fn find_streaming_platform(&self, id: &str) -> Option<&StreamingPlatformSpec> {
+        self.streaming_platforms.iter().find(|p| p.id == id)
     }
 }
 

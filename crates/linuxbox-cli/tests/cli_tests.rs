@@ -22,12 +22,7 @@ use linuxbox_schema::{
 use tar::Archive;
 
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf()
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn push_be32(buf: &mut Vec<u8>, v: u32) {
@@ -42,13 +37,17 @@ fn push_aligned_cstr(buf: &mut Vec<u8>, s: &str) {
     }
 }
 
+fn push_be_usize(buf: &mut Vec<u8>, val: usize) {
+    push_be32(buf, u32::try_from(val).expect("synthetic FDT length fits u32"));
+}
+
 fn build_synthetic_fdt(model: &str, compat: &str) -> Vec<u8> {
     let mut strings = Vec::new();
-    let off_model = strings.len() as u32;
+    let off_model = u32::try_from(strings.len()).expect("strings offset fits u32");
     strings.extend_from_slice(b"model\0");
-    let off_compat = strings.len() as u32;
+    let off_compat = u32::try_from(strings.len()).expect("strings offset fits u32");
     strings.extend_from_slice(b"compatible\0");
-    let off_gpios = strings.len() as u32;
+    let off_gpios = u32::try_from(strings.len()).expect("strings offset fits u32");
     strings.extend_from_slice(b"gpios\0");
 
     let mut dt_struct = Vec::new();
@@ -57,12 +56,12 @@ fn build_synthetic_fdt(model: &str, compat: &str) -> Vec<u8> {
     push_aligned_cstr(&mut dt_struct, "");
     // prop model
     push_be32(&mut dt_struct, 3);
-    push_be32(&mut dt_struct, (model.len() + 1) as u32);
+    push_be_usize(&mut dt_struct, model.len() + 1);
     push_be32(&mut dt_struct, off_model);
     push_aligned_cstr(&mut dt_struct, model);
     // prop compatible
     push_be32(&mut dt_struct, 3);
-    push_be32(&mut dt_struct, (compat.len() + 1) as u32);
+    push_be_usize(&mut dt_struct, compat.len() + 1);
     push_be32(&mut dt_struct, off_compat);
     push_aligned_cstr(&mut dt_struct, compat);
 
@@ -83,11 +82,11 @@ fn build_synthetic_fdt(model: &str, compat: &str) -> Vec<u8> {
     push_be32(&mut dt_struct, 9); // FDT_END
 
     let off_struct = 40u32;
-    let off_strings = off_struct + dt_struct.len() as u32;
-    let totalsize = off_strings + strings.len() as u32;
+    let off_strings = off_struct + u32::try_from(dt_struct.len()).expect("dt_struct fits u32");
+    let totalsize = off_strings + u32::try_from(strings.len()).expect("strings fits u32");
 
     let mut fdt = Vec::with_capacity(totalsize as usize);
-    push_be32(&mut fdt, 0xd00dfeed);
+    push_be32(&mut fdt, 0xd00d_feed);
     push_be32(&mut fdt, totalsize);
     push_be32(&mut fdt, off_struct);
     push_be32(&mut fdt, off_strings);
@@ -95,8 +94,8 @@ fn build_synthetic_fdt(model: &str, compat: &str) -> Vec<u8> {
     push_be32(&mut fdt, 17); // version
     push_be32(&mut fdt, 16); // last_comp_version
     push_be32(&mut fdt, 0); // boot_cpuid_phys
-    push_be32(&mut fdt, strings.len() as u32);
-    push_be32(&mut fdt, dt_struct.len() as u32);
+    push_be_usize(&mut fdt, strings.len());
+    push_be_usize(&mut fdt, dt_struct.len());
     fdt.extend_from_slice(&dt_struct);
     fdt.extend_from_slice(&strings);
     assert!(fdt.len() >= 128);
@@ -190,17 +189,23 @@ fn builds_ota_tar_with_expected_critical_files() {
         "rootfs/usr/local/bin/led-ctl",
         "rootfs/usr/local/bin/irq-balance",
         "rootfs/usr/local/src/linuxbox/linuxbox-led-pwm.c",
+        "rootfs/usr/local/src/linuxbox/linuxbox-splash.c",
         "rootfs/usr/local/bin/theme-switcher",
-        "rootfs/usr/local/bin/settings-gui",
-        "rootfs/usr/local/bin/app-menu",
         "rootfs/home/box/.xinitrc",
+        "rootfs/home/box/.e16/menus/file.menu",
         "rootfs/home/box/.config/volumeicon/volumeicon",
-        "rootfs/home/box/Desktop/11-linuxbox-settings.desktop",
-        "rootfs/home/box/Desktop/08-linuxbox-leds.desktop",
-        "rootfs/usr/share/pixmaps/linuxbox_settings.svg",
+        "rootfs/home/box/Desktop/01-linuxbox-linuxtv.desktop",
+        "rootfs/home/box/Desktop/02-linuxbox-browser.desktop",
+        "rootfs/home/box/Desktop/03-linuxbox-files.desktop",
+        "rootfs/home/box/Desktop/04-linuxbox-media.desktop",
+        "rootfs/home/box/Desktop/05-linuxbox-terminal.desktop",
+        "rootfs/home/box/Desktop/06-linuxbox-leds.desktop",
+        "rootfs/usr/share/pixmaps/linuxbox_terminal.svg",
     ] {
         assert!(names.contains(required), "Missing '{required}' in OTA tarball");
     }
+    assert!(!names.contains("rootfs/usr/local/bin/settings-gui"));
+    assert!(!names.contains("rootfs/usr/local/bin/app-menu"));
     assert!(!names.contains("rootfs/etc/modules-load.d/linuxbox-rk3229.conf"));
     assert!(!names.contains("rootfs/etc/modprobe.d/linuxbox-rk3229.conf"));
     assert!(
@@ -214,21 +219,41 @@ fn builds_ota_tar_with_expected_critical_files() {
 
     let vol_conf = fs::read_to_string(root.join("assets/desktop/volumeicon.conf")).unwrap();
     assert!(vol_conf.contains("theme=White Gnome"));
+    assert!(vol_conf.contains("onclick=/usr/local/bin/linuxbox-daemon desktop-ctl --open-audio"));
+    assert_curated_desktop_assets(&root);
+}
 
-    let settings_desktop = fs::read_to_string(root.join("assets/desktop/desktop-entries/11-linuxbox-settings.desktop")).unwrap();
-    assert!(settings_desktop.contains("Exec=/usr/local/bin/settings-gui"));
-    assert!(!settings_desktop.contains("http://localhost:8080/settings"));
+fn assert_curated_desktop_assets(root: &std::path::Path) {
+    assert!(!root.join("assets/desktop/desktop-entries/11-linuxbox-settings.desktop").exists());
+    assert!(!root.join("assets/desktop/desktop-entries/03-linuxbox-media.desktop").exists());
 
-    let leds_desktop = fs::read_to_string(root.join("assets/desktop/desktop-entries/08-linuxbox-leds.desktop")).unwrap();
-    assert!(leds_desktop.contains("Exec=/usr/local/bin/settings-gui --tab leds"));
-    assert!(!leds_desktop.contains("http://localhost:8080/leds"));
+    let terminal_desktop =
+        fs::read_to_string(root.join("assets/desktop/desktop-entries/05-linuxbox-terminal.desktop"))
+            .unwrap();
+    assert!(terminal_desktop.contains("Exec=/usr/local/bin/linuxbox-daemon desktop-ctl --open-terminal"));
+
+    let leds_desktop =
+        fs::read_to_string(root.join("assets/desktop/desktop-entries/06-linuxbox-leds.desktop"))
+            .unwrap();
+    assert!(leds_desktop.contains("Exec=/usr/local/bin/linuxbox-daemon desktop-ctl --open-leds"));
+    assert!(!leds_desktop.contains("settings-gui"));
 
     let tint2rc = fs::read_to_string(root.join("assets/desktop/tint2rc")).unwrap();
-    assert!(tint2rc.contains("panel_items = PPPPPTSC"));
-    assert!(tint2rc.contains("/usr/local/bin/app-menu"));
-    assert!(tint2rc.contains("/usr/local/bin/settings-gui"));
+    assert!(tint2rc.contains("panel_items = PPPPPPTSC"));
+    assert!(tint2rc.contains("--toggle-perf-hud"));
+    assert!(!tint2rc.contains("/usr/local/bin/app-menu"));
+    assert!(!tint2rc.contains("/usr/local/bin/settings-gui"));
+    assert!(tint2rc.contains("/usr/local/bin/linuxbox-daemon desktop-ctl --open-files"));
+    assert!(tint2rc.contains("/usr/local/bin/linuxbox-daemon desktop-ctl --open-terminal"));
     assert!(tint2rc.contains("/usr/local/bin/mode-switch linuxtv"));
     assert!(!tint2rc.contains("http://localhost:8080/settings"));
+    assert!(!tint2rc.contains("http://localhost:8080/clock"));
+
+    let e16_menu = fs::read_to_string(root.join("assets/desktop/e16-file.menu")).unwrap();
+    for flag in ["--open-network", "--open-audio", "--open-bluetooth", "--open-display", "--open-appearance"] {
+        assert!(e16_menu.contains(flag), "e16-file.menu missing '{flag}'");
+    }
+    assert!(!e16_menu.contains("http://localhost:8080"));
 }
 
 #[test]
@@ -255,20 +280,8 @@ fn verifies_sha256_when_configured() {
 fn builds_ssh_test_runner_script_with_embedded_spec() {
     let spec = r#"{"user":"box","hostname":"box","web_hub_port":8080,"audio_output":"HDMI","cma_mb":128,"suite":"all","protected_gpios":["gpiochip2:11"],"expected_led_states":["green","lime"],"expected_default_services":["sshd","chronyd"]}"#;
     let script = build_test_runner_script(spec);
-    assert!(script.contains("LINUXBOX_TEST_REPORT_JSON:"));
+    assert!(script.starts_with("#!/bin/sh\nexec /usr/local/bin/linuxbox-daemon self-test --spec-hex "));
     assert!(script.contains(&hex::encode(spec.as_bytes())));
-    assert!(script.contains("check_electrical_readback"));
-    assert!(script.contains("check_browser_launch"));
-    assert!(script.contains("check_asound_default"));
-    assert!(script.contains("check_chronyd_running"));
-    assert!(script.contains("check_default_services_healthy"));
-    assert!(script.contains("\"linuxtv\""));
-    assert!(script.contains("check_gpu_hw_gbm"));
-    assert!(script.contains("check_kodi_jsonrpc_alive"));
-    assert!(script.contains("check_widevine_cdm_valid"));
-    assert!(script.contains("check_cma_reserved"));
-    assert!(script.contains("check_no_bloat_daemons"));
-    assert!(script.contains("check_ir_actions_loaded"));
 }
 
 #[test]
@@ -284,8 +297,8 @@ fn computes_manifest_diff_and_skip_packages_ota() {
 
     // Identical manifest -> 0 added, 0 modified, x11_changed = false
     let diff_same = diff_manifests(Some(&mf_a), &mf_a);
-    assert!(diff_same.added.is_empty());
-    assert!(diff_same.modified.is_empty());
+    assert_eq!(diff_same.added, [] as [std::string::String; 0]);
+    assert_eq!(diff_same.modified, [] as [std::string::String; 0]);
     assert_eq!(diff_same.unchanged, mf_a.files.len());
     assert!(!diff_same.x11_changed);
 
@@ -310,6 +323,7 @@ fn computes_manifest_diff_and_skip_packages_ota() {
         skip_packages: true,
         backup: true,
         force_x_restart: false,
+        full: false,
     };
     let (payload, _mf) = build_ota_tar_gz_with_manifest(&ctx, &opts).unwrap();
     let dec = GzDecoder::new(Cursor::new(payload));
@@ -334,19 +348,33 @@ fn computes_manifest_diff_and_skip_packages_ota() {
     let _ = fs::remove_dir_all(&stage_a);
 }
 
-#[test]
-fn imports_calibration_json_into_board_toml_safely() {
+fn stage_calib_board_test(
+    dir_name: &str,
+) -> (
+    UserConfig,
+    Vec<linuxbox_schema::ProfileSpec>,
+    BoardSpec,
+    PathBuf,
+    PathBuf,
+) {
     let root = repo_root();
     let cfg: UserConfig = load_toml(&root.join("linuxbox.example.toml")).unwrap();
     let profiles = load_profiles(&root.join("profiles"), &cfg.profiles).unwrap();
     let orig_board = load_board(&root.join("boards"), "btv-e9-xt-mx5").unwrap();
 
-    let tmp_dir = std::env::temp_dir().join("linuxbox_calib_import_test");
+    let tmp_dir = std::env::temp_dir().join(dir_name);
     let _ = fs::remove_dir_all(&tmp_dir);
     fs::create_dir_all(&tmp_dir).unwrap();
 
     let board_copy = tmp_dir.join("btv-e9-xt-mx5.toml");
     fs::copy(root.join("boards/btv-e9-xt-mx5.toml"), &board_copy).unwrap();
+    (cfg, profiles, orig_board, tmp_dir, board_copy)
+}
+
+#[test]
+fn imports_calibration_json_into_board_toml_safely() {
+    let (cfg, profiles, orig_board, tmp_dir, board_copy) =
+        stage_calib_board_test("linuxbox_calib_import_test");
 
     let calib_ok = tmp_dir.join("calib_ok.json");
     fs::write(
@@ -435,17 +463,8 @@ fn imports_calibration_json_into_board_toml_safely() {
 
 #[test]
 fn merges_net_window_calibration_preserving_power_states() {
-    let root = repo_root();
-    let cfg: UserConfig = load_toml(&root.join("linuxbox.example.toml")).unwrap();
-    let profiles = load_profiles(&root.join("profiles"), &cfg.profiles).unwrap();
-    let orig_board = load_board(&root.join("boards"), "btv-e9-xt-mx5").unwrap();
-
-    let tmp_dir = std::env::temp_dir().join("linuxbox_net_merge_test");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).unwrap();
-
-    let board_copy = tmp_dir.join("btv-e9-xt-mx5.toml");
-    fs::copy(root.join("boards/btv-e9-xt-mx5.toml"), &board_copy).unwrap();
+    let (cfg, profiles, orig_board, tmp_dir, board_copy) =
+        stage_calib_board_test("linuxbox_net_merge_test");
 
     let calib_net = tmp_dir.join("calib_net.json");
     fs::write(
@@ -509,9 +528,9 @@ fn merges_net_window_calibration_preserving_power_states() {
     )
     .unwrap();
 
-    // 6 preserved Power states + 5 new Net states + 1 rebuilt All ("off") = 12
+    // 7 preserved Power states + 5 new Net states + 1 rebuilt All ("off") = 13
     let count = apply_calibration_json_to_board_toml(&board_copy, &calib_net, &cfg, &profiles).unwrap();
-    assert_eq!(count, 12);
+    assert_eq!(count, 13);
 
     let reloaded: BoardSpec = load_toml(&board_copy).unwrap();
     validate_all(&cfg, &reloaded, &profiles).unwrap();
@@ -524,7 +543,7 @@ fn merges_net_window_calibration_preserving_power_states() {
         .collect();
     assert_eq!(
         power_names,
-        vec!["green", "lime", "orange", "red_weak", "red_strong", "power_off"]
+        vec!["green", "lime", "yellow", "orange", "red_weak", "red_strong", "power_off"]
     );
     let net_lime = reloaded
         .led_states
@@ -553,6 +572,7 @@ fn ota_tarball_contains_linuxtv_artifacts_and_boot_menu() {
         skip_packages: false,
         backup: true,
         force_x_restart: false,
+        full: false,
     };
     let (payload, mf) = build_ota_tar_gz_with_manifest(&ctx, &opts).unwrap();
     assert!(mf.files.contains_key("/usr/local/bin/mode-switch"));
@@ -582,14 +602,14 @@ fn ota_tarball_contains_linuxtv_artifacts_and_boot_menu() {
     assert!(paths.iter().any(|p| p == "rootfs/usr/local/bin/start-linuxtv"));
     assert!(paths.iter().any(|p| p == "rootfs/usr/local/bin/linuxtv-init"));
     assert!(paths.iter().any(|p| p == "rootfs/usr/local/bin/linuxtv-setup"));
-    assert!(paths.iter().any(|p| p.ends_with("/12-linuxbox-linuxtv.desktop")));
+    assert!(paths.iter().any(|p| p.ends_with("/01-linuxbox-linuxtv.desktop")));
     assert!(paths.iter().any(|p| p.ends_with("/linuxbox_linuxtv.svg")));
     assert!(profiles_json.contains("\"linuxtv\""));
     assert!(profiles_json.contains("\"kodi-gbm\""));
     assert!(apply_ota_sh.contains("HAS_LINUXTV=\"1\""));
     assert!(apply_ota_sh.contains("LINUXBOX_CMA_MB=\"128\""));
     assert!(apply_ota_sh.contains("kill -HUP 1"));
-    assert!(apply_ota_sh.contains("--sync-extlinux"));
+    assert!(apply_ota_sh.contains("extlinux-sync"));
     assert!(apply_ota_sh.contains("linuxtv-setup --ensure-only"));
     assert!(apply_ota_sh.contains("printf 'pcbox\\n' > /run/linuxbox-session-mode"));
     assert!(apply_ota_sh.contains("for grp in wheel video audio input plugdev netdev"));
@@ -616,7 +636,7 @@ fn linuxbox_init_generates_valid_config_and_respects_force() {
     let out_file = tmp_dir.join("linuxbox.generated.toml");
 
     let opts = InitOptions {
-        edition: "fusion".into(),
+        edition: "linuxbox".into(),
         board: "btv-e9-xt-mx5".into(),
         remote: None,
         profiles: vec!["base-desktop".into(), "hub-sala".into(), "linuxtv".into()],
@@ -632,7 +652,7 @@ fn linuxbox_init_generates_valid_config_and_respects_force() {
     let created = run_init(&root, &opts).unwrap();
     assert_eq!(created, out_file);
     let parsed: UserConfig = load_toml(&out_file).unwrap();
-    assert_eq!(parsed.edition, "fusion");
+    assert_eq!(parsed.edition, "linuxbox");
     assert_eq!(parsed.board, "btv-e9-xt-mx5");
     assert_eq!(parsed.device.ssh_pubkey_path, "~/.ssh/id_test.pub");
     assert_eq!(parsed.device.ssh_password, "");
@@ -647,13 +667,13 @@ fn linuxbox_init_generates_valid_config_and_respects_force() {
         "unexpected error: {err}"
     );
 
-    // Allow overwrite with --force and empty pubkey fallback to password "1"
+    // Allow overwrite with --force and empty pubkey still avoids hardcoded default passwords
     let mut opts_force = opts;
     opts_force.force = true;
     opts_force.ssh_pubkey = Some(String::new());
     run_init(&root, &opts_force).unwrap();
     let parsed2: UserConfig = load_toml(&out_file).unwrap();
-    assert_eq!(parsed2.device.ssh_password, "1");
+    assert_eq!(parsed2.device.ssh_password, "");
 
     let _ = fs::remove_dir_all(&tmp_dir);
 }
@@ -886,5 +906,44 @@ fn maps_board_arches_to_musl_daemon_targets() {
         .join("linuxbox-daemon");
     assert_eq!(daemon_binary_path(&root, "arm64"), Some(expected));
     assert_eq!(daemon_binary_path(&root, "unknown"), None);
+}
+
+#[test]
+fn builds_delta_ota_tarball_skipping_unchanged_files() {
+    use flate2::read::GzDecoder;
+    use linuxbox_cli::ota::{OtaOptions, build_ota_tar_gz_delta};
+    use tar::Archive;
+
+    let root = repo_root();
+    let ctx = AppContext::load(Some(&root), Some(&root.join("linuxbox.example.toml"))).unwrap();
+    let opts = OtaOptions::default();
+
+    let (_full_bytes, mut remote_manifest, diff_none) = build_ota_tar_gz_delta(&ctx, &opts, None).unwrap();
+    assert!(diff_none.is_none());
+
+    // Simulate 1 modified file on remote box
+    let first_key = remote_manifest.files.keys().next().unwrap().clone();
+    remote_manifest.files.insert(first_key.clone(), "0".repeat(64));
+
+    let (delta_bytes, _local_manifest, diff_opt) =
+        build_ota_tar_gz_delta(&ctx, &opts, Some(&remote_manifest)).unwrap();
+    let diff = diff_opt.expect("delta diff must be produced");
+    assert_eq!(diff.added, [] as [std::string::String; 0]);
+    assert_eq!(diff.modified, vec![first_key.clone()]);
+    assert!(diff.unchanged > 50);
+
+    let gz = GzDecoder::new(&delta_bytes[..]);
+    let mut ar = Archive::new(gz);
+    let mut paths = Vec::new();
+    for entry in ar.entries().unwrap() {
+        let entry = entry.unwrap();
+        if !entry.header().entry_type().is_dir() {
+            paths.push(entry.path().unwrap().to_string_lossy().into_owned());
+        }
+    }
+    assert_eq!(paths.len(), 3, "expected apply_ota.sh + manifest.json + 1 changed file, got {paths:?}");
+    assert!(paths.iter().any(|p| p == "apply_ota.sh"));
+    assert!(paths.iter().any(|p| p == "rootfs/etc/linuxbox/manifest.json"));
+    assert!(paths.iter().any(|p| *p == format!("rootfs{first_key}")));
 }
 

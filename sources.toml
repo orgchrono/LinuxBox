@@ -21,7 +21,7 @@ wiki_url = "https://wiki.nura.eco/wiki/Generic_RK322X_(rockchip-rk322x)"
 pmbootstrap_repo = "https://gitlab.nura.eco/nura/pmbootstrap.git"
 pmaports_repo = "https://gitlab.nura.eco/nura/pmaports.git"
 device_target = "rockchip-rk322x"
-repo_mirror = "https://mirror.nura.eco/postmarketos/main"
+repo_mirror = "http://mirror.nura.eco/postmarketos/main"
 images_url = "https://images.nura.eco/bpo/edge/"
 notes = "Historical Nura / postmarketOS rockchip-rk322x upstream origin; LinuxBox builds autonomously from neutral minirootfs into layered core-rootfs, tv-rootfs, and pc-rootfs."
 
@@ -49,7 +49,7 @@ releases_url = "https://github.com/armbian/community/releases"
 releases_api_url = "https://api.github.com/repos/armbian/community/releases?per_page=10"
 asset_contains = ["Rk322x-box", "trixie_current", "_minimal.img.xz"]
 repo_url = "https://github.com/paolosabatino/armbian-build"
-role = "Provides U-Boot/SPL/idbloader, Linux kernel, /lib/modules, /lib/firmware, rk322x-box.dtb and overlays (.dtbo) for Fusion, TV, PCBox, Core, and Armbian builds."
+role = "Provides U-Boot/SPL/idbloader, Linux kernel, /lib/modules, /lib/firmware, rk322x-box.dtb and overlays (.dtbo) for LinuxBox, Core, and Armbian builds."
 
 [images.libreelec]
 filename = "LibreELEC-RK322X.arm-12.2-nightly-20260311-1b9970a-rk322x.img.gz"

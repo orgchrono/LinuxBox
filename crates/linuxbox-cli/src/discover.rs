@@ -8,6 +8,7 @@ use anyhow::Result;
 use crate::context::AppContext;
 use crate::ssh::run_ssh_command;
 
+#[must_use]
 pub fn has_ssh_banner(ip: IpAddr, timeout: Duration) -> bool {
     let addr = SocketAddr::new(ip, linuxbox_schema::DEFAULTS.network.ssh_port);
     let Ok(mut stream) = TcpStream::connect_timeout(&addr, timeout) else {
@@ -21,6 +22,7 @@ pub fn has_ssh_banner(ip: IpAddr, timeout: Duration) -> bool {
     }
 }
 
+#[must_use]
 pub fn verify_box_signature(ctx: &AppContext, ip: &str) -> bool {
     let Ok(parsed_ip) = ip.parse::<IpAddr>() else {
         return false;
@@ -92,6 +94,10 @@ fn emit_log(logs: &mut Vec<String>, quiet: bool, line: impl Into<String>) {
     logs.push(s);
 }
 
+/// Discovers the target `LinuxBox` device via mDNS, state cache, or parallel LAN port-22 scan.
+///
+/// # Errors
+/// Returns an error if persisting the discovered host state fails.
 pub fn discover_box_with_options(
     ctx: &mut AppContext,
     subnet_override: Option<&str>,
@@ -101,17 +107,17 @@ pub fn discover_box_with_options(
     emit_log(
         &mut logs,
         quiet,
-        "[sherlock] Verificando hostname/mDNS e ultimo IP conhecido...",
+        "[sherlock] Checking hostname/mDNS and last known IP...",
     );
     for cand in resolve_hostname_candidates(ctx) {
         if verify_box_signature(ctx, &cand) {
             emit_log(
                 &mut logs,
                 quiet,
-                format!("[sherlock] Box autenticada via SSH em {cand}"),
+                format!("[sherlock] Box authenticated via SSH at {cand}"),
             );
-            ctx.state.last_discovered_ip = cand.clone();
-            ctx.state.last_board = ctx.board.id.clone();
+            ctx.state.last_discovered_ip.clone_from(&cand);
+            ctx.state.last_board.clone_from(&ctx.board.id);
             ctx.save_state()?;
             return Ok((Some(cand), logs));
         }
@@ -139,7 +145,7 @@ pub fn discover_box_with_options(
     emit_log(
         &mut logs,
         quiet,
-        format!("[sherlock] Varrendo sub-rede {a}.{b}.{c}.1..254 na porta 22..."),
+        format!("[sherlock] Scanning subnet {a}.{b}.{c}.1..254 on port 22..."),
     );
     let targets: Vec<Ipv4Addr> = (1..=254u8)
         .filter(|&d| d != local_last)
@@ -173,34 +179,61 @@ pub fn discover_box_with_options(
             emit_log(
                 &mut logs,
                 quiet,
-                format!("[sherlock] Box autenticada via SSH em {ip}"),
+                format!("[sherlock] Box authenticated via SSH at {ip}"),
             );
-            ctx.state.last_discovered_ip = ip.clone();
-            ctx.state.last_board = ctx.board.id.clone();
+            ctx.state.last_discovered_ip.clone_from(ip);
+            ctx.state.last_board.clone_from(&ctx.board.id);
             ctx.save_state()?;
             return Ok((Some(ip.clone()), logs));
         }
     }
 
-    if !open_ips.is_empty() {
+    if open_ips.is_empty() {
         emit_log(
             &mut logs,
             quiet,
-            format!(
-                "[sherlock] Hosts com SSH aberto na rede (sem assinatura validada): {}",
-                open_ips.join(", ")
-            ),
+            format!("[sherlock] No host responded on port 22 in {a}.{b}.{c}.0/24."),
         );
     } else {
         emit_log(
             &mut logs,
             quiet,
-            format!("[sherlock] Nenhum dispositivo respondeu na porta 22 em {a}.{b}.{c}.0/24."),
+            format!(
+                "[sherlock] Hosts with SSH open on subnet (unverified signature): {}",
+                open_ips.join(", ")
+            ),
         );
     }
     Ok((None, logs))
 }
 
+/// Runs LAN discovery writing progress to stdout and returns the resolved IPv4 host if found.
+///
+/// # Errors
+/// Returns an error if discovery or saving state fails.
 pub fn discover_box(ctx: &mut AppContext, subnet_override: Option<&str>) -> Result<Option<String>> {
     discover_box_with_options(ctx, subnet_override, false).map(|(ip, _)| ip)
+}
+
+/// Resolves the target host from an explicit CLI override, LAN discovery, or config fallback.
+///
+/// # Errors
+/// Returns an error if discovery fails.
+pub fn pick_target_host(
+    ctx: &mut AppContext,
+    host_opt: Option<&str>,
+    quiet: bool,
+) -> Result<String> {
+    match host_opt {
+        Some(h) if !h.trim().is_empty() => Ok(h.trim().to_string()),
+        _ => Ok(discover_box_with_options(ctx, None, quiet)?
+            .0
+            .unwrap_or_else(|| {
+                crate::ssh::resolve_ssh_target(
+                    None,
+                    &ctx.config.device,
+                    &ctx.state.last_discovered_ip,
+                )
+            })),
+    }
 }

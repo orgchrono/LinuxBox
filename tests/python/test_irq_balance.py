@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "assets" / "usr-local-bin" / "irq-balance"
@@ -160,11 +160,11 @@ class TestIrqBalance(unittest.TestCase):
 
     def test_big_little_8_core_and_x86_64_nvme_and_dual_single_core(self) -> None:
         intr_rk3588 = (
-            " 18:        500          0          0          0          0          0          0          0 GICv3  25 Edge      arch_timer\n"
-            " 40:       9000          0          0          0          0          0          0          0 GICv3 220 Level     stmmac-eth\n"
-            " 44:       4500          0          0          0          0          0          0          0 GICv3 203 Level     dw-mci\n"
-            " 50:       1200          0          0          0          0          0          0          0 GICv3 115 Level     rkvdec2\n"
-            " 55:        800          0          0          0          0          0          0          0 GICv3 145 Level     hdmi-drm\n"
+            " 18: 500 0 0 0 0 0 0 0 GICv3 25 Edge arch_timer\n"
+            " 40: 9000 0 0 0 0 0 0 0 GICv3 220 Level stmmac-eth\n"
+            " 44: 4500 0 0 0 0 0 0 0 GICv3 203 Level dw-mci\n"
+            " 50: 1200 0 0 0 0 0 0 0 GICv3 115 Level rkvdec2\n"
+            " 55: 800 0 0 0 0 0 0 0 GICv3 145 Level hdmi-drm\n"
         )
         caps = {0: 512, 1: 512, 2: 512, 3: 512, 4: 1024, 5: 1024, 6: 1024, 7: 1024}
         got_bl = self._run_dry_run("0-7", intr_rk3588, capacities=caps)
@@ -174,10 +174,10 @@ class TestIrqBalance(unittest.TestCase):
         self.assertEqual(got_bl["50"][0], "7")  # big_last
 
         intr_x86 = (
-            " 27:       1200          0          0          0          0          0          0          0 PCI-MSI   nvme0q1\n"
-            " 28:       2200          0          0          0          0          0          0          0 PCI-MSI   enp2s0\n"
-            " 29:       3300          0          0          0          0          0          0          0 PCI-MSI   i915\n"
-            " 30:        400          0          0          0          0          0          0          0 PCI-MSI   xhci_hcd\n"
+            " 27: 1200 0 0 0 0 0 0 0 PCI-MSI nvme0q1\n"
+            " 28: 2200 0 0 0 0 0 0 0 PCI-MSI enp2s0\n"
+            " 29: 3300 0 0 0 0 0 0 0 PCI-MSI i915\n"
+            " 30: 400 0 0 0 0 0 0 0 PCI-MSI xhci_hcd\n"
         )
         got_x86 = self._run_dry_run("0-7", intr_x86)
         self.assertEqual(got_x86["28"][0], "1")  # net

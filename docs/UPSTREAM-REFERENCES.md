@@ -14,7 +14,7 @@ Contributors forking this repository never have to hunt scattered URLs across sh
 
 | Pillar / Upstream | Role in LinuxBox | Repo / Runtime Integration | Canonical URL | Integrity Check |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Armbian (`rk322x-box`)** | Bootloader (`idbloader`/`u-boot FIT`/`trust`), `current-rockchip` Linux kernel (`6.18.x`), `/lib/modules`, `/lib/firmware`, `rk322x-box.dtb`, overlays (`.dtbo`) | [`builder/build-image.sh`](../builder/build-image.sh) (`fusion`/`tv`/`pcbox`/`core`/`armbian`) + [`builder/patch-dtb.py`](../builder/patch-dtb.py) | <https://armbian.com/boards/rk322x-box> · <https://github.com/armbian/community/releases> | Pinned in `[armbian]` / `[images.armbian]` + GitHub Releases API fallback (`sha256:` digest) |
+| **1. Armbian (`rk322x-box`)** | Bootloader (`idbloader`/`u-boot FIT`/`trust`), `current-rockchip` Linux kernel (`6.18.x`), `/lib/modules`, `/lib/firmware`, `rk322x-box.dtb`, overlays (`.dtbo`) | [`builder/build-image.sh`](../builder/build-image.sh) (`linuxbox`/`core`/`armbian`) + `linuxbox patch-dtb` | <https://armbian.com/boards/rk322x-box> · <https://github.com/armbian/community/releases> | Pinned in `[armbian]` / `[images.armbian]` + GitHub Releases API fallback (`sha256:` digest) |
 | **2. Alpine Linux (`armv7` `minirootfs`) & Nura lineage** | Clean 3-layer modular userland (`minirootfs` -> `core-rootfs` -> `tv-rootfs`/`pc-rootfs`), musl, BusyBox, clockless OpenRC | [`builder/build-image.sh`](../builder/build-image.sh) + [`editions/`](../editions/) + [`profiles/`](../profiles/) + self-contained themes in [`assets/desktop/`](../assets/desktop/) | <https://dl-cdn.alpinelinux.org/alpine> · <https://nura.eco/> | `[rootfs].minirootfs_sha256` pinned in [`sources.toml`](../sources.toml) |
 | **3. Kodi (LinuxTV) & LibreELEC RK322x (`ilmich`)** | Dedicated `libreelec` target image, VPU/RGA/DRM/DMA-Heap/CEC udev rules, **Kodi 21 Omega (GBM)** + streaming add-ons + runtime Widevine CDM | [`profiles/linuxtv.toml`](../profiles/linuxtv.toml), [`linuxtv-setup`](../assets/usr-local-bin/linuxtv-setup), [`linuxtv-init`](../assets/usr-local-bin/linuxtv-init), [`99-rk322x-vpu.rules`](../assets/etc/udev/99-rk322x-vpu.rules) | <https://ilmich.libreelec.tv/> · <https://mirrors.kodi.tv/addons/omega/addons.xml.gz> · <https://slyguy.uk/> | `[images.libreelec].sha256` pinned in [`sources.toml`](../sources.toml); Widevine verified via MD5 manifest + `dlopen` |
 | **4. Rockchip (`rkbin` / `rkdeveloptool`)** | USB Maskrom miniloader (`rk322x_miniloader_at_v2.56.bin`, VID `2207` / PID `320b`) and eMMC flashing tool | `linuxbox flash` ([`builder_cmd.rs`](../crates/linuxbox-cli/src/builder_cmd.rs)) | <https://github.com/rockchip-linux/rkbin> · <https://github.com/rockchip-linux/rkdeveloptool> | `[rkbin].loader_sha256` pinned in [`sources.toml`](../sources.toml) |
@@ -25,7 +25,7 @@ Contributors forking this repository never have to hunt scattered URLs across sh
 
 ## 1. Armbian (`rk322x-box` / CSC `jock` / Paolo Sabatino)
 
-- **Role in image builds:** unpacks `/boot`, `/lib/modules`, `/lib/firmware`, raw eMMC bootloader sectors, applies `rk322x-emmc.dtbo` + board LED overlay, and invokes [`builder/patch-dtb.py`](../builder/patch-dtb.py) to enable Mali-400 GPU, HDMI, IR, MMC, SARADC, `cma=128M`, and off-state boot LEDs (plus optional `--uboot-fdt` cold-boot EPHY silence).
+- **Role in image builds:** unpacks `/boot`, `/lib/modules`, `/lib/firmware`, raw eMMC bootloader sectors, applies `rk322x-emmc.dtbo` + board LED overlay, and invokes `linuxbox patch-dtb` to enable Mali-400 GPU, HDMI, IR, MMC, SARADC, SDIO Wi-Fi tuning, `cma=128M`, and off-state boot LEDs (plus optional `--uboot-fdt` cold-boot EPHY silence).
 - **Rolling `trunk.*` tags & automatic resolution:** pinned release in [`sources.toml`](../sources.toml) is **`Armbian_community_26.11.0-trunk.137_Rk322x-box_trixie_current_6.18.64_minimal.img.xz`**, with automatic GitHub Releases API fallback (`resolve_image_source()` in [`builder_cmd.rs`](../crates/linuxbox-cli/src/builder_cmd.rs)) matching `asset_contains` (`["Rk322x-box", "trixie_current", "_minimal.img.xz"]`) and `sha256:` verification.
 - **Multitool (`images.multitool`)**: optional SD recovery helper linked in [`sources.toml`](../sources.toml).
 
@@ -34,7 +34,7 @@ Contributors forking this repository never have to hunt scattered URLs across sh
 ## 2. 3-Layer Alpine Linux Rootfs (`[rootfs]`)
 
 - `[rootfs]` in [`sources.toml`](../sources.toml) pins **`alpine-minirootfs-3.24.4-armv7.tar.gz`** (`edge/{main,community,testing}`).
-- [`builder/build-image.sh`](../builder/build-image.sh) expands `minirootfs` once (`Layer 1`), builds cached **`core-rootfs`** (`Layer 2`), and specializes into `tv-rootfs`, `pc-rootfs`, or dual-mode `fusion` (`Layer 3`), plus optional local `pmbootstrap` chroot import if present.
+- [`builder/build-image.sh`](../builder/build-image.sh) expands `minirootfs` once (`Layer 1`), builds cached **`core-rootfs`** (`Layer 2`), and specializes into `core` or dual-mode `linuxbox` (`tv-rootfs` + `pc-rootfs`, `Layer 3`), plus optional local `pmbootstrap` chroot import if present.
 - Self-contained desktop icons, launchers, Firefox policies, and themes live inside [`assets/desktop/`](../assets/desktop/).
 
 ---
@@ -55,12 +55,12 @@ cargo run --release -p linuxbox-cli -- --config linuxbox.example.toml sources li
 cargo run --release -p linuxbox-cli -- --config linuxbox.example.toml sources check
 cargo run --release -p linuxbox-cli -- init
 cargo run --release -p linuxbox-cli -- sources fetch --target all
-cargo run --release -p linuxbox-cli -- build --target fusion --compress
+cargo run --release -p linuxbox-cli -- build --target linuxbox --compress
 cargo run --release -p linuxbox-cli -- flash
 ```
 
 **Tracked in Git vs. Local Cache:**
-- **Tracked in Git:** Rust workspace (`crates/`), SSOT manifests (`boards/`, `editions/`, `remotes/`, `profiles/`, `linuxbox.example.toml`, `sources.toml`), all 6 exported JSON schemas (`schemas/`), unprefixed target assets (`assets/`), builders (`builder/`), agent skills (`.agents/skills/`), tests (`tests/`), and documentation (`docs/`).
+- **Tracked in Git:** Rust workspace (`crates/`), SSOT manifests (`boards/`, `editions/`, `remotes/`, `profiles/`, `catalog/`, `i18n/`, `linuxbox.example.toml`, `sources.toml`), all 8 exported JSON schemas (`schemas/`), target assets (`assets/`), builders (`builder/`), agent skills (`.agents/skills/`), tests (`tests/`), and documentation (`docs/`).
 - **Git-ignored (`.linuxbox/`, `target/`, `linuxbox.toml`):** downloaded images/loaders (`.linuxbox/cache/`), rootfs layer cache, built `.img` files (`.linuxbox/out/`), staging trees (`.linuxbox/stage/`), eMMC backups (`.linuxbox/backups/`), and runtime CDM/add-ons (`libwidevinecdm.so` under `/home/<user>/.kodi/`).
 
 ---

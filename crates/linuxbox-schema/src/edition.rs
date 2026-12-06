@@ -1,5 +1,7 @@
-use schemars::JsonSchema;
+//! Built-in OS edition default boot mode enum (`linuxtv`, `pcbox`, `headless`, `libreelec`).
+
 use serde::{Deserialize, Serialize};
+use schemars::JsonSchema;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -13,6 +15,7 @@ pub enum EditionDefaultMode {
 }
 
 impl EditionDefaultMode {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Linuxtv => "linuxtv",

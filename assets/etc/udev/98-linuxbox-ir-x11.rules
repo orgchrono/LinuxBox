@@ -1,0 +1,1 @@
+SUBSYSTEM=="input", KERNEL=="event*", SUBSYSTEMS=="rc", TAG+="linuxbox_ir"

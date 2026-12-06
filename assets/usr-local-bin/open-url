@@ -9,20 +9,16 @@ if [ -f "$LOG_FILE" ] && [ "$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 20
     tail -n 100 "$LOG_FILE" > "${LOG_FILE}.tmp" 2>/dev/null && mv -f "${LOG_FILE}.tmp" "$LOG_FILE" 2>/dev/null || true
 fi
 
-export DISPLAY="${DISPLAY:-:0}"
-export XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$(id -u)"
+XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$(id -u)"
+export DISPLAY="${DISPLAY:-:0}" XDG_RUNTIME_DIR
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
-export MOZ_LEGACY_PROFILES=1
-export MOZ_DISABLE_GMP_SANDBOX=1
-export MOZ_DISABLE_CONTENT_SANDBOX=1
-export MOZ_WEBRENDER=0
-if [ "${LINUXBOX_XORG_DRIVER:-fbdev}" = "fbdev" ]; then
-    export LIBGL_ALWAYS_SOFTWARE=1
-fi
+# Isolate Firefox ESR on 1 GiB boards without heavy multi-process sandboxes.
+export MOZ_LEGACY_PROFILES=1 MOZ_DISABLE_GMP_SANDBOX=1 MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_WEBRENDER=0
+[ "${LINUXBOX_XORG_DRIVER:-fbdev}" = "fbdev" ] && export LIBGL_ALWAYS_SOFTWARE=1
 
 if [ "$(id -u)" -ne 0 ] && [ -n "${HOME:-}" ] && [ ! -w "$HOME/.mozilla" ] && [ -e "$HOME/.mozilla" ]; then
-    sudo -n chown -R "$(id -u):$(id -g)" "$HOME/.mozilla" "$HOME/.cache" "$HOME/.config" 2>/dev/null || true
+    sudo -n /usr/local/bin/linuxbox-daemon session-ctl fix-user-dirs "$(id -un)" 2>/dev/null || true
 fi
 
 log_browser() {
@@ -34,7 +30,7 @@ try_launch() {
     if ! command -v "$CAND" >/dev/null 2>&1; then
         return 1
     fi
-    log_browser "Tentando abrir '$URL' com '$CAND' (uid=$(id -u), DISPLAY=$DISPLAY)"
+    log_browser "Trying to open '$URL' with '$CAND' (uid=$(id -u), DISPLAY=$DISPLAY)"
     case "$CAND" in
         chromium|chromium-browser)
             "$CAND" --no-sandbox --disable-gpu --disable-dev-shm-usage "$URL" >> "$LOG_FILE" 2>&1 &
@@ -46,16 +42,16 @@ try_launch() {
     BPID=$!
     sleep 2
     if kill -0 "$BPID" 2>/dev/null; then
-        log_browser "'$CAND' iniciado com sucesso (pid=$BPID)."
+        log_browser "'$CAND' started successfully (pid=$BPID)."
         return 0
     fi
     wait "$BPID"
     RC=$?
     if [ "$RC" -eq 0 ]; then
-        log_browser "'$CAND' concluiu com codigo 0."
+        log_browser "'$CAND' exited with code 0."
         return 0
     fi
-    log_browser "FALHA: '$CAND' encerrou imediatamente com codigo $RC."
+    log_browser "FAIL: '$CAND' exited immediately with code $RC."
     return 1
 }
 
@@ -73,8 +69,8 @@ for b in $CANDIDATES; do
     fi
 done
 
-log_browser "ERRO: Nenhum navegador funcionou para abrir '$URL'."
+log_browser "ERR: No browser worked to open '$URL'."
 if command -v xterm >/dev/null 2>&1; then
-    exec xterm -fa "DejaVu Sans Mono" -fs 10 -title "Erro ao abrir navegador" -e sh -c "echo '=== Falha ao abrir navegador ==='; tail -n 30 '$LOG_FILE' 2>/dev/null; echo ''; echo 'Instale com: sudo apk add firefox-esr netsurf'; read -p 'Pressione Enter para fechar...' _"
+    exec xterm -fa "DejaVu Sans Mono" -fs 10 -title "Browser Launch Error" -e sh -c "echo '=== Browser Launch Failed ==='; tail -n 30 '$LOG_FILE' 2>/dev/null; echo ''; echo 'Install with: sudo apk add firefox-esr netsurf'; read -p 'Press Enter to close...' _"
 fi
 exit 1

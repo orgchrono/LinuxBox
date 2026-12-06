@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Hub Remoto
-Comment=Central Web de Telemetria e Perfis
-Exec=/usr/local/bin/open-url http://localhost:8080
-Icon=/usr/share/pixmaps/linuxbox_hub.svg
-Terminal=false
-Categories=Utility;Application;

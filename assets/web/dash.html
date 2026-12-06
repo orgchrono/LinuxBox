@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="__HTML_LANG__" data-title-key="hub_title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinuxBox Appliance Hub</title>
+<link rel="stylesheet" href="/static/common.css">
+</head>
+<body>
+<header class="header">
+  <div>
+    <h1 data-i18n="hub_title">LinuxBox Appliance Hub</h1>
+    <p class="sub" data-i18n="hub_subtitle">LinuxTV + PCBox (Alpine Linux + OpenRC | Zero eMMC Swap)</p>
+  </div>
+  <nav class="nav" aria-label="Hub Navigation">
+    <a class="btn btn-sec" href="/cast" data-i18n="nav_cast">Remote &amp; Cast</a>
+    <a class="btn btn-sec" href="/accounts" data-i18n="nav_accounts">Streaming Accounts</a>
+    <a class="btn btn-sec" href="/settings" data-i18n="nav_settings">Settings</a>
+    <a class="btn btn-sec" href="/leds" data-i18n="nav_leds">Configure LEDs</a>
+    <a class="btn btn-sec" href="/dev" data-i18n="nav_dev">Dev Mode</a>
+    <a class="btn btn-sec" href="/clock" data-i18n="nav_clock">Nixie Clock</a>
+    <button class="btn btn-sec" type="button" id="btnPhoneQr" data-open-phone-qr="1" data-i18n="nav_phone_qr">Phone QR</button>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="theme_next"><button class="btn" type="submit" data-i18n="nav_theme_next">Next E16 Theme</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="mode_linuxtv"><button class="btn btn-sec" type="submit" data-i18n="nav_mode_linuxtv">LinuxTV Mode</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="mode_pcbox"><button class="btn" type="submit" data-i18n="nav_mode_pcbox">PCBox Mode (Desktop)</button></form>
+  </nav>
+</header>
+
+<main>
+<div class="grid">
+  <div class="card">
+    <h2><span data-i18n="dash_ram">System Memory</span> <span class="pill pill-accent" id="tMode">__SESSION_MODE__</span></h2>
+    <div class="stat" id="tMem">__MEM_USED__ MB / __MEM_TOTAL__ MB</div>
+    <div class="bar"><i id="bMem" data-pct="__MEM_PCT__"></i></div>
+    <div class="sub"><span data-i18n="dash_free_prefix">Free:</span> <span id="tMemAvail">__MEM_AVAIL__</span> MB | <span data-i18n="dash_cma_free">CMA free:</span> <span id="tCma">__CMA_FREE__</span>/<span id="tCmaTot">__CMA_TOTAL__</span> MB</div>
+  </div>
+  <div class="card">
+    <h2><span>zRAM (<span id="tZramAlgo">__ZRAM_ALGO__</span>)</span> <span class="pill pill-accent" data-i18n="dash_swap_zero">eMMC Swap: 0</span></h2>
+    <div class="stat" id="tSwap">__SWAP_USED__ MB / __SWAP_TOTAL__ MB</div>
+    <div class="bar"><i id="bSwap" data-pct="__SWAP_PCT__"></i></div>
+    <div class="sub">Swappiness: <span id="tSwappiness">__SWAPPINESS__</span> | eMMC: <span id="tDisk">__DISK_USED__ / __DISK_TOTAL__ GB (__DISK_PCT__%)</span></div>
+  </div>
+  <div class="card">
+    <h2><span data-i18n="dash_soc_thermal">SoC &amp; Thermals</span> <span class="pill pill-accent" id="tGov">__GPU_GOV__</span></h2>
+    <div class="stat" id="tSoc">__SOC_TEMP__</div>
+    <div class="bar"><i id="bDisk" data-pct="__DISK_PCT__"></i></div>
+    <div class="sub">SoC: <span id="tSocSub">__SOC_TEMP__</span> | CPU <span id="tCpu">__CPU_FREQ__</span> | GPU <span id="tGpu">__GPU_FREQ__</span> | Load <span id="tLoad">__LOAD_AVG__</span> | Up <span id="tUptime">__UPTIME__</span></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card" id="remoteCard">
+    <h2><span data-i18n="dash_remote">TV Remote Control</span> <span class="pill pill-accent" id="tPlayPill">Kodi</span></h2>
+    <div class="sub" id="tNow">__NOW_PLAYING__</div>
+    <div class="dpad">
+      <button class="rbtn" type="button" data-remote="back" data-i18n="dash_back">Back</button>
+      <button class="rbtn" type="button" data-remote="up">&#9650;</button>
+      <button class="rbtn" type="button" data-remote="home" data-i18n="dash_home">Home</button>
+      <button class="rbtn" type="button" data-remote="left">&#9664;</button>
+      <button class="rbtn rbtn-ok" type="button" data-remote="select">OK</button>
+      <button class="rbtn" type="button" data-remote="right">&#9654;</button>
+      <button class="rbtn" type="button" data-remote="info" data-i18n="dash_info">Info</button>
+      <button class="rbtn" type="button" data-remote="down">&#9660;</button>
+      <button class="rbtn" type="button" data-remote="context" data-i18n="dash_menu">Menu</button>
+    </div>
+    <div class="rrow">
+      <button class="rbtn" type="button" data-remote="play_pause">Play/Pause</button>
+      <button class="rbtn" type="button" data-remote="stop">Stop</button>
+      <button class="rbtn" type="button" data-remote="vol_down">Vol -</button>
+      <button class="rbtn" type="button" data-remote="mute" data-i18n="dash_mute">Mute</button>
+      <button class="rbtn" type="button" data-remote="vol_up">Vol +</button>
+      <button class="rbtn" type="button" data-remote="favourites" data-i18n="dash_fav">Favorites</button>
+      <button class="rbtn" type="button" data-remote="bookmark">Bookmark</button>
+      <button class="rbtn" type="button" data-remote="subtitles" data-i18n="dash_subs">Subtitles</button>
+      <button class="rbtn" type="button" data-remote="next_subtitle" data-i18n="dash_next_sub">Next Sub</button>
+      <button class="rbtn" type="button" data-remote="aspect" data-i18n="dash_aspect">Aspect</button>
+      <button class="rbtn" type="button" data-remote="restart_kodi" data-i18n="dash_restart_kodi">Restart Kodi</button>
+      <button class="rbtn" type="button" data-remote="fstrim" data-i18n="dash_fstrim">TRIM eMMC</button>
+    </div>
+    <div class="sub" id="remoteStatus" data-i18n="dash_remote_ready">Ready for LAN JSON-RPC commands.</div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="dash_net_services">Network Services</h2>
+    __SERVICE_BADGES__
+    <div class="sub" data-i18n="dash_net_links">Links resolved dynamically from active host profiles:</div>
+    __EXTRA_LINKS__
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="dash_themes_profiles">E16 Themes &amp; Profiles</h2>
+    <div class="sub" data-i18n="dash_themes_sub">Quick themes for PCBox Desktop:</div>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="theme_cyber"><button class="btn btn-sec" type="submit">CyberDark</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="theme_nordic"><button class="btn btn-sec" type="submit">NordicBlue</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="theme_macos"><button class="btn btn-sec" type="submit">MacOS</button></form>
+    <div class="sub mt-12" data-i18n="dash_profiles_sub">Appliance profiles:</div>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="install"><input type="hidden" name="profile" value="hub_sala"><button class="btn" type="submit">Hub Sala</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="install"><input type="hidden" name="profile" value="jukebox"><button class="btn" type="submit">Jukebox</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="install"><input type="hidden" name="profile" value="cloud_seedbox"><button class="btn" type="submit">Cloud/NAS</button></form>
+    <form method="POST" action="/action"><input type="hidden" name="token" value="__CSRF_TOKEN__"><input type="hidden" name="op" value="photoframe"><button class="btn btn-sec" type="submit">Photoframe</button></form>
+  </div>
+
+  <div class="card" id="phoneQrCard">
+    <h2 data-i18n="phone_qr_title">Configure from Phone</h2>
+    <p class="sub" data-i18n="dash_phone_qr_sub">Scan with your phone on LAN to open Settings, LEDs, Wi-Fi, or Accounts right from mobile:</p>
+    <div class="dash-qr-wrap">
+      <div class="qr-box">
+        <img id="dashQrImg" src="/api/qr.png?data=__LAN_URL_ENC__" alt="LinuxBox Web Hub QR Code" width="168" height="168">
+      </div>
+      <div class="flex-1">
+        <code id="dashQrUrl">__LAN_URL__</code>
+        <div class="qr-targets" id="dashQrTargets">
+          <button type="button" class="btn btn-sec" data-qr-path="/" data-i18n="dash_home">Home</button>
+          <button type="button" class="btn btn-sec" data-qr-path="/cast" data-i18n="nav_cast">Remote &amp; Cast</button>
+          <button type="button" class="btn btn-sec" data-qr-path="/leds" data-i18n="nav_leds">Configure LEDs</button>
+          <button type="button" class="btn btn-sec" data-qr-path="/settings" data-i18n="nav_settings">Settings</button>
+          <button type="button" class="btn btn-sec" data-qr-path="/accounts" data-i18n="nav_accounts">Streaming Accounts</button>
+          <button type="button" class="btn btn-sec" data-qr-path="/dev" data-i18n="nav_dev">Dev Mode</button>
+        </div>
+        <div class="row mt-8 hidden" id="dashPinRow">
+          <button type="button" class="btn" id="btnDashPin" data-i18n="phone_qr_pin_btn">Generate LAN PIN</button>
+          <code id="dashPinVal" aria-live="polite">------</code>
+        </div>
+        <div class="sub mt-4 hidden" id="dashPinHint" data-i18n="phone_qr_pin_hint">Use this 6-digit PIN if your phone asks to sign in (valid for 5 min).</div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script>window.LB_BOOT = { csrf: "__CSRF_TOKEN__", lang: "__HTML_LANG__", lanUrl: "__LAN_URL__", i18n: __I18N_WEBHUB_JSON__, state: {} };</script>
+<script defer src="/static/fp-core.js"></script>
+<script defer src="/static/qr.js"></script>
+<script defer src="/static/common.js"></script>
+<script defer src="/static/dash.js"></script>
+</body>
+</html>

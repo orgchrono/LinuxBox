@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="__HTML_LANG__" data-title-key="auth_title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign In — LinuxBox Web Hub</title>
+<link rel="stylesheet" href="/static/common.css">
+</head>
+<body>
+<main class="auth-wrap">
+  <div class="card">
+    <h1 data-i18n="auth_heading">LinuxBox Web Hub Sign In</h1>
+    <p class="sub" data-i18n="auth_sub">Authenticate from this LAN device using a TV PIN or your Linux user password.</p>
+    <div class="kv" id="authSecSummary"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="auth_pin_title">Option 1: One-Time TV Screen PIN</h2>
+    <p class="sub" data-i18n="auth_pin_sub">Displays a 6-digit PIN directly on your TV screen (valid for 5 minutes).</p>
+    <div class="row mb-10">
+      <button type="button" class="btn btn-sec" id="btnReqPin" data-i18n="auth_req_pin">Send PIN to TV Screen</button>
+    </div>
+    <form id="frmPin" class="form-block">
+      <div class="field">
+        <label for="txtPin" data-i18n="auth_pin_lbl">6-Digit TV PIN</label>
+        <input type="text" id="txtPin" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+      </div>
+      <button type="submit" class="btn" id="btnLoginPin" data-i18n="auth_pin_btn">Sign In with PIN</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="auth_pw_title">Option 2: Linux Account Password</h2>
+    <p class="sub" data-i18n="auth_pw_sub">Verify with your configured LinuxBox user password (passwords are never displayed).</p>
+    <form id="frmPw" class="form-block">
+      <div class="field">
+        <label for="txtLoginPw" data-i18n="auth_pw_lbl">Linux User Password</label>
+        <input type="password" id="txtLoginPw" autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-sec" id="btnLoginPw" data-i18n="auth_pw_btn">Sign In with Password</button>
+    </form>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>window.LB_BOOT = { csrf: "__CSRF_TOKEN__", lang: "__HTML_LANG__", i18n: __I18N_WEBHUB_JSON__, state: __INITIAL_AUTH_JSON__ };</script>
+<script defer src="/static/fp-core.js"></script>
+<script defer src="/static/common.js"></script>
+<script defer src="/static/login.js"></script>
+</body>
+</html>

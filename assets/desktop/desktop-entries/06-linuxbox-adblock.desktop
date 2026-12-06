@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=AdBlock DNS
-Comment=Ativar Bloqueador de Anuncios DNS + MQTT + AirPlay
-Exec=xterm -fa Monospace -fs 11 -e sh -c '/usr/local/bin/appliance-ctl install hub-sala; rc=$?; echo ""; echo "Concluido (rc=$rc). Pressione Enter para fechar..."; read -r _'
-Icon=/usr/share/pixmaps/linuxbox_adblock.svg
-Terminal=false
-Categories=Utility;Application;

@@ -33,6 +33,7 @@ else
     done
 fi
 [ -e /dev/tty1 ] && chown "${USER_UID}:${USER_GID}" /dev/tty1 2>/dev/null || true
+[ -e /dev/tty1 ] && chmod 660 /dev/tty1 2>/dev/null || true
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 cd "$USER_HOME" 2>/dev/null || cd /
 

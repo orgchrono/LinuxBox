@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=LEDs
-Comment=Intensidade, Efeitos Visuais, Paleta de Cores e Presets dos LEDs (GTK)
-Exec=/usr/local/bin/settings-gui --tab leds
-Icon=/usr/share/pixmaps/linuxbox_leds.svg
-Terminal=false
-Categories=Settings;Utility;Application;

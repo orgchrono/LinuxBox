@@ -23,9 +23,12 @@ These pins **must never** be driven by LED probing or calibration:
 
 Additionally, `/usr/local/bin/led-ctl` blocks all `RK322X_CRITICAL_BUS_PINS` (`gpiochip1:16..31` SDMMC/eMMC, `gpiochip2:7` eMMC, `gpiochip1:10..11` UART2, `gpiochip2:0..6` input-only 8 mA pads adjacent to eMMC/NAND) and automatically prunes any pin with `mux_owner != (MUX UNCLAIMED)` in `/sys/kernel/debug/pinctrl/pinctrl-rockchip-pinctrl/pinmux-pins`.
 
+> [!NOTE]
+> Live hardware bring-up on `6.18.55-current-rockchip` confirmed why stock RK322x DTBs failed `SSV6051P` init (`-110`/`-84` `-EILSEQ` at `50 MHz`): `mmc@30010000` advertised `150 MHz` + `cap-sd-highspeed` with no `sdio-pwrseq` settle delay. Setting `sdio_max_freq_hz = 25000000`, `sdio_disable_highspeed = true`, and `sdio_pwrseq_delay_ms = 200` in [`boards/btv-e9-xt-mx5.toml`](../boards/btv-e9-xt-mx5.toml) (applied automatically by `patch-dtb`) lets `ssv6051.ko` load `ssv6051-sw.bin` (80/80 blocks verified, firmware `16380`), pass RF calibration, and bring up `wlan0` cleanly alongside `eth0`.
+
 ---
 
-## 2. Tri-State + 100 Hz PWM LED Architecture (`power` / `net` / `all`)
+## 2. Tri-State + 200 Hz Real-Time PWM LED Architecture (`power` / `net` / `all`)
 
 On the **XT-MX5_V01** PCB, exactly **4 GPIO lines** control the dual front acrylic windows:
 - **`gpiochip3:21`** (`GPIO3_C5`): `POWER` green channel (`35%` PWM cap prevents green acrylic bleed into `NET`/`IR`).
@@ -38,7 +41,8 @@ Full SSOT truth table ([`boards/btv-e9-xt-mx5.toml`](../boards/btv-e9-xt-mx5.tom
 | Window (`group`) | State (`name`) | Visual Color | `3:21` | `0:1` | `2:8` | `2:14` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `power` | `green` | Pure green | `high@35` | `low` | - | - |
-| `power` | `lime` | Vivid lime (LinuxTV / Busy) | `high@35` | `high` | - | - |
+| `power` | `lime` | Vivid lime (Idle LinuxTV / Busy) | `high@35` | `high@45` | - | - |
+| `power` | `yellow` | Warm yellow (Paused / Loading) | `high@25` | `high` | - | - |
 | `power` | `orange` | Orange (Thermal / Error warning) | `high@12` | `high` | - | - |
 | `power` | `red_weak` | Dim readable red (Standby) | `low` | `high@18` | - | - |
 | `power` | `red_strong` | Strong red (Shutdown) | `low` | `high` | - | - |
@@ -51,7 +55,7 @@ Full SSOT truth table ([`boards/btv-e9-xt-mx5.toml`](../boards/btv-e9-xt-mx5.tom
 | `net` | `net_off` | Net off | - | - | `low` | `low` |
 | `all` | `off` | **All off** | `low` | `low` | `low` | `low` |
 
-All PWM timing uses pure `time.sleep` at 100 Hz (`0%` CPU on static pins) plus gamma 2.0 perceptual scaling (`(pct/100)^2` for `pct < 100`). Because RK3229 `/dev/gpiochip*` close does not revert `SWPORTA_DDR` automatically, `led-ctl` executes `low -> high -> hiz` before `release_pin()`.
+All PWM timing runs at **200 Hz** inside native real-time Rust (`linuxbox-daemon led-daemon` with pre-opened `gpiochip` file descriptors + `linuxbox-led-pwm` C11 helper, `0%` CPU on static pins) plus gamma 2.0 perceptual scaling (`(pct/100)^2` for `pct < 100`) and smooth loading crossfades (`dual_wave` / `breathe` >= 3% duty floor so LEDs never black out abruptly). Because RK3229 `/dev/gpiochip*` close does not revert `SWPORTA_DDR` automatically, `led-ctl` executes `low -> high -> hiz` before `release_pin()`.
 
 ---
 
@@ -60,7 +64,7 @@ All PWM timing uses pure `time.sleep` at 100 Hz (`0%` CPU on static pins) plus g
 ### Root Cause
 Even when the Linux DTB (`/boot/rk322x-box*.dtb`) and OpenRC set all LEDs off, the **bright green `NET` LED (`gpiochip2:8` + `gpiochip2:14`) turns on full strength immediately at power-on (~0–5 s)** because Armbian's U-Boot `2026.04` FIT image (`0x40000`, 1536-byte header) embeds `fdt-1` at `0x184200` where `/pinctrl/gmac/phy-pins` configures `MUX 2` (hardware EPHY LEDs) with `ethernet@30200000` active and `/leds/main` set to `default-state = "on"`.
 
-### Safe Surgical Fix (`builder/patch-dtb.py --uboot-fdt`)
+### Safe Surgical Fix (`linuxbox patch-dtb --uboot-fdt`)
 Linux loads its own `/boot/rk322x-box*.dtb` via `/extlinux/extlinux.conf`, so patching **U-Boot `fdt-1` only** silences cold-boot EPHY flicker **without affecting Linux `eth0`**:
 1. Rewrites `/pinctrl/gmac/phy-pins` (`gpiochip2:14` and `gpiochip2:8`) from `0x02` (`EPHY`) to `0x00` (`GPIO`) with pull-down.
 2. Sets `ethernet@30200000` `status = "disabled"` inside U-Boot `fdt-1` only.
@@ -87,9 +91,9 @@ Linux loads its own `/boot/rk322x-box*.dtb` via `/extlinux/extlinux.conf`, so pa
 | Window | Role (`[led_semantics]`) | Default State | Meaning |
 | :--- | :--- | :--- | :--- |
 | `power` | `booting` | `blink:green` | Booting (while `NET` stays off) |
-| `power` | `online` | `green` (`lime` in LinuxTV) | PCBox ready (`green`) or LinuxTV Kodi (`lime`) |
+| `power` | `online` | `green` (dynamic `green`/`yellow`/`lime` in LinuxTV) | Activity-driven (`green` playing, `yellow` paused/loading, `lime` menu, `orange` idle) |
 | `power` | `busy` | `lime` | OTA update / critical task |
-| `power` | `warning` | `orange` | Thermal alert (`>= 88°C`, clears `<= 82°C`) |
+| `power` | `warning` | `orange` | Thermal alert (`>= 92°C`, clears `<= 85°C`) |
 | `power` | `standby` | `red_weak` | Soft-standby via IR Power |
 | `power` | `shutdown` | `red_strong` | Shutdown / poweroff sequence (`led-ctl --shutdown`) |
 | `all` | `night` | `off` | All windows off |

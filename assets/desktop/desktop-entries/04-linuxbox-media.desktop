@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Media Player
+Name[pt_BR]=Player de Mídia
+Name[es]=Reproductor Media
+Comment=MPV Video & IPTV Player
+Comment[pt_BR]=Reprodutor MPV de Vídeo e IPTV
+Comment[es]=Reproductor MPV de Vídeo e IPTV
+Exec=mpv --player-operation-mode=pseudo-gui
+Icon=/usr/share/pixmaps/linuxbox_media.svg
+Terminal=false
+Categories=AudioVideo;Video;Player;

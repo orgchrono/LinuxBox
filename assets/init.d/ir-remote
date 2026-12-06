@@ -1,12 +1,9 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh
+# shellcheck disable=SC2034
 description="LinuxBox Infrared Remote Semantic Dispatcher, Soft-Standby & PCBox Mouse Service"
-if [ -x /usr/local/bin/linuxbox-daemon ]; then
-    command="/usr/local/bin/linuxbox-daemon"
-    command_args="ir-daemon"
-else
-    command="/usr/bin/python3"
-    command_args="/usr/local/bin/ir-mouse-daemon"
-fi
+command="/usr/local/bin/linuxbox-daemon"
+command_args="ir-daemon"
 command_background="yes"
 pidfile="/run/linuxbox-ir-mouse.pid"
 
@@ -27,18 +24,14 @@ start_pre() {
         [ -e "$proto" ] && echo "+nec +rc-5 +rc-6 +sony +jvc +lirc" > "$proto" 2>/dev/null || true
     done
     KEYMAP="${LINUXBOX_IR_KEYMAP:-/etc/rc_keymaps/btv_e9.toml}"
-    if [ -f "$KEYMAP" ] && ([ -x /usr/local/bin/linuxbox-daemon ] || ([ -x /usr/bin/python3 ] && [ -f /usr/local/bin/ir-mouse-daemon ])); then
+    if [ -f "$KEYMAP" ] && [ -x /usr/local/bin/linuxbox-daemon ]; then
         IR_MTIME=$(stat -c '%Y' "$KEYMAP" 2>/dev/null || echo 0)
         IR_CUR_SIG="${KEYMAP}:${IR_MTIME}"
         IR_STAMP="/run/linuxbox-ir-keymap.loaded"
         IR_LOADED_SIG=""
         [ -r "$IR_STAMP" ] && IR_LOADED_SIG=$(cat "$IR_STAMP" 2>/dev/null || true)
         if [ "$IR_LOADED_SIG" != "$IR_CUR_SIG" ]; then
-            if [ -x /usr/local/bin/linuxbox-daemon ]; then
-                /usr/local/bin/linuxbox-daemon ir-daemon --load-keymap "$KEYMAP" >/dev/null 2>&1 || true
-            else
-                /usr/bin/python3 /usr/local/bin/ir-mouse-daemon --load-keymap "$KEYMAP" >/dev/null 2>&1 || true
-            fi
+            /usr/local/bin/linuxbox-daemon ir-daemon --load-keymap "$KEYMAP" >/dev/null 2>&1 || true
         fi
     elif command -v ir-keytable >/dev/null 2>&1 && [ -e /sys/class/rc/rc0 ] && [ -f "$KEYMAP" ]; then
         ir-keytable -s rc0 -p nec -w "$KEYMAP" 2>/dev/null || true

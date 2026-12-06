@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Ajustes
-Comment=Painel Nativo GTK: Som, Rede, Bluetooth, Idioma e LEDs
-Exec=/usr/local/bin/settings-gui
-Icon=/usr/share/pixmaps/linuxbox_settings.svg
-Terminal=false
-Categories=Settings;System;Utility;

@@ -75,12 +75,14 @@ Thank you for helping grow **LinuxBox** across more ARM TV Boxes, remotes, and w
 ## 5. Working With AI Coding Agents
 
 LinuxBox ships agent guardrails in [`AGENTS.md`](AGENTS.md) and task workflows under [`.agents/skills/`](.agents/skills/):
-- `linuxbox-ssot-deploy` — SSOT editing, schema export, offline suite, live OTA
+- `linuxbox-skill-orchestrator` — routes tasks to minimal relevant workflows
+- `linuxbox-ssot-deploy` — SSOT editing, schema export, offline suite, static `build-daemon`, live OTA
 - `linuxbox-board-bringup` — `board probe`, protected GPIO safety, `ir capture`, `leds calibrate`
-- `linuxbox-firmware-flash` — 3-layer image builds (`fusion|tv|pcbox|core|libreelec`) & Maskrom flash
-- `linuxbox-linuxtv-qa` — `test --suite linuxtv`, `ir test`, `screen --mode kodi|obs`, 48 kHz ALSA audit
+- `linuxbox-firmware-flash` — 3-layer image builds (`linuxbox|core|libreelec`) & Maskrom flash
+- `linuxbox-linuxtv-qa` — mode-aware `test --suite all`, `ir test`, `screen --mode obs`, 48 kHz ALSA audit
 - `linuxbox-kodi-accounts` — 3-track Account Hub, YouTube OAuth/Libre, QR overlay, token safety
-- `rk322x-led-optical-calibration` — electrical probe, zero-latch RPC, PWM/gamma dimming
+- `linuxbox-led-optical-calibration` — electrical probe, zero-latch RPC, 200 Hz PWM/gamma dimming
+- `linuxbox-architecture-guardrails` & `linuxbox-security-and-hardware-guards` & `linuxbox-adversarial-auditor` — FCIS `<= 350` LOC cap, pin/eMMC safety, audit rubric
 
 ---
 
@@ -95,7 +97,10 @@ cargo run -p linuxbox-cli -- --lang en-US --config linuxbox.example.toml validat
 cargo run -p linuxbox-cli -- --lang pt-BR --config linuxbox.example.toml validate
 cargo run -p linuxbox-cli -- --lang es-ES --config linuxbox.example.toml validate
 cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings
+cargo run -p linuxbox-cli -- build-daemon --arch armv7
+cargo run -p linuxbox-cli -- build-daemon --arch aarch64
 python -B -m unittest discover -s tests/python -v
 bash -n builder/build-image.sh builder/check-image.sh assets/init.d/*
 ```
+Keep all non-test modules `<= 350` LOC (empty `ratchet` in `arch_guards.rs`), `0%` clone duplication (`jscpd --threshold 0`), clean `oxlint` on `assets/web/`, and pure LF line endings.

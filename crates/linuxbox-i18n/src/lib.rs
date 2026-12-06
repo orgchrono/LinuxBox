@@ -1,5 +1,8 @@
+#![forbid(unsafe_code)]
+
 use std::collections::BTreeMap;
 use std::env;
+use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use schemars::JsonSchema;
@@ -13,25 +16,28 @@ pub enum Locale {
 }
 
 impl Locale {
-    pub const ALL: [Locale; 3] = [Locale::EnUs, Locale::PtBr, Locale::EsEs];
+    pub const ALL: [Self; 3] = [Self::EnUs, Self::PtBr, Self::EsEs];
 
+    #[must_use]
     pub fn tag(self) -> &'static str {
         match self {
-            Locale::EnUs => "en-US",
-            Locale::PtBr => "pt-BR",
-            Locale::EsEs => "es-ES",
+            Self::EnUs => "en-US",
+            Self::PtBr => "pt-BR",
+            Self::EsEs => "es-ES",
         }
     }
 
+    #[must_use]
     pub fn kodi_code(self) -> &'static str {
         match self {
-            Locale::EnUs => "en_gb",
-            Locale::PtBr => "pt_br",
-            Locale::EsEs => "es_es",
+            Self::EnUs => "en_gb",
+            Self::PtBr => "pt_br",
+            Self::EsEs => "es_es",
         }
     }
 
-    pub fn from_tag(raw: &str) -> Option<Locale> {
+    #[must_use]
+    pub fn from_tag(raw: &str) -> Option<Self> {
         let normalized = raw
             .trim()
             .split('.')
@@ -43,11 +49,11 @@ impl Locale {
             return None;
         }
         if normalized == "pt" || normalized.starts_with("pt-") {
-            Some(Locale::PtBr)
+            Some(Self::PtBr)
         } else if normalized == "es" || normalized.starts_with("es-") {
-            Some(Locale::EsEs)
+            Some(Self::EsEs)
         } else if normalized == "en" || normalized.starts_with("en-") || normalized == "c" || normalized == "posix" {
-            Some(Locale::EnUs)
+            Some(Self::EnUs)
         } else {
             None
         }
@@ -55,17 +61,17 @@ impl Locale {
 
     fn as_u8(self) -> u8 {
         match self {
-            Locale::EnUs => 0,
-            Locale::PtBr => 1,
-            Locale::EsEs => 2,
+            Self::EnUs => 0,
+            Self::PtBr => 1,
+            Self::EsEs => 2,
         }
     }
 
     fn from_u8(val: u8) -> Self {
         match val {
-            1 => Locale::PtBr,
-            2 => Locale::EsEs,
-            _ => Locale::EnUs,
+            1 => Self::PtBr,
+            2 => Self::EsEs,
+            _ => Self::EnUs,
         }
     }
 }
@@ -78,21 +84,37 @@ pub fn set_locale(locale: Locale) {
     ACTIVE_LOCALE.store(locale.as_u8(), Ordering::Relaxed);
 }
 
+#[must_use]
 pub fn current_locale() -> Locale {
     Locale::from_u8(ACTIVE_LOCALE.load(Ordering::Relaxed))
 }
 
-pub fn detect_locale(
+fn is_neutral_posix_locale(raw: &str) -> bool {
+    let base = raw
+        .trim()
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    base == "c" || base == "posix"
+}
+
+#[must_use]
+pub fn detect_locale_with_env<F>(
     cli_lang: Option<&str>,
     config_locale: Option<&str>,
     default_lang: &str,
-) -> Locale {
+    mut get_env: F,
+) -> Locale
+where
+    F: FnMut(&str) -> Option<String>,
+{
     if let Some(raw) = cli_lang
         && let Some(loc) = Locale::from_tag(raw)
     {
         return loc;
     }
-    if let Ok(raw) = env::var("LINUXBOX_LANG")
+    if let Some(raw) = get_env("LINUXBOX_LANG")
         && let Some(loc) = Locale::from_tag(&raw)
     {
         return loc;
@@ -103,7 +125,8 @@ pub fn detect_locale(
         return loc;
     }
     for env_key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(raw) = env::var(env_key)
+        if let Some(raw) = get_env(env_key)
+            && !is_neutral_posix_locale(&raw)
             && let Some(loc) = Locale::from_tag(&raw)
         {
             return loc;
@@ -112,18 +135,31 @@ pub fn detect_locale(
     Locale::from_tag(default_lang).unwrap_or(Locale::EnUs)
 }
 
+#[must_use]
+pub fn detect_locale(
+    cli_lang: Option<&str>,
+    config_locale: Option<&str>,
+    default_lang: &str,
+) -> Locale {
+    detect_locale_with_env(cli_lang, config_locale, default_lang, |k| env::var(k).ok())
+}
+
+#[must_use]
 pub fn t(key: MsgKey) -> &'static str {
     translate(current_locale(), key)
 }
 
+#[must_use]
 pub fn t_locale(locale: Locale, key: MsgKey) -> &'static str {
     translate(locale, key)
 }
 
+#[must_use]
 pub fn tf(key: MsgKey, args: &[(&str, &str)]) -> String {
     tf_locale(current_locale(), key, args)
 }
 
+#[must_use]
 pub fn tf_locale(locale: Locale, key: MsgKey, args: &[(&str, &str)]) -> String {
     format_template(translate(locale, key), args)
 }
@@ -168,6 +204,7 @@ pub struct I18nCatalogSchema {
     pub kodi_po: BTreeMap<String, BTreeMap<String, String>>,
 }
 
+#[must_use]
 pub fn build_i18n_catalog(default_locale: &str) -> I18nCatalogSchema {
     let supported_locales = Locale::ALL
         .iter()
@@ -207,6 +244,10 @@ pub fn build_i18n_catalog(default_locale: &str) -> I18nCatalogSchema {
     }
 }
 
+/// Serializes the full i18n catalog and Kodi `.po` map to pretty JSON.
+///
+/// # Errors
+/// Returns an error if `serde_json` serialization fails.
 pub fn export_i18n_json(default_locale: &str) -> Result<String, serde_json::Error> {
     let catalog = build_i18n_catalog(default_locale);
     Ok(serde_json::to_string_pretty(&catalog)? + "\n")
@@ -218,6 +259,7 @@ fn po_escape(raw: &str) -> String {
         .replace('\n', "\\n")
 }
 
+#[must_use]
 pub fn export_kodi_po(locale: Locale) -> String {
     let mut out = String::new();
     out.push_str("# LinuxBox Kodi Skin strings (generated from SSOT i18n)\n");
@@ -227,7 +269,7 @@ pub fn export_kodi_po(locale: Locale) -> String {
     out.push_str("\"MIME-Version: 1.0\\n\"\n");
     out.push_str("\"Content-Type: text/plain; charset=UTF-8\\n\"\n");
     out.push_str("\"Content-Transfer-Encoding: 8bit\\n\"\n");
-    out.push_str(&format!("\"Language: {}\\n\"\n\n", locale.kodi_code()));
+    let _ = writeln!(out, "\"Language: {}\\n\"\n", locale.kodi_code());
 
     for &(id, key) in ALL_KODI_ENTRIES {
         let en = translate(Locale::EnUs, key);
@@ -237,9 +279,9 @@ pub fn export_kodi_po(locale: Locale) -> String {
         } else {
             tr
         };
-        out.push_str(&format!("msgctxt \"#{id}\"\n"));
-        out.push_str(&format!("msgid \"{}\"\n", po_escape(en)));
-        out.push_str(&format!("msgstr \"{}\"\n\n", po_escape(msgstr)));
+        let _ = writeln!(out, "msgctxt \"#{id}\"");
+        let _ = writeln!(out, "msgid \"{}\"", po_escape(en));
+        let _ = writeln!(out, "msgstr \"{}\"\n", po_escape(msgstr));
     }
     out
 }

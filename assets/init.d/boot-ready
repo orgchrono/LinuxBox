@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh
+# shellcheck disable=SC2034
 description="LinuxBox Boot Complete Signal (transitions LEDs from booting to online + live NET)"
 
 depend() {
@@ -17,10 +19,10 @@ start() {
             fi
         fi
     fi
-    if [ -x /usr/bin/python3 ] && [ -x /usr/local/bin/led-ctl ]; then
+    if [ -x /usr/local/bin/linuxbox-daemon ]; then
         CUR_STATE=$(cat /run/linuxbox_power_state 2>/dev/null || true)
         if [ -z "$CUR_STATE" ] || [ "$CUR_STATE" = "booting" ] || [ "$CUR_STATE" = "busy" ]; then
-            /usr/bin/python3 /usr/local/bin/led-ctl --online >/dev/null 2>&1 || true
+            /usr/local/bin/linuxbox-daemon led-ctl --online >/dev/null 2>&1 || true
         fi
     fi
     eend 0

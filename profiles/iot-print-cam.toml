@@ -1,6 +1,6 @@
 id = "iot-print-cam"
-name = "Bridge IoT, Impressora AirPrint & Webcam"
-description = "Servidor de impressão CUPS + Avahi AirPrint, captura V4L2 e MQTT"
+name = "IoT Bridge, AirPrint Printer & Webcam"
+description = "CUPS print server + Avahi AirPrint, V4L2 capture, and MQTT broker"
 
 [packages]
 alpine_required = []

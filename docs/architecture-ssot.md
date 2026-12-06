@@ -11,10 +11,10 @@
 | Source File(s) | Rust Struct (`linuxbox-schema` / `i18n`) | Exported JSON Schema | Purpose |
 | :--- | :--- | :--- | :--- |
 | `boards/<board>.toml` | `BoardSpec` | `schemas/board.schema.json` | Hardware truth: SoC, arch, RAM, eMMC LBAs, `[boot]`, `[audio]`, `[display]`, `[performance]`, `[wifi]`, `[memory]`, `[buttons]`, `[ir]`, `[[protected_gpios]]`, `[[leds]]`, `[led_semantics]`, `[[led_states]]` |
-| `editions/<edition>.toml` | `EditionSpec` | `schemas/edition.schema.json` | OS edition definitions (`fusion`, `tv`, `pcbox`, `core`, `libreelec`), default mode, 3-layer `rootfs_layers`, base profiles, builder target, RAM estimate |
+| `editions/<edition>.toml` | `EditionSpec` | `schemas/edition.schema.json` | OS edition definitions (`linuxbox`, `core`, `libreelec`), default mode, 3-layer `rootfs_layers`, base profiles, builder target, RAM estimate |
 | `remotes/<remote>.toml` | `RemoteSpec` | `schemas/remote.schema.json` | IR protocol (`nec`), keymap reference, raw scancodes, and dual-mode semantic `[actions.linuxtv]` vs `[actions.pcbox]` |
 | `profiles/<profile>.toml` | `ProfileSpec` | `schemas/profile.schema.json` | Role bundles: `packages.{alpine,debian}_{required,optional}`, `[openrc]` runlevels (`sysinit`, `boot`, `default`), `[[hub_links]]` |
-| `catalog/defaults.toml` | `DefaultsCatalog` | `schemas/defaults.schema.json` | Canonical defaults, ports, `/etc/linuxbox/` & `/run/` paths, IR/LED timings, hardware bounds -> `/etc/linuxbox/constants.json` |
+| `catalog/defaults.toml` | `DefaultsCatalog` | `schemas/defaults.schema.json` | Canonical defaults, ports, `/etc/linuxbox/` & `/run/` paths, IR/LED timings, hardware bounds, `[[streaming_platforms]]`, `[[soc_profiles]]` -> `/etc/linuxbox/constants.json` |
 | `i18n/{en-US,pt-BR,es-ES}.toml` | `I18nCatalog` | `schemas/i18n.schema.json` | Compile-time verified translations + Kodi `#32001..#32098` strings -> `crates/linuxbox-i18n` & `/etc/linuxbox/i18n.json` |
 | `sources.toml` | `SourcesManifest` | `schemas/sources.schema.json` | Pinned upstream URLs, `[armbian]`, `[rootfs]` (`minirootfs` + SHA-256), `[images.*]`, `[rkbin]` loader, and `[kodi]` repos |
 | `linuxbox.toml` (from `linuxbox.example.toml`) | `UserConfig` | `schemas/config.schema.json` | Local machine choices: selected `edition`, `board`, `remote`, `profiles`, `[device]` SSH/hostname, `[desktop]`, `[leds]`, `[power]` |
@@ -39,12 +39,12 @@ Every board file under `boards/` supports uniform defaults (`#[serde(default)]`)
 - Rendered into `/etc/linuxbox/runtime.env` (`LINUXBOX_CPU_GOVERNOR`, `LINUXBOX_GPU_GOVERNOR`, `LINUXBOX_GPU_POLLING_MS`, `LINUXBOX_THERMAL_WARN_HIGH_C`, `LINUXBOX_THERMAL_WARN_CLEAR_C`, `LINUXBOX_KODI_CACHE_MB`, `LINUXBOX_ZRAM_SIZE_MB`, `LINUXBOX_ZRAM_ALGO`, `LINUXBOX_SWAPPINESS`):
   - `cpu_governor`: `"schedutil"` with safe `"ondemand"` kernel fallback.
   - `gpu_governor` / `gpu_polling_ms`: Mali-400 `"simple_ondemand"` with fast `50 ms` polling ramping smoothly to `500 MHz` without locking idle thermal rails.
-  - `kodi_cache_mb`: `40` MiB streaming read-ahead (`41943040` bytes, `readfactor=6.0`, `chunksize=131072`).
-  - `zram`: `384 MiB` `lz4` compressed RAM swap with `disable_emmc_swap = true`.
+  - `kodi_cache_mb`: `24` MiB streaming read-ahead (`25165824` bytes, `readfactor=4.0`, `chunksize=131072`).
+  - `zram`: `256 MiB` `lz4` compressed RAM swap (`swappiness=30`) with `disable_emmc_swap = true` (thermal warning `>= 92°C`, clear `<= 85°C`).
 
 ### `[ir]`, `remotes/*.toml` & `[[protected_gpios]]` / `[[leds]]`
 - `remotes/*.toml` decouples physical scancodes from foreground mode behavior via `[actions.linuxtv]` and `[actions.pcbox]` (compiled to `/etc/linuxbox/ir-actions.json` + `/etc/rc_keymaps/*.toml`). Inspect with `linuxbox ir map`.
-- `[[protected_gpios]]`, `[[leds]]`, `[led_semantics]`, `[[led_states]]`, and `[leds]` render `/etc/linuxbox/leds.conf` and DTS overlays (`linuxbox leds gen-dts`), enforced identically by `/usr/local/bin/led-ctl` and `builder/patch-dtb.py`.
+- `[[protected_gpios]]`, `[[leds]]`, `[led_semantics]`, `[[led_states]]`, and `[leds]` render `/etc/linuxbox/leds.conf` and DTS overlays (`linuxbox leds gen-dts`), enforced identically by `/usr/local/bin/led-ctl` and `linuxbox patch-dtb`.
 
 ---
 
@@ -59,6 +59,7 @@ Every board file under `boards/` supports uniform defaults (`#[serde(default)]`)
 | `rk3318-box` | **H96 Max / A95X R3 (RK3318)** | RK3318 (`aarch64`) | 2048 MB | ARM64 Rockchip starter profile (`modesetting`, `256M` CMA, `generic-android-tvbox`) |
 | `h616-tvbox` | **T95 / X96Q / TX6s (H616/H313)** | H616 (`aarch64`) | 2048 MB | ARM64 Allwinner Panfrost/Cedrus starter (`ttyS0`, `LBA 16`) |
 | `amlogic-s905x3` | **X96 Air / TX3 (S905X3)** | S905X3 (`aarch64`) | 2048 MB | ARM64 Amlogic Meson starter (`ttyAML0`, `LBA 1`) |
+| `generic-x86-64` | **Generic x86_64 PC / HTPC** | x86_64 (`x86_64`) | 4096 MB | NVMe/GPT `modesetting` profile (`generic-android-tvbox`, `512 MB` zram, `64 MB` Kodi cache) |
 
 ---
 

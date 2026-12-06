@@ -4,7 +4,8 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 LINUXBOX_USER="${LINUXBOX_USER:-box}"
 export HOME="${HOME:-/home/$LINUXBOX_USER}"
-export XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$(id -u)"
+XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$(id -u)"
+export XDG_RUNTIME_DIR
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
@@ -21,8 +22,8 @@ resolve_linuxbox_mode() {
     if [ -r /proc/cmdline ]; then
         for tok in $(cat /proc/cmdline); do
             case "$tok" in
-                linuxbox.mode=linuxtv|btv.mode=linuxtv) printf 'linuxtv\n'; return 0 ;;
-                linuxbox.mode=pcbox|linuxbox.mode=desktop|btv.mode=desktop) printf 'pcbox\n'; return 0 ;;
+                linuxbox.mode=linuxtv) printf 'linuxtv\n'; return 0 ;;
+                linuxbox.mode=pcbox|linuxbox.mode=desktop) printf 'pcbox\n'; return 0 ;;
             esac
         done
     fi
@@ -40,13 +41,19 @@ resolve_linuxbox_mode() {
 }
 
 # Animated, localized loading screen on tty1 instead of raw X/startx console output.
-start_splash() {
-    if [ "$(id -u)" -eq 0 ]; then
-        dmesg -n 1 2>/dev/null || true
-    else
-        sudo -n dmesg -n 1 2>/dev/null || true
+verbose_boot_requested() {
+    [ -f /etc/linuxbox/no-splash ] && return 0
+    if [ -r /proc/cmdline ] && grep -qw 'linuxbox.verbose=1' /proc/cmdline 2>/dev/null; then
+        return 0
     fi
-    if [ -x /usr/local/bin/linuxbox-daemon ]; then
+    return 1
+}
+
+start_splash() {
+    verbose_boot_requested && return 0
+    if [ -x /usr/local/bin/linuxbox-splash ]; then
+        /usr/local/bin/linuxbox-splash "$1" >/dev/null 2>&1 &
+    elif [ -x /usr/local/bin/linuxbox-daemon ]; then
         /usr/local/bin/linuxbox-daemon splash "$1" >/dev/null 2>&1 &
     elif [ -x /usr/local/bin/tty-splash ]; then
         /usr/local/bin/tty-splash start >/dev/null 2>&1 || true
@@ -54,22 +61,18 @@ start_splash() {
 }
 
 SESSION_MODE="$(resolve_linuxbox_mode)"
-start_splash "$SESSION_MODE"
 
 if [ "$(id -u)" -eq 0 ]; then
+    /usr/local/bin/linuxbox-daemon session-ctl prepare-session "$SESSION_MODE" "$LINUXBOX_USER" 2>/dev/null || true
     /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
-    rm -f /tmp/.X0-lock /tmp/.X11-unix/X0 /tmp/linuxbox-volumeicon.log /tmp/linuxbox-nm-applet.log /tmp/linuxbox-pcmanfm.log 2>/dev/null || true
+    export LINUXBOX_HDMI_READY=1
 else
+    sudo -n /usr/local/bin/linuxbox-daemon session-ctl prepare-session "$SESSION_MODE" "$LINUXBOX_USER" 2>/dev/null || true
     sudo -n /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
-    sudo -n rm -f /tmp/.X0-lock /tmp/.X11-unix/X0 /tmp/linuxbox-volumeicon.log /tmp/linuxbox-nm-applet.log /tmp/linuxbox-pcmanfm.log 2>/dev/null || rm -f /tmp/.X0-lock /tmp/.X11-unix/X0 2>/dev/null || true
+    export LINUXBOX_HDMI_READY=1
 fi
 
-if [ "$(id -u)" -eq 0 ]; then
-    mkdir -p /run 2>/dev/null || true
-    printf '%s\n' "$SESSION_MODE" > /run/linuxbox-session-mode 2>/dev/null || true
-else
-    sudo -n sh -c "mkdir -p /run && printf '%s\n' '$SESSION_MODE' > /run/linuxbox-session-mode" 2>/dev/null || true
-fi
+start_splash "$SESSION_MODE"
 
 if [ "$SESSION_MODE" = "linuxtv" ] && [ -x /usr/local/bin/start-linuxtv ]; then
     exec /usr/local/bin/start-linuxtv
@@ -107,4 +110,4 @@ for xbin in /usr/libexec/Xorg /usr/lib/xorg/Xorg /usr/bin/Xorg /usr/bin/X; do
     fi
 done
 
-echo "[linuxbox] Warning: Xorg/startx not found in this rootfs. Use 'linuxbox ota' or the PCBox/Fusion edition."
+echo "[linuxbox] Warning: Xorg/startx not found in this rootfs. Use 'linuxbox ota' or the flagship LinuxBox edition."

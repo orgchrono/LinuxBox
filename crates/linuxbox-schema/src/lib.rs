@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod board;
 pub mod config;
 pub mod defaults;
@@ -8,14 +10,15 @@ pub mod render;
 pub mod validate;
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
 pub use board::{
-    AudioSpec, BoardMemoryDefaults, BoardSpec, BootSpec, ButtonSpec, DisplaySpec, GpioPin,
-    IrSpec, IrqAffinityRule, IrqBalanceMode, LedGroup, LedPinDrive, LedRole, LedSemanticsSpec,
-    LedSpec, LedStatePreset, PerformanceSpec, PinDriveState, StorageSpec, WifiSpec, XorgDriver,
+    AudioSpec, BoardMemoryDefaults, BoardSpec, BootSpec, ButtonSpec, DisplaySpec, FlashSpec,
+    GpioPin, IrSpec, IrqAffinityRule, IrqBalanceMode, LedGroup, LedPinDrive, LedRole,
+    LedSemanticsSpec, LedSpec, LedStatePreset, PerformanceSpec, PinDriveState, StorageSpec,
+    WifiSpec, XorgDriver,
 };
 pub use config::{
     AlpineSource, AudioOutput, DesktopConfig, DeviceConfig, ImageSource, ImagesManifest,
@@ -25,8 +28,9 @@ pub use config::{
     UserConfig,
 };
 pub use defaults::{
-    DefaultsSpec, DefaultsValuesSpec, HardwareDefaultsSpec, IrDefaultsSpec, LedsDefaultsSpec,
-    NetworkDefaultsSpec, PathsDefaultsSpec, DEFAULTS,
+    DEFAULTS, DefaultsSpec, DefaultsValuesSpec, HardwareDefaultsSpec, IrDefaultsSpec,
+    LedsDefaultsSpec, NetworkDefaultsSpec, PathsDefaultsSpec, SocProfileSpec,
+    StreamingPlatformSpec,
 };
 pub use edition::{EditionDefaultMode, EditionSpec};
 pub use profile::{HubLink, OpenRcSpec, PackageList, ProfileSpec};
@@ -54,15 +58,24 @@ pub enum SchemaError {
     MissingRemote(String),
 }
 
+/// Loads and deserializes a TOML file into `T`.
+///
+/// # Errors
+/// Returns an error if the file cannot be read or contains invalid TOML.
 pub fn load_toml<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, SchemaError> {
     let raw = fs::read_to_string(path)?;
     Ok(toml::from_str(&raw)?)
 }
 
-pub fn load_board(boards_dir: &Path, board_id: &str) -> Result<BoardSpec, SchemaError> {
+/// Resolves the filesystem path for a board catalog TOML by `board_id`.
+///
+/// # Errors
+/// Returns [`SchemaError::MissingBoard`] if no board TOML defines `board_id`,
+/// or an I/O / TOML error if scanning `boards_dir` fails.
+pub fn resolve_board_toml_path(boards_dir: &Path, board_id: &str) -> Result<PathBuf, SchemaError> {
     let direct = boards_dir.join(format!("{board_id}.toml"));
     if direct.is_file() {
-        return load_toml(&direct);
+        return Ok(direct);
     }
     if boards_dir.is_dir() {
         for entry in fs::read_dir(boards_dir)? {
@@ -70,7 +83,7 @@ pub fn load_board(boards_dir: &Path, board_id: &str) -> Result<BoardSpec, Schema
             if p.extension().and_then(|e| e.to_str()) == Some("toml") {
                 let spec: BoardSpec = load_toml(&p)?;
                 if spec.id == board_id {
-                    return Ok(spec);
+                    return Ok(p);
                 }
             }
         }
@@ -78,6 +91,19 @@ pub fn load_board(boards_dir: &Path, board_id: &str) -> Result<BoardSpec, Schema
     Err(SchemaError::MissingBoard(board_id.to_string()))
 }
 
+/// Loads a board catalog specification by `board_id`.
+///
+/// # Errors
+/// Returns an error if the matching TOML is unreadable, malformed, or absent.
+pub fn load_board(boards_dir: &Path, board_id: &str) -> Result<BoardSpec, SchemaError> {
+    let path = resolve_board_toml_path(boards_dir, board_id)?;
+    load_toml(&path)
+}
+
+/// Loads all profile specifications referenced by `profile_ids`.
+///
+/// # Errors
+/// Returns an error if any requested profile file is unreadable, malformed, or missing.
 pub fn load_profiles(
     profiles_dir: &Path,
     profile_ids: &[String],
@@ -110,6 +136,10 @@ pub fn load_profiles(
     Ok(out)
 }
 
+/// Loads an edition catalog specification by `edition_id`.
+///
+/// # Errors
+/// Returns an error if the edition TOML is unreadable, malformed, or absent.
 pub fn load_edition(editions_dir: &Path, edition_id: &str) -> Result<EditionSpec, SchemaError> {
     let direct = editions_dir.join(format!("{edition_id}.toml"));
     if direct.is_file() {
@@ -129,6 +159,10 @@ pub fn load_edition(editions_dir: &Path, edition_id: &str) -> Result<EditionSpec
     Err(SchemaError::MissingEdition(edition_id.to_string()))
 }
 
+/// Loads an IR remote specification by `remote_id`.
+///
+/// # Errors
+/// Returns an error if the remote TOML is unreadable, malformed, or absent.
 pub fn load_remote(remotes_dir: &Path, remote_id: &str) -> Result<RemoteSpec, SchemaError> {
     let direct = remotes_dir.join(format!("{remote_id}.toml"));
     if direct.is_file() {

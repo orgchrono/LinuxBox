@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh
+# shellcheck disable=SC2034
 description="LinuxBox Early Boot LEDs (unbind kernel working timer, keep NET off during boot)"
 
 depend() {
@@ -7,23 +9,18 @@ depend() {
 }
 
 start() {
-    ebegin "Inicializando LEDs de boot LinuxBox (Power booting, Net apagado)"
+    ebegin "Initializing LinuxBox boot LEDs (Power booting, Net off)"
     if [ ! -f /run/linuxbox_boot_done ]; then
         printf "booting\n" > /run/linuxbox_power_state 2>/dev/null || true
     fi
-    if [ -x /usr/local/bin/linuxbox-daemon ] || ([ -x /usr/bin/python3 ] && [ -x /usr/local/bin/led-ctl ]); then
-        if ls /sys/class/leds/linuxbox:* /sys/class/leds/btv:* >/dev/null 2>&1 && [ -x /usr/bin/python3 ] && [ -x /usr/local/bin/led-ctl ]; then
-            /usr/bin/python3 /usr/local/bin/led-ctl --booting >/dev/null 2>&1 || true
+    if [ -x /usr/local/bin/linuxbox-daemon ]; then
+        if ls /sys/class/leds/linuxbox:* /sys/class/leds/btv:* >/dev/null 2>&1; then
+            /usr/local/bin/linuxbox-daemon led-ctl --booting >/dev/null 2>&1 || true
         else
             LED_PID=$(cat /run/linuxbox-led-ctl.pid 2>/dev/null || true)
             if [ -z "$LED_PID" ] || ! kill -0 "$LED_PID" 2>/dev/null; then
-                if [ -x /usr/local/bin/linuxbox-daemon ]; then
-                    start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-led-ctl.pid \
-                        --exec /usr/local/bin/linuxbox-daemon -- led-daemon >/dev/null 2>&1 || true
-                else
-                    start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-led-ctl.pid \
-                        --exec /usr/bin/python3 -- /usr/local/bin/led-ctl --daemon >/dev/null 2>&1 || true
-                fi
+                start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-led-ctl.pid \
+                    --exec /usr/local/bin/linuxbox-daemon -- led-daemon >/dev/null 2>&1 || true
             fi
         fi
     fi

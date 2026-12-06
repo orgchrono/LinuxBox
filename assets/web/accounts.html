@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="__HTML_LANG__" data-title-key="accounts_title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Streaming Accounts &amp; Native TV Login — LinuxBox</title>
+<link rel="stylesheet" href="/static/common.css">
+</head>
+<body>
+<header class="header">
+  <div>
+    <h1 data-i18n="accounts_heading">Streaming Accounts</h1>
+    <div class="badges">
+      <span class="badge" id="bKodi">Kodi LinuxTV: ...</span>
+      <span class="badge" id="bConn">Connected: 0</span>
+    </div>
+  </div>
+  <nav class="nav" aria-label="Hub Navigation" data-hub-nav="/accounts" data-hub-nav-skip="/clock"></nav>
+</header>
+
+<main>
+<div class="qr-banner" id="qrBanner">
+  <div class="qr-box"><img id="qrImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Activation QR"></div>
+  <div class="qr-main">
+    <div class="qr-caption" id="qrHeading">Official activation detected on TV</div>
+    <div class="qr-code" id="qrCode">----</div>
+    <div class="sub qr-hint-text" id="qrHint"></div>
+    <div class="sub qr-url-text" id="qrUrl"></div>
+    <div class="row">
+      <button type="button" class="btn btn-sec" id="btnCopyQr" data-i18n="acc_copy_code">Copy Code</button>
+      <a class="btn" id="qrOpenLink" href="/" data-i18n="acc_open_qr_link">Open Activation Link</a>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="google">
+  <h2 data-i18n="acc_track1_title">Track 1 — YouTube &amp; Google</h2>
+  <p class="sub" data-i18n="acc_track1_desc">Sign in natively inside Kodi on TV, or browse immediately via YouTube Free with no API key required.</p>
+  <div class="badges yt-badges" id="ytSlotBadges"></div>
+  <div class="sub yt-summary" id="ytSummary" data-i18n="acc_yt_loading">Loading YouTube state...</div>
+
+  <div class="row ytfree-bar">
+    <div class="ytfree-input-wrap">
+      <input type="text" id="ytFreeQuery" data-i18n-ph="acc_ytfree_ph" placeholder="YouTube Free: type search or paste video link/ID" aria-label="YouTube Free search">
+    </div>
+    <button type="button" class="btn" id="btnYtFreePlay" data-i18n="acc_ytfree_play">Search / Play on TV</button>
+    <button type="button" class="btn btn-sec" id="btnYtFreeOpen" data-i18n="acc_ytfree_open">Open YouTube Free</button>
+    <button type="button" class="btn btn-sec" id="btnYtNativeLogin" data-i18n="acc_connect_tv">Connect on TV</button>
+    <button type="button" class="btn btn-mut" id="btnYtOfficialOpen" data-i18n="acc_yt_open">Open Official YouTube</button>
+  </div>
+</div>
+
+<div class="card" id="streaming">
+  <h2 data-i18n="acc_track2_title">Track 2 — Streaming Subscriptions</h2>
+  <p class="sub" data-i18n="acc_track2_desc">Launch native login directly inside each add-on on TV. Official provider QR codes mirror here automatically when active.</p>
+  <div class="row">
+    <button type="button" class="btn btn-mut" id="btnRefreshAcc" data-i18n="acc_refresh_status">Refresh Status</button>
+  </div>
+  <div class="svc-grid" id="svcGrid"></div>
+</div>
+
+<div class="grid">
+  <div class="card" id="free">
+    <h2 data-i18n="acc_track3_title">Track 3 — Free TV &amp; Video (No Login)</h2>
+    <p class="sub" data-i18n="acc_track3_desc">Instant access with no account or password required. Just tap Open.</p>
+    <div class="svc-grid" id="freeGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="acc_kbd_title">TV Remote Keyboard (Kodi)</h2>
+    <p class="sub" data-i18n="acc_kbd_desc">Send OTP codes, search text, or input directly to Kodi when its on-screen keyboard is active (not stored on disk).</p>
+    <div class="field">
+      <label for="txtKodiCustom" data-i18n="acc_kbd_custom">Text, PIN, or OTP Code</label>
+      <input type="text" id="txtKodiCustom" data-i18n-ph="acc_kbd_custom_ph" placeholder="Type OTP, PIN, or text" autocomplete="off">
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="btnKbdEnter" data-i18n="acc_send_enter">Send &amp; Confirm (Enter)</button>
+      <button type="button" class="btn btn-mut" id="btnKbdType" data-i18n="acc_send_type">Type Only</button>
+    </div>
+  </div>
+</div>
+</main>
+
+<div class="toast" id="toast"></div>
+<script>window.LB_BOOT = { csrf: "__CSRF_TOKEN__", lang: "__HTML_LANG__", lanUrl: "__LAN_URL__", i18n: __I18N_WEBHUB_JSON__, state: __INITIAL_ACCOUNTS_JSON__ };</script>
+<script defer src="/static/fp-core.js"></script>
+<script defer src="/static/qr.js"></script>
+<script defer src="/static/common.js"></script>
+<script defer src="/static/accounts.js"></script>
+</body>
+</html>

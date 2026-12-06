@@ -1,0 +1,21 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I", "UP", "B", "SIM", "PIE", "BLE",
+    "S1", "S2", "S3", "S5",
+    "S601", "S602", "S604", "S605", "S606", "S607", "S608", "S609", "S610", "S611", "S612",
+    "S7",
+]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = ["assets/kodi/addons/service.linuxbox.accounts", "tests/python/stubs"]
+ignore_missing_imports = false
+warn_unused_ignores = true
+
+[tool.ty.environment]
+python-version = "3.12"
+root = [".", "assets/kodi/addons/service.linuxbox.accounts", "tests/python/stubs"]

@@ -3,9 +3,9 @@ set -euo pipefail
 
 PLAN_FILE=""
 STAGE_DIR=""
-TARGET="fusion"
+TARGET="linuxbox"
 BASE_IMG=""
-OUT_IMG=".linuxbox/out/linuxbox-fusion-rk322x.img"
+OUT_IMG=".linuxbox/out/linuxbox-linuxbox-rk322x.img"
 ROOTFS_DIR="${HOME:-/root}/pmb_work/chroot_rootfs_rockchip-rk322x"
 PMOS_IMG="${HOME:-/root}/pmb_export/rockchip-rk322x.img"
 MINIROOTFS_URL="https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/armv7/alpine-minirootfs-3.24.4-armv7.tar.gz"
@@ -36,10 +36,9 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$TARGET" in
-    desktop) TARGET="pcbox" ;;
-    fusion|tv|pcbox|core|libreelec|armbian) ;;
+    linuxbox|core|libreelec|armbian) ;;
     *)
-        echo "[build] ERRO: target desconhecido '$TARGET' (use fusion|tv|pcbox|core|libreelec|armbian)." >&2
+        echo "[build] ERRO: target desconhecido '$TARGET' (use linuxbox|core|libreelec|armbian)." >&2
         exit 1
         ;;
 esac
@@ -97,7 +96,6 @@ UART_EARLYCON=$(jq -r '.board.boot.uart_earlycon' "$PLAN_FILE")
 UART_CONSOLE=$(jq -r '.board.boot.uart_console' "$PLAN_FILE")
 LED_PROF=$(jq -r '.board.led_profile_name // "led-conf7"' "$PLAN_FILE")
 LINUXBOX_USER=$(jq -r '.config.device.user' "$PLAN_FILE")
-LINUXBOX_HOST=$(jq -r '.config.device.hostname' "$PLAN_FILE")
 SVC_SYSINIT=$(jq -r '.openrc.sysinit | join(" ")' "$PLAN_FILE")
 SVC_BOOT=$(jq -r '.openrc.boot | join(" ")' "$PLAN_FILE")
 SVC_DEFAULT=$(jq -r '.openrc.default | join(" ")' "$PLAN_FILE")
@@ -147,14 +145,37 @@ enable_hdmi_in_dtb() {
     rm -f "$TMP_DTS" "$TMP_OUT"
 }
 
+resolve_linuxbox_bin() {
+    local REPO_DIR
+    REPO_DIR="$(dirname "$SCRIPT_DIR")"
+    if command -v linuxbox >/dev/null 2>&1; then
+        command -v linuxbox
+    elif [ -x "$REPO_DIR/target/release/linuxbox" ]; then
+        printf '%s\n' "$REPO_DIR/target/release/linuxbox"
+    elif [ -x "$REPO_DIR/target/debug/linuxbox" ]; then
+        printf '%s\n' "$REPO_DIR/target/debug/linuxbox"
+    fi
+}
+
 patch_dtb_with_ssot() {
     local DTB_PATH="$1"
     [ ! -f "$DTB_PATH" ] && return 0
-    if command -v python3 >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/patch-dtb.py" ]; then
-        echo "[build] Aplicando patch DTB SSOT (HDMI/GPU/IR + LEDs off): $(basename "$DTB_PATH")"
-        python3 "$SCRIPT_DIR/patch-dtb.py" --dtb-in "$DTB_PATH" --dtb-out "$DTB_PATH" --plan "$PLAN_FILE"
+    local LINUXBOX_BIN
+    LINUXBOX_BIN=$(resolve_linuxbox_bin)
+    if [ -n "$LINUXBOX_BIN" ]; then
+        echo "[build] Aplicando patch DTB SSOT (HDMI/GPU/IR/WiFi + LEDs off): $(basename "$DTB_PATH")"
+        "$LINUXBOX_BIN" patch-dtb --dtb-in "$DTB_PATH" --dtb-out "$DTB_PATH" --plan "$PLAN_FILE"
     else
         enable_hdmi_in_dtb "$DTB_PATH"
+    fi
+}
+
+compress_output_image() {
+    if [ "$COMPRESS_IMG" -eq 1 ] && [ -f "$OUT_IMG" ]; then
+        echo "[build] Comprimindo imagem em ${OUT_IMG}.xz..."
+        xz -T0 -6 -k -f "$OUT_IMG"
+        sha256sum "${OUT_IMG}.xz" > "${OUT_IMG}.xz.sha256"
+        echo "[build] Imagem comprimida pronta em: ${OUT_IMG}.xz"
     fi
 }
 
@@ -236,7 +257,7 @@ fetch_minirootfs_tarball() {
         local GOT
         GOT=$(sha256sum "$CACHE_TAR" | awk '{print $1}')
         if [ "$GOT" != "$MINIROOTFS_SHA256" ]; then
-            echo "[build] Cache minirootfs SHA-256 divergente; baixando novamente..."
+            echo "[build] Cache minirootfs SHA-256 divergente; baixando novamente..." >&2
             rm -f "$CACHE_TAR"
         fi
     fi
@@ -244,11 +265,11 @@ fetch_minirootfs_tarball() {
     if [ ! -f "$CACHE_TAR" ]; then
         local TMP_TAR="${CACHE_TAR}.part"
         rm -f "$TMP_TAR"
-        echo "[build] Baixando Layer 0 minirootfs ($FNAME): $MINIROOTFS_URL"
+        echo "[build] Baixando Layer 0 minirootfs ($FNAME): $MINIROOTFS_URL" >&2
         if command -v curl >/dev/null 2>&1; then
-            curl -fSL --retry 2 -o "$TMP_TAR" "$MINIROOTFS_URL"
+            curl -fsSL --no-progress-meter --retry 2 -o "$TMP_TAR" "$MINIROOTFS_URL"
         elif command -v wget >/dev/null 2>&1; then
-            wget -O "$TMP_TAR" "$MINIROOTFS_URL"
+            wget -q -O "$TMP_TAR" "$MINIROOTFS_URL"
         else
             echo "[build] ERRO: curl ou wget necessario para baixar '$MINIROOTFS_URL'." >&2
             exit 1
@@ -299,7 +320,7 @@ is_tv_pkg() {
 
 is_pc_pkg() {
     case "$1" in
-        xorg*|xf86-*|e16|tint2|pcmanfm|feh|firefox*|netsurf|gtk+*|mousepad|galculator|arandr|lxappearance|blueman|networkmanager-applet|nm-connection-editor|xterm|gvfs*|adwaita*|volumeicon|pavucontrol|pulseaudio*) return 0 ;;
+        xorg*|xf86-*|e16|tint2|pcmanfm|feh|firefox*|netsurf|gtk+*|mousepad|galculator|arandr|lxappearance|blueman|networkmanager-applet|nm-connection-editor|xterm|lxterminal|gvfs*|adwaita*|volumeicon|pavucontrol|pulseaudio*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -403,13 +424,10 @@ EOF_REPOS2
     mount --bind /sys "$TARGET_ROOT/sys" 2>/dev/null || true
     mount --bind /dev "$TARGET_ROOT/dev" 2>/dev/null || true
 
-    if [ "$TARGET" = "fusion" ] || [ "$TARGET" = "tv" ]; then
+    if [ "$TARGET" = "linuxbox" ]; then
         echo "[build] Aplicando Layer 2 (tv-rootfs: Kodi GBM + VPU/ALSA)..."
         apk_install_list "$TARGET_ROOT" "kodi kodi-gbm alsa-utils libcec gcompat libgcc $TV_REQ" 0
         apk_install_list "$TARGET_ROOT" "$TV_OPT" 0
-    fi
-
-    if [ "$TARGET" = "fusion" ] || [ "$TARGET" = "pcbox" ]; then
         echo "[build] Aplicando Layer 3 (pc-rootfs: X11 + E16 + Firefox ESR + Web Hub)..."
         apk_install_list "$TARGET_ROOT" "$PC_REQ" 0
         apk_install_list "$TARGET_ROOT" "$PC_OPT" 0
@@ -422,10 +440,11 @@ EOF_REPOS2
         done
     fi
     local LINUXBOX_PASS
-    LINUXBOX_PASS=$(jq -r '.config.device.ssh_password // "1"' "$PLAN_FILE")
+    LINUXBOX_PASS=$(jq -r '.config.device.ssh_password // ""' "$PLAN_FILE")
     if [ -n "$LINUXBOX_PASS" ] && [ "$LINUXBOX_PASS" != "null" ] && [ -x "$TARGET_ROOT/usr/sbin/chpasswd" ]; then
-        printf 'root:%s\n%s:%s\n' "$LINUXBOX_PASS" "$LINUXBOX_USER" "$LINUXBOX_PASS" | chroot "$TARGET_ROOT" /usr/sbin/chpasswd || true
+        printf '%s:%s\n' "$LINUXBOX_USER" "$LINUXBOX_PASS" | chroot "$TARGET_ROOT" /usr/sbin/chpasswd || true
     fi
+    chroot "$TARGET_ROOT" /usr/bin/passwd -l root >/dev/null 2>&1 || chroot "$TARGET_ROOT" /usr/sbin/passwd -l root >/dev/null 2>&1 || true
     if [ -x "$TARGET_ROOT/bin/bash" ]; then
         sed -i "s|^\(${LINUXBOX_USER}:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\).*|\1/bin/bash|" "$TARGET_ROOT/etc/passwd" 2>/dev/null || true
     fi
@@ -446,12 +465,36 @@ inject_ssot_stage() {
     chmod 755 "$TARGET_ROOT/usr/local/bin"/* 2>/dev/null || true
     chmod 755 "$TARGET_ROOT/etc/init.d"/* 2>/dev/null || true
     mkdir -p "$TARGET_ROOT/etc/sudoers.d"
-    echo "$LINUXBOX_USER ALL=(ALL) NOPASSWD: ALL" > "$TARGET_ROOT/etc/sudoers.d/$LINUXBOX_USER"
-    chmod 440 "$TARGET_ROOT/etc/sudoers.d/$LINUXBOX_USER"
+    rm -f "$TARGET_ROOT/etc/sudoers.d/$LINUXBOX_USER"
+    cat << EOF_BUILD_SUDO > "$TARGET_ROOT/etc/sudoers.d/linuxbox-appliance"
+Cmnd_Alias LINUXBOX_APPLIANCE = /usr/local/bin/mode-switch, /usr/local/bin/mode-switch *, /usr/local/bin/hdmi-init, /usr/local/bin/led-ctl, /usr/local/bin/led-ctl *, /usr/local/bin/linuxbox-daemon led-ctl *, /usr/local/bin/linuxbox-daemon hw-probe *, /usr/local/bin/linuxbox-daemon ir-daemon *, /usr/local/bin/linuxbox-daemon perf-hud *, /usr/local/bin/linuxbox-daemon display-ctl *, /usr/local/bin/linuxbox-daemon wifi-ctl *, /usr/local/bin/linuxbox-daemon session-ctl *, /usr/local/bin/linuxbox-daemon auth-ctl --status, /usr/local/bin/appliance-ctl *, /sbin/reboot, /sbin/reboot loader, /sbin/poweroff
+$LINUXBOX_USER ALL=(root) NOPASSWD: LINUXBOX_APPLIANCE
+EOF_BUILD_SUDO
+    printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$TARGET_ROOT/etc/sudoers.d/linuxbox-admin"
+    chmod 440 "$TARGET_ROOT/etc/sudoers.d/linuxbox-appliance" "$TARGET_ROOT/etc/sudoers.d/linuxbox-admin"
+    if [ -d "$TARGET_ROOT/etc/ssh" ]; then
+        mkdir -p "$TARGET_ROOT/etc/ssh/sshd_config.d"
+        {
+            echo "PermitRootLogin prohibit-password"
+            echo "PubkeyAuthentication yes"
+            echo "MaxAuthTries 3"
+            echo "X11Forwarding no"
+            if [ -s "$TARGET_ROOT/home/$LINUXBOX_USER/.ssh/authorized_keys" ] || [ -s "$TARGET_ROOT/root/.ssh/authorized_keys" ]; then
+                echo "PasswordAuthentication no"
+                echo "KbdInteractiveAuthentication no"
+            fi
+        } > "$TARGET_ROOT/etc/ssh/sshd_config.d/50-linuxbox-hardening.conf"
+        chmod 600 "$TARGET_ROOT/etc/ssh/sshd_config.d/50-linuxbox-hardening.conf"
+    fi
 
+    local ARCH_HOST
+    ARCH_HOST=$(uname -m)
     mkdir -p "$TARGET_ROOT/usr/share/backgrounds"
-    if [ ! -s "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" ] && command -v python3 >/dev/null 2>&1; then
-        python3 - "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" << 'EOF_WALL' 2>/dev/null || true
+    if [ ! -s "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" ]; then
+        if [ -x "$TARGET_ROOT/usr/local/bin/linuxbox-wallpaper" ] && arch_matches_host "$ARCH_HOST" "$BOARD_ARCH"; then
+            "$TARGET_ROOT/usr/local/bin/linuxbox-wallpaper" "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" 2>/dev/null || true
+        elif command -v python3 >/dev/null 2>&1; then
+            python3 - "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" << 'EOF_WALL' 2>/dev/null || true
 import sys
 out = sys.argv[1]
 w, h = 640, 360
@@ -474,6 +517,7 @@ with open(out, "wb") as f:
             idx += 3
     f.write(buf)
 EOF_WALL
+        fi
     fi
     chmod 644 "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" 2>/dev/null || true
 
@@ -498,7 +542,21 @@ EOF_WALL
           "$TARGET_ROOT/etc/runlevels/default/shairport-sync" \
           "$TARGET_ROOT/etc/runlevels/default/mosquitto" \
           "$TARGET_ROOT/etc/runlevels/default/haveged" \
-          "$TARGET_ROOT/etc/runlevels/default/sleep-inhibitor" 2>/dev/null || true
+          "$TARGET_ROOT/etc/runlevels/default/sleep-inhibitor" \
+          "$TARGET_ROOT/etc/runlevels/default/dnsmasq" \
+          "$TARGET_ROOT/etc/runlevels/boot/dnsmasq" \
+          "$TARGET_ROOT/etc/runlevels/default/routewrangler" \
+          "$TARGET_ROOT/etc/runlevels/boot/routewrangler" \
+          "$TARGET_ROOT/etc/runlevels/default/nftables" \
+          "$TARGET_ROOT/etc/runlevels/boot/nftables" \
+          "$TARGET_ROOT/etc/runlevels/default/logbookd" \
+          "$TARGET_ROOT/etc/runlevels/boot/logbookd" 2>/dev/null || true
+
+    mkdir -p "$TARGET_ROOT/etc/modprobe.d"
+    printf 'options zram num_devices=1\n' > "$TARGET_ROOT/etc/modprobe.d/zram.conf"
+    if [ -d "$TARGET_ROOT/usr/lib/firefox-esr/distribution" ] && [ -f "$TARGET_ROOT/etc/firefox/policies/policies.json" ]; then
+        ln -sf /etc/firefox/policies/policies.json "$TARGET_ROOT/usr/lib/firefox-esr/distribution/policies.json"
+    fi
 
     mkdir -p "$TARGET_ROOT/etc/runlevels/sysinit" "$TARGET_ROOT/etc/runlevels/boot" "$TARGET_ROOT/etc/runlevels/default"
     for s in $SVC_SYSINIT; do [ -f "$TARGET_ROOT/etc/init.d/$s" ] && ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/sysinit/$s"; done
@@ -507,18 +565,8 @@ EOF_WALL
 
     mkdir -p "$TARGET_ROOT/etc/linuxbox"
     case "$TARGET" in
-        fusion)
+        linuxbox)
             printf 'linuxtv\n' > "$TARGET_ROOT/etc/linuxbox/default-mode"
-            ;;
-        tv)
-            printf 'linuxtv\n' > "$TARGET_ROOT/etc/linuxbox/default-mode"
-            rm -f "$TARGET_ROOT/usr/local/bin/start-desktop" "$TARGET_ROOT/etc/linuxbox/xinitrc" 2>/dev/null || true
-            ;;
-        pcbox)
-            printf 'pcbox\n' > "$TARGET_ROOT/etc/linuxbox/default-mode"
-            rm -f "$TARGET_ROOT/usr/share/applications/12-linuxbox-linuxtv.desktop" \
-                  "$TARGET_ROOT/home/$LINUXBOX_USER/Desktop/12-linuxbox-linuxtv.desktop" \
-                  "$TARGET_ROOT/usr/local/bin/start-linuxtv" 2>/dev/null || true
             ;;
         core)
             printf 'headless\n' > "$TARGET_ROOT/etc/linuxbox/default-mode"
@@ -533,55 +581,91 @@ EOF_WALL
     LINUXBOX_UID=$(awk -F: -v u="$LINUXBOX_USER" '$1==u {print $3; exit}' "$TARGET_ROOT/etc/passwd" 2>/dev/null || true)
     LINUXBOX_GID=$(awk -F: -v u="$LINUXBOX_USER" '$1==u {print $4; exit}' "$TARGET_ROOT/etc/passwd" 2>/dev/null || true)
 
-    local PWM_SRC="$SCRIPT_DIR/../assets/c/linuxbox-led-pwm.c"
-    local PWM_BIN="$TARGET_ROOT/usr/local/lib/linuxbox-led-pwm"
-    if [ -f "$PWM_SRC" ]; then
-        mkdir -p "$TARGET_ROOT/usr/local/lib"
-        local ARCH_HOST ZIG_TARGET CROSS_GCC=""
-        ARCH_HOST=$(uname -m)
-        case "$BOARD_ARCH" in
-            armv7*|armhf|arm)
-                ZIG_TARGET="arm-linux-musleabihf"
-                for cand in armv7-alpine-linux-musleabihf-gcc arm-linux-musleabihf-gcc arm-linux-gnueabihf-gcc; do
-                    command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
-                done
-                ;;
-            aarch64|arm64)
-                ZIG_TARGET="aarch64-linux-musl"
-                for cand in aarch64-alpine-linux-musl-gcc aarch64-linux-musl-gcc aarch64-linux-gnu-gcc; do
-                    command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
-                done
-                ;;
-            x86_64|amd64)
-                ZIG_TARGET="x86_64-linux-musl"
-                for cand in x86_64-alpine-linux-musl-gcc x86_64-linux-musl-gcc x86_64-linux-gnu-gcc; do
-                    command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
-                done
-                ;;
-            riscv64)
-                ZIG_TARGET="riscv64-linux-musl"
-                for cand in riscv64-alpine-linux-musl-gcc riscv64-linux-musl-gcc riscv64-linux-gnu-gcc; do
-                    command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
-                done
-                ;;
-            *) ZIG_TARGET="" ;;
+    local ZIG_TARGET CROSS_GCC=""
+    case "$BOARD_ARCH" in
+        armv7*|armhf|arm)
+            ZIG_TARGET="arm-linux-musleabihf"
+            for cand in armv7-alpine-linux-musleabihf-gcc arm-linux-musleabihf-gcc arm-linux-gnueabihf-gcc; do
+                command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
+            done
+            ;;
+        aarch64|arm64)
+            ZIG_TARGET="aarch64-linux-musl"
+            for cand in aarch64-alpine-linux-musl-gcc aarch64-linux-musl-gcc aarch64-linux-gnu-gcc; do
+                command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
+            done
+            ;;
+        x86_64|amd64)
+            ZIG_TARGET="x86_64-linux-musl"
+            for cand in x86_64-alpine-linux-musl-gcc x86_64-linux-musl-gcc x86_64-linux-gnu-gcc; do
+                command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
+            done
+            ;;
+        riscv64)
+            ZIG_TARGET="riscv64-linux-musl"
+            for cand in riscv64-alpine-linux-musl-gcc riscv64-linux-musl-gcc riscv64-linux-gnu-gcc; do
+                command -v "$cand" >/dev/null 2>&1 && { CROSS_GCC="$cand"; break; }
+            done
+            ;;
+        *) ZIG_TARGET="" ;;
+    esac
+    for _c_pair in \
+        "$SCRIPT_DIR/../assets/c/linuxbox-led-pwm.c:/usr/local/lib/linuxbox-led-pwm" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-splash.c:/usr/local/bin/linuxbox-splash" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-fbgrab.c:/usr/local/bin/linuxbox-fbgrab" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-wallpaper.c:/usr/local/bin/linuxbox-wallpaper" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-wvcheck.c:/usr/local/bin/linuxbox-wvcheck" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-kodi-db.c:/usr/local/bin/linuxbox-kodi-db" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-cursor.c:/usr/local/bin/linuxbox-cursor" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-perf-hud.c:/usr/local/bin/linuxbox-perf-hud"; do
+        local C_SRC="${_c_pair%%:*}"
+        local C_REL="${_c_pair#*:}"
+        local C_BIN="$TARGET_ROOT$C_REL"
+        local C_STATIC="-static"
+        local C_LIBS=""
+        [ -f "$C_SRC" ] || continue
+        case "$C_SRC" in
+            *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c) C_STATIC=""; C_LIBS="-ldl" ;;
         esac
+        mkdir -p "$(dirname "$C_BIN")"
+        local C_FLAGS="-std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread"
         if arch_matches_host "$ARCH_HOST" "$BOARD_ARCH" && command -v gcc >/dev/null 2>&1; then
-            gcc -O2 -Wall -pthread "$PWM_SRC" -o "$PWM_BIN" 2>/dev/null && chmod 755 "$PWM_BIN" || rm -f "$PWM_BIN"
+            gcc $C_FLAGS "$C_SRC" $C_LIBS -o "$C_BIN" 2>/dev/null && chmod 755 "$C_BIN" || rm -f "$C_BIN"
         elif [ -n "$ZIG_TARGET" ] && command -v zig >/dev/null 2>&1; then
-            zig cc -target "$ZIG_TARGET" -O2 -Wall -pthread -static "$PWM_SRC" -o "$PWM_BIN" 2>/dev/null && chmod 755 "$PWM_BIN" || rm -f "$PWM_BIN"
+            zig cc -target "$ZIG_TARGET" $C_FLAGS $C_STATIC "$C_SRC" $C_LIBS -o "$C_BIN" 2>/dev/null && chmod 755 "$C_BIN" || rm -f "$C_BIN"
         elif [ -n "$CROSS_GCC" ]; then
-            "$CROSS_GCC" -O2 -Wall -pthread -static "$PWM_SRC" -o "$PWM_BIN" 2>/dev/null && chmod 755 "$PWM_BIN" || rm -f "$PWM_BIN"
+            "$CROSS_GCC" $C_FLAGS $C_STATIC "$C_SRC" $C_LIBS -o "$C_BIN" 2>/dev/null && chmod 755 "$C_BIN" || rm -f "$C_BIN"
         elif [ -x "$TARGET_ROOT/usr/bin/gcc" ]; then
+            local C_BASE
+            C_BASE=$(basename "$C_SRC")
             mkdir -p "$TARGET_ROOT/tmp"
-            cp -f "$PWM_SRC" "$TARGET_ROOT/tmp/linuxbox-led-pwm.c"
-            chroot "$TARGET_ROOT" /usr/bin/gcc -O2 -Wall -pthread /tmp/linuxbox-led-pwm.c -o /usr/local/lib/linuxbox-led-pwm 2>/dev/null && chmod 755 "$PWM_BIN" || rm -f "$PWM_BIN"
-            rm -f "$TARGET_ROOT/tmp/linuxbox-led-pwm.c"
+            cp -f "$C_SRC" "$SCRIPT_DIR/../assets/c/"*.h "$TARGET_ROOT/tmp/" 2>/dev/null || true
+            chroot "$TARGET_ROOT" /usr/bin/gcc $C_FLAGS -I/tmp "/tmp/$C_BASE" $C_LIBS -o "$C_REL" 2>/dev/null && chmod 755 "$C_BIN" || rm -f "$C_BIN"
+            rm -f "$TARGET_ROOT/tmp/$C_BASE" "$TARGET_ROOT/tmp/"*.h
         fi
+    done
+    if [ ! -s "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" ] && arch_matches_host "$ARCH_HOST" "$BOARD_ARCH" && [ -x "$TARGET_ROOT/usr/local/bin/linuxbox-wallpaper" ]; then
+        "$TARGET_ROOT/usr/local/bin/linuxbox-wallpaper" "$TARGET_ROOT/usr/share/backgrounds/linuxbox_cyber_hd.ppm" 2>/dev/null || true
     fi
 
     chown -R "${LINUXBOX_UID:-10000}:${LINUXBOX_GID:-10000}" "$TARGET_ROOT/home/$LINUXBOX_USER" 2>/dev/null || true
-    find "$TARGET_ROOT/etc/init.d" "$TARGET_ROOT/etc/runlevels" "$TARGET_ROOT/etc/conf.d" -exec touch -d "2025-01-01 00:00:00" {} + 2>/dev/null || true
+    for _rc_dir in "$TARGET_ROOT/etc/init.d" "$TARGET_ROOT/etc/runlevels" "$TARGET_ROOT/etc/conf.d" "$TARGET_ROOT/etc/rc.conf.d" "$TARGET_ROOT/etc/local.d"; do
+        [ -d "$_rc_dir" ] || continue
+        find "$_rc_dir" -exec sh -c 'TZ=UTC touch -h -t 197001010000.01 "$@" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$@" 2>/dev/null || true' _ {} +
+    done
+    for _rc_file in "$TARGET_ROOT/etc/rc.conf" "$TARGET_ROOT/etc/conf.d/rc" "$TARGET_ROOT/etc/fstab" "$TARGET_ROOT/etc/pulse/system.pa"; do
+        [ -e "$_rc_file" ] && { TZ=UTC touch -h -t 197001010000.01 "$_rc_file" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$_rc_file" 2>/dev/null || true; }
+    done
+    if [ -r "$TARGET_ROOT/var/cache/rc/depconfig" ]; then
+        while IFS= read -r _dep_rel || [ -n "$_dep_rel" ]; do
+            [ -n "$_dep_rel" ] || continue
+            _dep_abs="$TARGET_ROOT/${_dep_rel#/}"
+            [ -e "$_dep_abs" ] && { TZ=UTC touch -h -t 197001010000.01 "$_dep_abs" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$_dep_abs" 2>/dev/null || true; }
+        done < "$TARGET_ROOT/var/cache/rc/depconfig"
+    fi
+    for _rc_cache in "$TARGET_ROOT/var/cache/rc/deptree" "$TARGET_ROOT/var/cache/rc/depconfig"; do
+        [ -e "$_rc_cache" ] && { TZ=UTC touch -t 197001010000.02 "$_rc_cache" 2>/dev/null || true; }
+    done
 }
 
 if [ "$TARGET" = "libreelec" ]; then
@@ -590,8 +674,11 @@ if [ "$TARGET" = "libreelec" ]; then
     udevadm settle 2>/dev/null || true
     mkdir -p "$MNT_WORK"
     if mount -o rw "${LOOP_DEV}p1" "$MNT_WORK"; then
-        [ -f "$MNT_WORK/$BOARD_DTB" ] && patch_dtb_with_ssot "$MNT_WORK/$BOARD_DTB"
-        [ -f "$MNT_WORK/dtb/$BOARD_DTB" ] && patch_dtb_with_ssot "$MNT_WORK/dtb/$BOARD_DTB"
+        if [ -f "$MNT_WORK/$BOARD_DTB" ]; then
+            patch_dtb_with_ssot "$MNT_WORK/$BOARD_DTB"
+        elif [ -f "$MNT_WORK/dtb/$BOARD_DTB" ]; then
+            patch_dtb_with_ssot "$MNT_WORK/dtb/$BOARD_DTB"
+        fi
         if [ -f "$MNT_WORK/extlinux/extlinux.conf" ]; then
             sed -i "s|FDT /.*|FDT /$BOARD_DTB|g; s|fdt /.*|fdt /$BOARD_DTB|g" "$MNT_WORK/extlinux/extlinux.conf"
         fi
@@ -600,33 +687,52 @@ if [ "$TARGET" = "libreelec" ]; then
     fi
     if [ -b "${LOOP_DEV}p2" ] && mount -o rw "${LOOP_DEV}p2" "$MNT_WORK"; then
         mkdir -p "$MNT_WORK/.config/rc_keymaps" "$MNT_WORK/.config/bin" "$MNT_WORK/.config/linuxbox"
-        cp -f "$STAGE_DIR/rootfs/etc/rc_keymaps/btv_e9.toml" "$MNT_WORK/.config/rc_keymaps/btv_e9.toml"
+        FIRST_KEYMAP=""
+        for km in "$STAGE_DIR/rootfs/etc/rc_keymaps/"*.toml; do
+            [ -f "$km" ] || continue
+            cp -f "$km" "$MNT_WORK/.config/rc_keymaps/"
+            [ -z "$FIRST_KEYMAP" ] && FIRST_KEYMAP=$(basename "$km")
+        done
+        if [ -n "$FIRST_KEYMAP" ]; then
+            echo "* * $FIRST_KEYMAP" > "$MNT_WORK/.config/rc_maps.cfg"
+        fi
         cp -f "$STAGE_DIR/rootfs/usr/local/bin/led-ctl" "$MNT_WORK/.config/bin/led-ctl"
+        chmod 755 "$MNT_WORK/.config/bin/led-ctl"
+        if [ -x "$STAGE_DIR/rootfs/usr/local/bin/linuxbox-daemon" ]; then
+            cp -f "$STAGE_DIR/rootfs/usr/local/bin/linuxbox-daemon" "$MNT_WORK/.config/bin/linuxbox-daemon"
+            chmod 755 "$MNT_WORK/.config/bin/linuxbox-daemon"
+        fi
         cp -f "$STAGE_DIR/rootfs/etc/linuxbox/leds.conf" "$MNT_WORK/.config/linuxbox/leds.conf"
-        echo "* * btv_e9.toml" > "$MNT_WORK/.config/rc_maps.cfg"
         sync
         umount "$MNT_WORK"
     fi
     losetup -d "$LOOP_DEV"
     LOOP_DEV=""
-    if [ "$PATCH_UBOOT_FDT" -eq 1 ] && command -v python3 >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/patch-dtb.py" ]; then
-        python3 "$SCRIPT_DIR/patch-dtb.py" --uboot-fdt --image "$OUT_IMG" --plan "$PLAN_FILE"
+    if [ "$PATCH_UBOOT_FDT" -eq 1 ]; then
+        LINUXBOX_BIN=$(resolve_linuxbox_bin)
+        if [ -n "$LINUXBOX_BIN" ]; then
+            "$LINUXBOX_BIN" patch-dtb --uboot-fdt --image "$OUT_IMG" --plan "$PLAN_FILE"
+        fi
     fi
     echo "[build] Imagem LibreELEC preparada em: $OUT_IMG"
+    compress_output_image
     exit 0
 fi
 
 unpack_base_image "$BASE_IMG" "$OUT_IMG"
+TRUNC_MB=0
 case "$TARGET" in
-    fusion) TRUNC_SIZE="3200M" ;;
-    tv) TRUNC_SIZE="1800M" ;;
-    pcbox) TRUNC_SIZE="2400M" ;;
-    core) TRUNC_SIZE="900M" ;;
-    *) TRUNC_SIZE="" ;;
+    linuxbox) TRUNC_MB=3200 ;;
+    core) TRUNC_MB=1400 ;;
+    *) TRUNC_MB=0 ;;
 esac
-if [ -n "$TRUNC_SIZE" ]; then
-    truncate -s "$TRUNC_SIZE" "$OUT_IMG"
-    parted -s "$OUT_IMG" resizepart 1 100% 2>/dev/null || true
+if [ "$TRUNC_MB" -gt 0 ]; then
+    CUR_BYTES=$(stat -c%s "$OUT_IMG" 2>/dev/null || wc -c < "$OUT_IMG")
+    REQ_BYTES=$((TRUNC_MB * 1024 * 1024))
+    if [ "$CUR_BYTES" -lt "$REQ_BYTES" ]; then
+        truncate -s "${TRUNC_MB}M" "$OUT_IMG"
+        parted -s "$OUT_IMG" resizepart 1 100% 2>/dev/null || true
+    fi
 fi
 
 LOOP_DEV=$(losetup -Pf --show "$OUT_IMG")
@@ -650,10 +756,10 @@ if [ "$TARGET" != "armbian" ]; then
         rm -rf "$item"
     done
 
-    if [ -d "$ROOTFS_DIR/sbin" ] && [ "$TARGET" = "fusion" ]; then
+    if [ -d "$ROOTFS_DIR/sbin" ] && [ "$TARGET" = "linuxbox" ]; then
         echo "[build] Copiando rootfs local atualizado de $ROOTFS_DIR..."
         cp -a "$ROOTFS_DIR/." "$MNT_WORK/"
-    elif [ -f "$PMOS_IMG" ] && [ "$TARGET" = "fusion" ]; then
+    elif [ -f "$PMOS_IMG" ] && [ "$TARGET" = "linuxbox" ]; then
         echo "[build] Copiando rootfs de $PMOS_IMG (p2)..."
         LOOP_PMOS=$(losetup -Pf --show -r "$PMOS_IMG")
         mkdir -p "$MNT_PMOS"
@@ -669,7 +775,7 @@ if [ "$TARGET" != "armbian" ]; then
     mkdir -p "$MNT_WORK/boot" "$MNT_WORK/lib/modules" "$MNT_WORK/lib/firmware"
     cp -a "$KEEP_DIR/boot/." "$MNT_WORK/boot/"
     cp -a "$KEEP_DIR/modules/." "$MNT_WORK/lib/modules/"
-    cp -rn "$KEEP_DIR/firmware/." "$MNT_WORK/lib/firmware/" 2>/dev/null || true
+    cp -R -n "$KEEP_DIR/firmware/." "$MNT_WORK/lib/firmware/" 2>/dev/null || true
     rm -rf "$KEEP_DIR"
 
     for kdir in "$MNT_WORK"/lib/modules/*; do
@@ -707,104 +813,28 @@ fi
 
 CMDLINE="net.ifnames=0 biosdevname=0 earlycon=$UART_EARLYCON console=$UART_CONSOLE console=tty1 root=UUID=$ROOT_UUID rootfstype=ext4 rootwait rw init=/sbin/init $HDMI_MODE cma=${CMA_MB}M fbcon=map:0 loglevel=4"
 mkdir -p "$MNT_WORK/extlinux" "$MNT_WORK/boot/extlinux"
+EXTLINUX_OUT="$MNT_WORK/extlinux/extlinux.conf"
+write_extlinux_header() {
+    printf 'MENU TITLE %s\nPROMPT 1\nTIMEOUT 10\nDEFAULT %s\n' "$1" "$2" > "$EXTLINUX_OUT"
+}
+write_extlinux_entry() {
+    printf '\nLABEL %s\n\tMENU LABEL %s\n\tkernel /vmlinuz\n\tfdt /%s\n\tinitrd /initramfs\n\tappend %s linuxbox.mode=%s\n' \
+        "$1" "$2" "$3" "$CMDLINE" "$4" >> "$EXTLINUX_OUT"
+}
 case "$TARGET" in
-    pcbox)
-        cat << EOF_EXT_PC > "$MNT_WORK/extlinux/extlinux.conf"
-MENU TITLE LinuxBox / PCBox Boot Menu
-PROMPT 1
-TIMEOUT 10
-DEFAULT PCBox_Desktop
-
-LABEL PCBox_Desktop
-	MENU LABEL PCBox Desktop (E16 + Hub)
-	kernel /vmlinuz
-	fdt /$BOARD_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=pcbox
-
-LABEL LinuxBox_Recovery
-	MENU LABEL LinuxBox Recovery (Fallback DTB)
-	kernel /vmlinuz
-	fdt /$FALLBACK_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=pcbox
-EOF_EXT_PC
-        ;;
-    tv)
-        cat << EOF_EXT_TV > "$MNT_WORK/extlinux/extlinux.conf"
-MENU TITLE LinuxBox / LinuxTV Boot Menu
-PROMPT 1
-TIMEOUT 10
-DEFAULT LinuxTV_Kodi
-
-LABEL LinuxTV_Kodi
-	MENU LABEL LinuxTV (Kodi GBM + Mali-400)
-	kernel /vmlinuz
-	fdt /$BOARD_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=linuxtv
-
-LABEL LinuxBox_Recovery
-	MENU LABEL LinuxBox Recovery (Fallback DTB)
-	kernel /vmlinuz
-	fdt /$FALLBACK_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=linuxtv
-EOF_EXT_TV
-        ;;
     core)
-        cat << EOF_EXT_CORE > "$MNT_WORK/extlinux/extlinux.conf"
-MENU TITLE LinuxBox Core Boot Menu
-PROMPT 1
-TIMEOUT 10
-DEFAULT LinuxBox_Core
-
-LABEL LinuxBox_Core
-	MENU LABEL LinuxBox Core (Headless OpenRC)
-	kernel /vmlinuz
-	fdt /$BOARD_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=headless
-
-LABEL LinuxBox_Recovery
-	MENU LABEL LinuxBox Recovery (Fallback DTB)
-	kernel /vmlinuz
-	fdt /$FALLBACK_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=headless
-EOF_EXT_CORE
+        write_extlinux_header "LinuxBox Core Boot Menu" "LinuxBox_Core"
+        write_extlinux_entry "LinuxBox_Core" "LinuxBox Core (Headless OpenRC)" "$BOARD_DTB" "headless"
+        write_extlinux_entry "LinuxBox_Recovery" "LinuxBox Recovery (Fallback DTB)" "$FALLBACK_DTB" "headless"
         ;;
     *)
-        cat << EOF_EXT > "$MNT_WORK/extlinux/extlinux.conf"
-MENU TITLE LinuxBox / LinuxTV Boot Menu
-PROMPT 1
-TIMEOUT 10
-DEFAULT LinuxTV_Kodi
-
-LABEL LinuxTV_Kodi
-	MENU LABEL LinuxTV (Kodi GBM + Mali-400)
-	kernel /vmlinuz
-	fdt /$BOARD_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=linuxtv
-
-LABEL PCBox_Desktop
-	MENU LABEL PCBox Desktop (E16 + Hub)
-	kernel /vmlinuz
-	fdt /$BOARD_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=pcbox
-
-LABEL LinuxBox_Recovery
-	MENU LABEL LinuxBox Recovery (Fallback DTB)
-	kernel /vmlinuz
-	fdt /$FALLBACK_DTB
-	initrd /initramfs
-	append $CMDLINE linuxbox.mode=linuxtv
-EOF_EXT
+        write_extlinux_header "LinuxBox / LinuxTV Boot Menu" "LinuxTV_Kodi"
+        write_extlinux_entry "LinuxTV_Kodi" "LinuxTV (Kodi GBM + Mali-400)" "$BOARD_DTB" "linuxtv"
+        write_extlinux_entry "PCBox_Desktop" "PCBox Desktop (E16 + Hub)" "$BOARD_DTB" "pcbox"
+        write_extlinux_entry "LinuxBox_Recovery" "LinuxBox Recovery (Fallback DTB)" "$FALLBACK_DTB" "linuxtv"
         ;;
 esac
-cp -f "$MNT_WORK/extlinux/extlinux.conf" "$MNT_WORK/boot/extlinux/extlinux.conf"
+cp -f "$EXTLINUX_OUT" "$MNT_WORK/boot/extlinux/extlinux.conf"
 
 cat << EOF_FSTAB > "$MNT_WORK/etc/fstab"
 UUID=$ROOT_UUID	/	ext4	defaults,noatime,commit=60,errors=remount-ro	0	1
@@ -833,15 +863,13 @@ umount "$MNT_WORK"
 losetup -d "$LOOP_DEV"
 LOOP_DEV=""
 
-if [ "$PATCH_UBOOT_FDT" -eq 1 ] && command -v python3 >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/patch-dtb.py" ]; then
-    echo "[build] Aplicando patch U-Boot FIT fdt-1 para silenciar LED NET no boot frio..."
-    python3 "$SCRIPT_DIR/patch-dtb.py" --uboot-fdt --image "$OUT_IMG" --plan "$PLAN_FILE"
+if [ "$PATCH_UBOOT_FDT" -eq 1 ]; then
+    LINUXBOX_BIN=$(resolve_linuxbox_bin)
+    if [ -n "$LINUXBOX_BIN" ]; then
+        echo "[build] Aplicando patch U-Boot FIT fdt-1 para silenciar LED NET no boot frio..."
+        "$LINUXBOX_BIN" patch-dtb --uboot-fdt --image "$OUT_IMG" --plan "$PLAN_FILE"
+    fi
 fi
 
 echo "[build] Imagem '$TARGET' pronta em: $OUT_IMG"
-if [ "$COMPRESS_IMG" -eq 1 ]; then
-    echo "[build] Comprimindo imagem em ${OUT_IMG}.xz..."
-    xz -T0 -6 -k -f "$OUT_IMG"
-    sha256sum "${OUT_IMG}.xz" > "${OUT_IMG}.xz.sha256"
-    echo "[build] Imagem comprimida pronta em: ${OUT_IMG}.xz"
-fi
+compress_output_image

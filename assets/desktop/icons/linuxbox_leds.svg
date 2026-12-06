@@ -1,10 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="g_nura_leds" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2563eb"/>
-      <stop offset="100%" stop-color="#f43f5e"/>
+    <radialGradient id="led_aura" cx="50%" cy="40%" r="48%">
+      <stop offset="0%" stop-color="#39ff14" stop-opacity="0.55"/>
+      <stop offset="60%" stop-color="#16a34a" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#09101d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="led_dome" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bbf7d0"/>
+      <stop offset="35%" stop-color="#39ff14"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <linearGradient id="led_bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#09121d"/>
+      <stop offset="100%" stop-color="#111d2e"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#g_nura_leds)" stroke="#f8fafc" stroke-width="2"/>
-  <text x="32" y="39" font-family="DejaVu Sans,sans-serif" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">LED</text>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#led_bg)" stroke="#39ff14" stroke-width="2.2"/>
+  <circle cx="32" cy="27" r="22" fill="url(#led_aura)"/>
+  <line x1="26" y1="42" x2="26" y2="55" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+  <line x1="38" y1="42" x2="38" y2="53" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M21 25 A11 11 0 0 1 43 25 V37 H21 Z" fill="url(#led_dome)" stroke="#86efac" stroke-width="1.5"/>
+  <rect x="18" y="36" width="28" height="6" rx="2.5" fill="#16a34a" stroke="#bbf7d0" stroke-width="1.4"/>
+  <path d="M25 24 A7 7 0 0 1 32 17" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="32" cy="29" r="3.5" fill="#ecfdf5" opacity="0.7"/>
 </svg>

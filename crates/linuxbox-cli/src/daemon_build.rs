@@ -6,6 +6,7 @@ use std::process::Command;
 use anyhow::{bail, Context, Result};
 
 /// Map a board architecture identifier from SSOT (`board.arch`) to a Rust static musl target triple.
+#[must_use]
 pub fn musl_target_for_arch(arch: &str) -> Option<&'static str> {
     match arch.trim().to_ascii_lowercase().as_str() {
         "armv7" | "armv7l" | "armhf" | "arm" => Some("armv7-unknown-linux-musleabihf"),
@@ -17,6 +18,7 @@ pub fn musl_target_for_arch(arch: &str) -> Option<&'static str> {
 }
 
 /// Return the expected compiled `linuxbox-daemon` binary path for the given repo root and board arch.
+#[must_use]
 pub fn daemon_binary_path(root: &Path, arch: &str) -> Option<PathBuf> {
     let triple = musl_target_for_arch(arch)?;
     Some(
@@ -49,7 +51,10 @@ fn resolve_rust_tool(env_override: Option<&str>, base_name: &str) -> OsString {
     OsString::from(base_name)
 }
 
-/// Cross-compile the static musl `linuxbox-daemon` multi-call binary directly on Windows or Linux.
+/// Cross-compiles the static musl `linuxbox-daemon` multi-call binary directly on Windows or Linux.
+///
+/// # Errors
+/// Returns an error if `arch` is unsupported, `rustup target add` fails, or `cargo build` fails.
 pub fn build_daemon_for_arch(root: &Path, arch: &str) -> Result<PathBuf> {
     let Some(triple) = musl_target_for_arch(arch) else {
         bail!("Unsupported target architecture '{arch}' for static linuxbox-daemon build");

@@ -22,7 +22,7 @@ fallback_dtb = "rk3229-xms6.dtb"
 boot_mode = "extlinux"
 hdmi_mode = "video=HDMI-A-1:1280x720@60e"
 cma_mb = 128
-xorg_driver = "fbdev"
+xorg_driver = "modesetting"
 uart_earlycon = "uart8250,mmio32,0x11030000"
 uart_console = "ttyS2,115200n8"
 kernel_modules = [
@@ -56,19 +56,22 @@ boot_timeout_ds = 10
 cpu_governor = "schedutil"
 gpu_governor = "simple_ondemand"
 gpu_polling_ms = 50
-thermal_warn_high_c = 88
-thermal_warn_clear_c = 82
-kodi_cache_mb = 40
+thermal_warn_high_c = 92
+thermal_warn_clear_c = 85
+kodi_cache_mb = 24
 
 [wifi]
 chip = "ssv6051p"
-blacklist_modules = ["ssv6051", "uio", "uio_pdrv_genirq"]
+blacklist_modules = ["uio", "uio_pdrv_genirq"]
 blacklist_cpufreq = false
+sdio_max_freq_hz = 25000000
+sdio_disable_highspeed = true
+sdio_pwrseq_delay_ms = 200
 
 [memory]
-default_zram_mb = 512
+default_zram_mb = 256
 zram_algo = "lz4"
-swappiness = 80
+swappiness = 30
 disable_emmc_swap = true
 
 [buttons]
@@ -207,9 +210,19 @@ pins = [
 name = "lime"
 group = "power"
 color = "lime"
-description = "Balanced lime on Power: 35% green PWM + HIGH red (no green bleed into Net acrylic)"
+description = "Balanced lime on Power (opposite of orange): 35% green PWM + 45% red PWM"
 pins = [
   { chip = "gpiochip3", line = 21, state = "high", duty = 35 },
+  { chip = "gpiochip0", line = 1, state = "high", duty = 45 },
+]
+
+[[led_states]]
+name = "yellow"
+group = "power"
+color = "yellow"
+description = "Midpoint yellow on Power (between lime and orange): 25% green PWM + HIGH red"
+pins = [
+  { chip = "gpiochip3", line = 21, state = "high", duty = 25 },
   { chip = "gpiochip0", line = 1, state = "high" },
 ]
 
@@ -324,3 +337,13 @@ pins = [
   { chip = "gpiochip2", line = 8, state = "low" },
   { chip = "gpiochip2", line = 14, state = "low" },
 ]
+
+[flash]
+protocol = "rockusb"
+usb_vid_pid = "2207:320b"
+supports_loader_mode = true
+supports_maskrom_mode = true
+backup_lba_count = 8192
+write_lba = "0x0"
+loader_hint = "Level 1 (Loader): power on via USB OTG while holding Recovery pin inside AV jack, or run 'adb reboot bootloader' / 'enter-loader' from OS"
+maskrom_hint = "Level 2 (Maskrom): unplug power & HDMI (HDMI backpower keeps SoC alive!), short Maskrom eMMC/board test pad or wipe idbloader ('enter-loader --maskrom-wipe'), then connect USB-A OTG"

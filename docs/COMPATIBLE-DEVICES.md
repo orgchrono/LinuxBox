@@ -10,7 +10,7 @@
 
 | Model / Variant | SSOT Profile | SoC | RAM / Flash | Wi-Fi / BT | Hardware Verification Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **BTV E9 / BTV E9+ / R29 (`XT-MX5_V01`)** | [`boards/btv-e9-xt-mx5.toml`](../boards/btv-e9-xt-mx5.toml) | RK3229 | 1024 MB DDR3 / 8 GB eMMC | `ssv6051p` | **Fully verified on live hardware:** Mali-400 GBM, V4L2-Request, CMA `128M`, 48 kHz ALSA HDMI (`1080p60` TV & `720p60` Blackmagic OBS), Tri-State 100 Hz PWM LEDs (`3:21`+`0:1` & `2:8`+`2:14`), NEC IR (`btv-e9-nec`), U-Boot FIT silent-NET patch. |
+| **BTV E9 / BTV E9+ / R29 (`XT-MX5_V01`)** | [`boards/btv-e9-xt-mx5.toml`](../boards/btv-e9-xt-mx5.toml) | RK3229 | 1024 MB DDR3 / 8 GB eMMC | `ssv6051p` (SDIO `25 MHz`, no-HS + `200 ms` `sdio-pwrseq` delay; scans & connects on `wlan0`) | **Fully verified on live hardware:** Mali-400 GBM, V4L2-Request, CMA `128M`, 48 kHz ALSA HDMI (`1080p60` TV & `720p60` Blackmagic OBS), Tri-State 200 Hz RT PWM LEDs (`3:21`+`0:1` & `2:8`+`2:14`), `ssv6051p` Wi-Fi (`wlan0`), NEC IR (`btv-e9-nec`), U-Boot FIT silent-NET patch, opt-in ADB `:5555`. |
 
 ---
 
@@ -26,6 +26,7 @@ Ready-to-deploy SSOT templates modeled from upstream DTS overlays (`rk322x-led-c
 | **H96 Max / A95X R3 (RK3318 / RK3328)** | [`boards/rk3318-box.toml`](../boards/rk3318-box.toml) | RK3318 (`aarch64`) | ARM64 Rockchip (`modesetting`, `256M` CMA, `generic-android-tvbox`) |
 | **T95 / X96Q / Tanix TX6s (Allwinner H616/H618/H313)** | [`boards/h616-tvbox.toml`](../boards/h616-tvbox.toml) | H616 (`aarch64`) | ARM64 Allwinner Panfrost/Cedrus (`ttyS0`, `LBA 16`) |
 | **X96 Air / TX3 (Amlogic S905X3/S905X/S905W)** | [`boards/amlogic-s905x3.toml`](../boards/amlogic-s905x3.toml) | S905X3 (`aarch64`) | ARM64 Amlogic Meson (`ttyAML0`, `LBA 1`) |
+| **Generic x86_64 PC / HTPC** | [`boards/generic-x86-64.toml`](../boards/generic-x86-64.toml) | x86_64 (`x86_64`) | NVMe/GPT `modesetting` profile (`generic-android-tvbox`, `512 MB` zram) |
 
 ---
 
@@ -43,7 +44,7 @@ Because LinuxBox boots on Armbian `rk322x-box` U-Boot + Linux `6.18.x` kernel/ov
 
 ### Minimum Hardware Requirements & Notes
 - **SoC**: Rockchip RK3228A, RK3228B, or RK3229 (ARMv7 Cortex-A7 + Mali-400). Boxes sold under the same shell name (e.g., MXQ Pro 4K, X96 Mini) often ship with Amlogic `S905W`/`S905X` or Allwinner `H3`/`H6`/`H313` instead — inspect PCB markings or `/proc/device-tree/compatible` (`rockchip,rk3229` / `rockchip,rk3228`) before flashing to eMMC.
-- **Memory & Storage**: `1024 MB`+ RAM (`384 MB` zram + `cma=128M` tuned out of the box), `4 GB`–`16 GB` internal eMMC (or microSD). Boxes using raw NAND flash without eMMC controller support require microSD boot (`[storage].kind = "sd"`).
+- **Memory & Storage**: `1024 MB`+ RAM (`256 MB` zram `lz4` + `cma=128M` tuned out of the box), `4 GB`–`16 GB` internal eMMC (or microSD). Boxes using raw NAND flash without eMMC controller support require microSD boot (`[storage].kind = "sd"`).
 - **USB Maskrom Flash**: OTG USB-A port + reset switch (typically inside the AV jack) exposing Rockchip VID `2207` / PID `320b` for `linuxbox flash`.
 
 ---

@@ -12,13 +12,13 @@ Per domain: `Violations (60%)` + `Architecture (40%)`.
 | ID | Domain | Weight |
 | :-- | :-- | :-- |
 | D01 | Hardware safety, multi-SoC GPIO/LEDs, U-Boot/eMMC integrity | 14% |
-| D02 | C11 hygiene, Linux/musl ABI, static targets, Python-to-Rust progress | 12% |
-| D03 | IR pipeline (incl. `BTN_MOUSE` leak), dual-mode switching, LinuxTV/Kodi, audio, token preservation | 12% |
-| D04 | Web Hub AppSec, IPC, credentials, network surface | 11% |
-| D05 | FCIS/MVVM boundaries, crate DAG, SRP, LOC hotspots, duplication (`jscpd`) | 12% |
-| D06 | Rust health: `unsafe`, `unwrap`, checked math, NaN guards, concurrency | 9% |
-| D07 | SSOT, schemas, 3-locale i18n parity, English-only standardization | 8% |
-| D08 | OTA engine, GitHub Releases, signatures, CI/CD and supply chain | 8% |
+| D02 | C11 hygiene (`flock`, dirty-flag X11 redraws, zero flicker), Linux/musl ABI, static targets, Python-to-Rust progress | 12% |
+| D03 | IR pipeline (`BTN_MOUSE` leak, `/dev/uinput` exclusion, click debounce), dual-mode switching, LinuxTV/Kodi, audio, token preservation | 12% |
+| D04 | Web Hub AppSec, zero stray `adb` spawn, IPC, credentials, network surface | 11% |
+| D05 | FCIS/MVVM boundaries, crate DAG, SRP, LOC hotspots, duplication (`jscpd --threshold 0`) | 12% |
+| D06 | Rust health: `unsafe`, `unwrap`, checked math, NaN guards, concurrency, Windows UTF-8 console | 9% |
+| D07 | SSOT (zero hardcoded LAN IPs/ports/emulator aliases), schemas, 3-locale i18n parity, English-only standardization | 8% |
+| D08 | Delta OTA engine (missing-pkg filtering, parallel C/Python compile), GitHub Releases, signatures, CI/CD and supply chain | 8% |
 | D09 | Debug tooling: OBS, SSH, ADB, optical LED discovery (IP Webcam / iVCam) | 6% |
 | D10 | Test quality (anti-theater, anti-flaky), linters, docs and skills accuracy | 8% |
 

@@ -8,12 +8,12 @@ DEFAULT_FILE="/etc/linuxbox/default-mode"
 
 usage() {
     cat <<'EOF'
-Uso: mode-switch <comando>
-  status                   Exibe modo ativo, modo padrao e PIDs Kodi/Xorg
-  linuxtv                  Alterna sessao ativa em tty1 para LinuxTV (Kodi GBM)
-  pcbox                    Alterna sessao ativa em tty1 para PCBox (Desktop E16 + Web Hub)
-  desktop                  Alias de pcbox
-  --default linuxtv|pcbox  Define modo padrao no boot (/etc/linuxbox/default-mode e extlinux)
+Usage: mode-switch <command>
+  status                   Show active mode, default mode, and Kodi/Xorg PIDs
+  linuxtv                  Switch active tty1 session to LinuxTV (Kodi GBM)
+  pcbox                    Switch active tty1 session to PCBox (Desktop E16 + Web Hub)
+  desktop                  Alias for pcbox
+  --default linuxtv|pcbox  Set boot default mode (/etc/linuxbox/default-mode and extlinux)
 EOF
 }
 
@@ -38,10 +38,6 @@ cmdline_mode() {
             case "$tok" in
                 linuxbox.mode=linuxtv|linuxbox.mode=pcbox|linuxbox.mode=desktop)
                     normalize_mode "${tok#linuxbox.mode=}"
-                    return 0
-                    ;;
-                btv.mode=desktop|btv.mode=linuxtv)
-                    normalize_mode "${tok#btv.mode=}"
                     return 0
                     ;;
             esac
@@ -124,7 +120,7 @@ stop_pids_gracefully() {
         kill -TERM "$pid" 2>/dev/null || true
     done
     i=0
-    while [ "$i" -lt 30 ]; do
+    while [ "$i" -lt 60 ]; do
         alive=""
         for pid in $pids; do
             if kill -0 "$pid" 2>/dev/null; then
@@ -132,7 +128,7 @@ stop_pids_gracefully() {
             fi
         done
         [ -z "$alive" ] && return 0
-        sleep 0.1
+        sleep 0.05
         i=$((i + 1))
     done
     for pid in $pids; do
@@ -175,7 +171,7 @@ case "$cmd" in
         mkdir -p /etc/linuxbox
         printf '%s\n' "$target" > "$DEFAULT_FILE"
         update_extlinux_default "$label"
-        printf 'OK: modo padrao definido para %s (%s)\n' "$target" "$label"
+        printf 'OK: default mode set to %s (%s)\n' "$target" "$label"
         exit 0
         ;;
     desktop|pcbox|linuxtv)
@@ -184,6 +180,7 @@ case "$cmd" in
         trap '' HUP
         mkdir -p /run
         printf '%s\n' "$target" > "$SESSION_FILE"
+        touch /run/linuxbox-loading 2>/dev/null || true
         if [ "$target" = "linuxtv" ]; then
             xpid="$(find_xorg_pids)"
             xinit_pids="$(pgrep -x xinit 2>/dev/null | tr '\n' ' ' || true)"
@@ -193,25 +190,28 @@ case "$cmd" in
             fi
             lb_user="${LINUXBOX_USER:-box}"
             pkill -u "$lb_user" -f 'at-spi-bus-launcher|at-spi2/accessibility\.conf|gnome-keyring-daemon|dbus-daemon.*--session' 2>/dev/null || true
-            sleep 0.15
             kpid="$(find_kodi_pids)"
             if [ -z "$kpid" ]; then
                 t1_pids="$(find_tty1_shells)"
                 [ -n "$t1_pids" ] && stop_pids_gracefully "$t1_pids"
             fi
-            printf 'OK: alternando tty1 para modo linuxtv\n'
+            printf 'OK: switching tty1 to linuxtv mode\n'
         else
             kpid="$(find_kodi_pids)"
             if [ -n "$kpid" ]; then
-                stop_pids_gracefully "$kpid"
+                if [ -x /usr/local/bin/linuxbox-daemon ]; then
+                    /usr/local/bin/linuxbox-daemon kodi-graceful-stop --timeout-ms 3500 >/dev/null 2>&1 || true
+                fi
+                kpid="$(find_kodi_pids)"
+                [ -n "$kpid" ] && stop_pids_gracefully "$kpid"
             fi
             i=0
-            while [ "$i" -lt 12 ]; do
+            while [ "$i" -lt 24 ]; do
                 xpid="$(find_xorg_pids)"
                 if [ -n "$xpid" ] || pgrep -x xinit >/dev/null 2>&1 || pgrep -x startx >/dev/null 2>&1; then
                     break
                 fi
-                sleep 0.15
+                sleep 0.05
                 i=$((i + 1))
             done
             xpid="$(find_xorg_pids)"
@@ -219,7 +219,7 @@ case "$cmd" in
                 t1_pids="$(find_tty1_shells)"
                 [ -n "$t1_pids" ] && stop_pids_gracefully "$t1_pids"
             fi
-            printf 'OK: alternando tty1 para modo pcbox\n'
+            printf 'OK: switching tty1 to pcbox mode\n'
         fi
         exit 0
         ;;

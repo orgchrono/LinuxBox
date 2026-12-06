@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Jukebox
-Comment=Ativar Som Ambiente MPD + AirPlay Receiver
-Exec=xterm -fa Monospace -fs 11 -e sh -c '/usr/local/bin/appliance-ctl install jukebox; rc=$?; echo ""; echo "Concluido (rc=$rc). Pressione Enter para fechar..."; read -r _'
-Icon=/usr/share/pixmaps/linuxbox_jukebox.svg
-Terminal=false
-Categories=Utility;Application;

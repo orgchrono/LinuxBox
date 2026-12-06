@@ -6,7 +6,7 @@ FORCE_HDMI=0
 [ "${1:-}" = "--force" ] && FORCE_HDMI=1
 
 HDMI_STAMP="/run/linuxbox-hdmi-init.done"
-HDMI_SIG="${LINUXBOX_AUDIO_OUTPUT:-hdmi}:${LINUXBOX_XORG_DRIVER:-fbdev}"
+HDMI_SIG="${LINUXBOX_AUDIO_OUTPUT:-hdmi}:${LINUXBOX_XORG_DRIVER:-fbdev}:hwcursor2"
 if [ "$FORCE_HDMI" -eq 0 ] \
     && [ -r "$HDMI_STAMP" ] \
     && [ "$(cat "$HDMI_STAMP" 2>/dev/null || true)" = "$HDMI_SIG" ] \
@@ -78,7 +78,10 @@ if [ "$XORG_DRV" = "modesetting" ]; then
 Section "Device"
     Identifier "LinuxBox-KMS-HDMI"
     Driver "modesetting"
-    Option "SWcursor" "true"
+    Option "SWcursor" "false"
+    Option "PageFlip" "true"
+    Option "DRI" "3"
+    Option "AccelMethod" "glamor"
 EndSection
 
 Section "Screen"

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Hardware LEDs
+Name[pt_BR]=LEDs do Aparelho
+Name[es]=LEDs del Equipo
+Comment=Front-panel LED palette, dimmer, and effects
+Comment[pt_BR]=Brilho, efeitos visuais e paleta dos LEDs frontais
+Comment[es]=Brillo, efectos visuales y paleta de LEDs frontales
+Exec=/usr/local/bin/linuxbox-daemon desktop-ctl --open-leds
+Icon=/usr/share/pixmaps/linuxbox_leds.svg
+Terminal=false
+Categories=Settings;HardwareSettings;

@@ -1,6 +1,6 @@
 id = "hub-sala"
-name = "Hub da Sala (IPTV + AirPlay + AdBlock DNS + MQTT + VPN)"
-description = "Transforma a TV Box em central multimídia, receptor AirPlay, DNS AdBlock e broker MQTT"
+name = "Living Room Hub (IPTV + AirPlay + AdBlock DNS + MQTT + VPN)"
+description = "Turns the TV Box into a multimedia hub with AirPlay, AdBlock DNS, and MQTT broker"
 
 [packages]
 alpine_required = []
@@ -12,7 +12,10 @@ alpine_optional = [
   "mosquitto",
   "mosquitto-clients",
   "wireguard-tools",
-  "yt-dlp"
+  "yt-dlp",
+  "uxplay",
+  "scrcpy",
+  "android-tools-adb"
 ]
 debian_required = []
 debian_optional = [
@@ -22,12 +25,15 @@ debian_optional = [
   "dnsmasq",
   "mosquitto",
   "mosquitto-clients",
-  "wireguard-tools"
+  "wireguard-tools",
+  "uxplay",
+  "scrcpy",
+  "adb"
 ]
 
 [openrc]
 sysinit = []
 boot = []
-default = ["avahi-daemon", "dnsmasq"]
+default = ["avahi-daemon"]
 
 hub_links = []

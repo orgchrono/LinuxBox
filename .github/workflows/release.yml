@@ -10,8 +10,47 @@ env:
   CARGO_TERM_COLOR: always
   PYTHONDONTWRITEBYTECODE: "1"
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  verify-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: armv7-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev shellcheck gcc curl
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends chromium-browser || true
+          fi
+          python3 -m pip install --upgrade ruff mypy ty
+      - run: |
+          sh scripts/lint.sh --uxlint
+          cargo run -p linuxbox-cli -- --config linuxbox.example.toml build-daemon --arch armv7
+          for csrc in assets/c/*.c; do
+            case "$csrc" in
+              *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c) libs="-ldl" ;;
+              *) libs="" ;;
+            esac
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread -Iassets/c "$csrc" -o "/tmp/$(basename "$csrc" .c).out" $libs
+          done
+          rm -f /tmp/*.out
+          git diff --exit-code schemas/
+
   build-cli:
+    needs: verify-gate
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +71,9 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -58,39 +100,62 @@ jobs:
           name: ${{ matrix.artifact_name }}
           path: dist/*
 
-  build-image:
+  build-daemon:
+    needs: verify-gate
     strategy:
       fail-fast: false
       matrix:
-        target: [fusion, tv, pcbox, core, libreelec]
+        include:
+          - arch: armv7
+            rust_target: armv7-unknown-linux-musleabihf
+          - arch: aarch64
+            rust_target: aarch64-unknown-linux-musl
+          - arch: x86_64
+            rust_target: x86_64-unknown-linux-musl
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & musl target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
+
+      - name: Cross-build static linuxbox-daemon (${{ matrix.arch }})
+        run: |
+          cargo run --release -p linuxbox-cli -- --config linuxbox.example.toml build-daemon --arch "${{ matrix.arch }}"
+          mkdir -p dist
+          BIN_PATH=$(find target -type f -name linuxbox-daemon -path "*${{ matrix.arch }}*release-target*" | head -n1)
+          cp "$BIN_PATH" "dist/linuxbox-daemon-linux-${{ matrix.arch }}"
+          python3 -c "import hashlib, pathlib; p = pathlib.Path('dist/linuxbox-daemon-linux-${{ matrix.arch }}'); h = hashlib.sha256(p.read_bytes()).hexdigest(); pathlib.Path(str(p) + '.sha256').write_text(f'{h}  {p.name}\n', encoding='utf-8', newline='\n')"
+
+      - name: Upload daemon artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linuxbox-daemon-linux-${{ matrix.arch }}
+          path: dist/*
+
+  build-image:
+    needs: verify-gate
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linuxbox, core, libreelec]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Linux dependencies and cross-build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libudev-dev device-tree-compiler dosfstools e2fsprogs \
-            jq kmod parted python3 u-boot-tools xz-utils xxd curl gzip tar
-          if apt-cache policy qemu-user-static 2>/dev/null | grep -qE "Candidate:[[:space:]]+[^(<]"; then
-            sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
-            sudo update-binfmts --enable qemu-arm || true
-          else
-            sudo apt-get install -y --no-install-recommends qemu-user qemu-user-binfmt
-            sudo systemctl restart systemd-binfmt || true
-          fi
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Build linuxbox CLI (release)
-        run: cargo build --release -p linuxbox-cli
+      - name: Setup LinuxBox image builder
+        uses: ./.github/actions/setup-image-builder
 
       - name: Build RK322x image (${{ matrix.target }})
         run: |
@@ -108,7 +173,7 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    needs: [build-cli, build-image]
+    needs: [build-cli, build-daemon, build-image]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -156,6 +221,8 @@ jobs:
               binaries.append({"filename": fname, "sha256": digest})
           manifest = {"images": images, "binaries": binaries}
           (dist / "releases-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+          sums = "".join(sf.read_text(encoding="utf-8") for sf in sorted(dist.glob("*.sha256")))
+          (dist / "SHA256SUMS").write_text(sums, encoding="utf-8", newline="\n")
           EOF_MANIFEST
 
       - name: Publish GitHub Release

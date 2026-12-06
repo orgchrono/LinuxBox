@@ -2,7 +2,7 @@
 
 > Language: **English** · [Português (Brasil)](i18n/pt-BR/README.md) · [Español](i18n/es/README.md) · [Blueprint](ABOUT.md)
 
-**LinuxTV** is LinuxBox's primary 10-foot full-screen media center mode powered by **Kodi 21 Omega (DRM/GBM)** running natively on mainline Rockchip RK322x drivers. In **`LinuxBox Fusion`**, **LinuxTV** is the default boot session (`DEFAULT LinuxTV_Kodi`) sharing the same single-rootfs eMMC install with **PCBox (`E16 + Web Hub :8080`)**, switching on demand in ~3 seconds (`mode-switch pcbox` / `linuxtv`, Kodi Home/Power menu, or IR `KEY_F6` / `KEY_TV`). Dedicated **`LinuxBox TV`** installs omit X11/E16 completely for an even slimmer TV appliance (`~285 MB` est. RAM).
+**LinuxTV** is LinuxBox's primary 10-foot full-screen media center mode powered by **Kodi 21 Omega (DRM/GBM)** running natively on mainline Rockchip RK322x drivers. In **`LinuxBox`**, **LinuxTV** is the default boot session (`DEFAULT LinuxTV_Kodi`) sharing the same single-rootfs eMMC install with **PCBox (`E16 + Web Hub :8080`)**, switching on demand in ~3 seconds (`mode-switch pcbox` / `linuxtv`, Kodi Home/Power menu, or IR `KEY_F6` / `KEY_TV`).
 
 ---
 
@@ -28,9 +28,9 @@ All tuning parameters live in `[performance]` inside `boards/<board>.toml` and f
 2. **Mali-400 GPU `500 MHz` Burst (`simple_ondemand` + `50 ms` polling)**:
    - Setting `LINUXBOX_GPU_POLLING_MS=50` lets `simple_ondemand` scale rapidly during skin animations and video OSD overlays without locking 500 MHz needlessly at idle.
 3. **CPU Governor & Real-Time I/O Scheduling**:
-   - `start-linuxtv` applies `LINUXBOX_CPU_GOVERNOR` (`schedutil` by default, falling back cleanly to `ondemand` with `up_threshold=55`, `sampling_down_factor=2`), launching Kodi wrapped in `ionice -c 2 -n 0 nice -n -5`.
-4. **40 MiB Streaming Read-Ahead Cache (`advancedsettings.xml`)**:
-   - `build_advanced_settings_xml()` in [`linuxtv-init`](../assets/usr-local-bin/linuxtv-init) reads `LINUXBOX_KODI_CACHE_MB` (default `40` MiB = `41943040` bytes, `readfactor=6.0`, `chunksize=131072`) while `/extlinux/extlinux.conf` enforces `cma=128M` contiguous DMA memory.
+   - `start-linuxtv` boosts CPU briefly during Kodi cold boot before restoring `LINUXBOX_CPU_GOVERNOR` (`schedutil`, falling back cleanly to `ondemand` with `up_threshold=55`, `sampling_down_factor=2`), launching Kodi wrapped in `ionice -c 2 -n 0 nice -n -5`.
+4. **24 MiB Streaming Read-Ahead Cache (`advancedsettings.xml`)**:
+   - `build_advanced_settings_xml()` in [`linuxtv_xml_core.rs`](../crates/linuxbox-daemon/src/linuxtv_xml_core.rs) reads `LINUXBOX_KODI_CACHE_MB` (default `24` MiB = `25165824` bytes, `readfactor=4.0`, `chunksize=131072`, `imageres=360`, `fanartres=540`) while `/extlinux/extlinux.conf` enforces `cma=128M` contiguous DMA memory.
 
 ---
 
@@ -60,11 +60,15 @@ In LinuxTV mode, `pulseaudio` interferes with direct IEC958/I2S HDMI PCM capture
 
 ---
 
-## 4. `skin.linuxbox`, PCBox Switch, Kodi Account Router & YouTube Livre
+## 4. `skin.linuxbox`, NotifyAll Instant Menus, Playback Continuity & YouTube Livre
 
-`sync_linuxbox_skin()` builds `skin.linuxbox` atop `skin.estuary` with zero hardcoded text:
-- **Localized `.po` catalogs**: merges `#32001..#32098` idempotently into `language/resource.language.{en_gb,pt_br,es_es}/strings.po`, generated from `i18n/*.toml` (`crates/linuxbox-i18n`) and mapped automatically from `LINUXBOX_LOCALE` (`en_US.UTF-8`, `en_GB.UTF-8`, `pt_BR.UTF-8`, `es_ES.UTF-8`).
-- **Home hubs & PCBox entrypoints**: dedicated **Disney+**, **Netflix** (automatic Wall `500` viewmode + folder sandbox bypass), **YouTube** (**YouTube Livre**, **YouTube Google Account**, **Setup / Connect YouTube**), **Favorites**, **Accounts**, **Files & USB**, and **PCBox (Desktop)** entries in both Home (`Open PCBox`) and Power Menu (`DialogButtonMenu.xml` — including **Accounts & QR**, `$LOCALIZE[32097]` **IR Remote Mapping**, and `$LOCALIZE[32098]` **Developer Mode**).
+`sync_linuxbox_skin()` in `linuxbox-daemon` builds `skin.linuxbox` atop `skin.estuary` with zero hardcoded text:
+- **Localized `.po` catalogs**: merges `#32001..#32104` idempotently into `language/resource.language.{en_gb,pt_br,es_es}/strings.po`, generated from `i18n/*.toml` (`crates/linuxbox-i18n`) and mapped automatically from `LINUXBOX_LOCALE` (`en_US.UTF-8`, `en_GB.UTF-8`, `pt_BR.UTF-8`, `es_ES.UTF-8`).
+- **Event-driven `NotifyAll` command bus (zero invoker eviction)**: Kodi 21 retains a single global reusable Python invoker (`reuselanguageinvoker=true`). Skin `<onclick>NotifyAll(linuxbox,cmd:...)</onclick>` buttons and IR `JSONRPC.NotifyAll` events dispatch directly into the resident `service.linuxbox.accounts` worker queue, avoiding ~6.5 s script cold-starts and preventing eviction of Disney+'s warm Python invoker.
+- **SlyGuy & YouTube Livre startup optimizations**: idempotent performance patches in `linuxtv-init` defer SlyGuy `pycaption` import until subtitle conversion and bound Disney+ `update_resume()` telemetry to `timeout=5, attempts=1` so slow telemetry calls never stall next-episode transitions; `ytfree_cmd.rs` parallelizes `trending` InnerTube calls and caches feeds for `180 s`.
+- **Home hubs & PCBox entrypoints**: dedicated **Disney+**, **Netflix** (automatic Wall `500` viewmode + folder sandbox bypass), **YouTube** (**YouTube Livre** with crisp 256×256 icon, **YouTube Google Account**, **Setup / Connect YouTube**), **Favorites**, **Accounts**, **Files & USB**, and **PCBox (Desktop)** entries in both Home (`Open PCBox`) and Power Menu (`DialogButtonMenu.xml` — including **Accounts & QR**, `$LOCALIZE[32097]` **IR Remote Mapping**, `$LOCALIZE[32098]` **Developer Mode**, **Display Filter**, and **Performance HUD**). Wall view (`500`) renders logo-only tiles on brand hubs (`_=brands`) and clean title+artwork tiles on content collections (`_=set`).
+- **Deterministic Playback Continuity (`playback_prompt.py` + `playback_tracks.py` + `playback_markers_core.rs`)**: intercepts SlyGuy `skips` and `UpNext` markers to present non-intrusive bottom-right `[OK]` pills (**Skip Intro**, **Skip Credits**, **Next Episode**), prevents DASH multi-period clock-overrun EOF freezes (`cur >= total + 3` or stall guard), and preserves the user's chosen audio language across sequential episodes while upgrading forced subtitles cleanly.
+- **Dynamic Deterministic 1-to-1 IR Mapper & Developer Mode in Kodi (`service.linuxbox.accounts`)**: launch from the Power Menu (`DialogButtonMenu.xml`) to select any assignable function (`global` / `linuxtv` / `pcbox`), press **1 physical remote button** within `10s` (`LIRC_MODE_SCANCODE`), enforce strict 1-to-1 assignments while protecting D-Pad/OK/Back/Backspace navigation keys, and hot-reload `/etc/linuxbox/ir-overrides.json` without restarting Kodi (`kodi.log` & `<NumericInput>` BackSpace fixed).
 - **Dynamic Deterministic 1-to-1 IR Mapper & Developer Mode in Kodi (`service.linuxbox.accounts`)**: launch from the Power Menu (`DialogButtonMenu.xml`) to select any assignable function (`global` / `linuxtv` / `pcbox`), press **1 physical remote button** within `10s` (`LIRC_MODE_SCANCODE`), enforce strict 1-to-1 assignments while protecting D-Pad/OK/Back/Backspace navigation keys, and hot-reload `/etc/linuxbox/ir-overrides.json` without restarting Kodi (`kodi.log` & `<NumericInput>` BackSpace fixed).
 - **3-track Kodi Account Router (`service.linuxbox.accounts` + Web Hub `/accounts`)**:
   - **Track 1 — Google / YouTube (`#google`)**: [`account-hub`](../assets/usr-local-bin/account-hub) exposes a 4-state diagnostic (`api_missing`, `partial`, `ready_for_oauth`, `connected`) reading `settings.xml`, `api_keys.json`, and `access_manager.json`. Intercepts `key.requirement` / `ytaddon.page.link/keys` dialogs and guides users to `/accounts#google` (`client_secret_*.json` upload, Data API v3 validation, OAuth `Passo 1/N`).
@@ -81,9 +85,9 @@ In LinuxTV mode, `pulseaudio` interferes with direct IEC958/I2S HDMI PCM capture
 
 Verify the full pipeline live over SSH at any time:
 ```sh
-cargo run -p linuxbox-cli -- --config linuxbox.toml test --suite linuxtv --host <BOX_IP>
+cargo run -p linuxbox-cli -- --config linuxbox.toml test --suite all --host <BOX_IP>
 cargo run -p linuxbox-cli -- --config linuxbox.toml ir test --host <BOX_IP>
-cargo run -p linuxbox-cli -- --config linuxbox.toml screen --mode kodi --host <BOX_IP> --out .linuxbox/qa-kodi.png
+cargo run -p linuxbox-cli -- --config linuxbox.toml screen --mode obs --out .linuxbox/qa-obs.png
 ```
 
 ---

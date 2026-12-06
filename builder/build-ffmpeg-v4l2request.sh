@@ -265,11 +265,14 @@ if [ "$ADDED_VIRT" -eq 1 ] && [ "$KEEP_DEPS" -eq 0 ]; then
 fi
 
 if [ -x /usr/bin/kodi-gbm ]; then
-    if LD_LIBRARY_PATH="${BUILT_LIBDIR}" ldd /usr/bin/kodi-gbm 2>&1 | grep -q "Not found"; then
-        echo "[ffmpeg-vpu] ERRO: ldd /usr/bin/kodi-gbm reportou biblioteca ausente:" >&2
-        LD_LIBRARY_PATH="${BUILT_LIBDIR}" ldd /usr/bin/kodi-gbm 2>&1 | grep "Not found" >&2
-        exit 1
-    fi
+    LDD_KODI_OUT=$(LD_LIBRARY_PATH="${BUILT_LIBDIR}" ldd /usr/bin/kodi-gbm 2>&1 || true)
+    case "$LDD_KODI_OUT" in
+        *"Not found"*)
+            echo "[ffmpeg-vpu] ERRO: ldd /usr/bin/kodi-gbm reportou biblioteca ausente:" >&2
+            printf '%s\n' "$LDD_KODI_OUT" | grep "Not found" >&2 || true
+            exit 1
+            ;;
+    esac
 fi
 
 echo "[ffmpeg-vpu] Instalando bibliotecas em ${INSTALL_DIR}..."

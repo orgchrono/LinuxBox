@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+PROMPT="${1:-Password required for privileged operation:}"
+
+if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+    exec zenity --password --title="LinuxBox Authentication" --text="$PROMPT"
+fi
+
+if [ -r /dev/tty ] && [ -w /dev/tty ]; then
+    printf '%s ' "$PROMPT" >/dev/tty
+    OLD_STTY=$(stty -g </dev/tty 2>/dev/null || true)
+    stty -echo </dev/tty 2>/dev/null || true
+    IFS= read -r PW </dev/tty || PW=""
+    [ -n "$OLD_STTY" ] && stty "$OLD_STTY" </dev/tty 2>/dev/null || stty echo </dev/tty 2>/dev/null || true
+    printf '\n' >/dev/tty
+    printf '%s\n' "$PW"
+    exit 0
+fi
+
+echo "No interactive TTY or zenity prompt available for sudo askpass" >&2
+exit 1

@@ -1,6 +1,6 @@
 id = "nas-cloud"
 name = "Personal Cloud, Seedbox & NAS"
-description = "Syncthing, Transmission Torrent, Samba NAS, Restic Backup e Git"
+description = "Syncthing, Transmission Torrent, Samba NAS, Restic Backup, and Git"
 
 [packages]
 alpine_required = []

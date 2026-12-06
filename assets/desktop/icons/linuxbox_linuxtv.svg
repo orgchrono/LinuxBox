@@ -1,18 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0d1424"/>
-      <stop offset="100%" stop-color="#17243d"/>
+    <linearGradient id="tv_bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1322"/>
+      <stop offset="100%" stop-color="#132238"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#00e5ff"/>
-      <stop offset="100%" stop-color="#00d48a"/>
+    <linearGradient id="tv_screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#14b8a6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="tv_accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#34d399"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)" stroke="url(#accent)" stroke-width="2.5"/>
-  <path d="M24 10 L32 18 L40 10" fill="none" stroke="url(#accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="13" y="19" width="38" height="27" rx="5" fill="#09101d" stroke="url(#accent)" stroke-width="2.5"/>
-  <path d="M24 51 H40" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
-  <path d="M32 46 V51" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
-  <text x="32" y="37" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="bold" fill="#e6f7ff">LTV</text>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#tv_bg)" stroke="url(#tv_accent)" stroke-width="2.2"/>
+  <rect x="10" y="14" width="44" height="30" rx="4.5" fill="url(#tv_screen)" stroke="#e2e8f0" stroke-width="2"/>
+  <rect x="12.5" y="16.5" width="39" height="25" rx="2.5" fill="none" stroke="url(#tv_accent)" stroke-opacity="0.5" stroke-width="1"/>
+  <polygon points="27,22 41,29 27,36" fill="url(#tv_accent)"/>
+  <circle cx="32" cy="42.2" r="1.1" fill="#34d399"/>
+  <path d="M23 50 L28 44 M41 50 L36 44 M20 50 H44" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

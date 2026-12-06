@@ -27,12 +27,12 @@ Expect PASS for:
 - `ir_daemon_running` / `led_daemon_running` with `engine=rust`; `ir_actions_loaded` with `linuxtv` and `pcbox` modes
 - `extlinux_boot_menu` (`DEFAULT LinuxTV_Kodi`, `LABEL PCBox_Desktop`)
 
-## Step 2 - Native daemon budget checks (SSH)
+## Step 2 - Native daemon budget & PCBox checks (SSH + OBS)
 ```sh
-ps -eo pid,rss,args | grep -E 'linuxbox-daemon|python3'
+ps -eo pid,rss,args | grep -E 'linuxbox-daemon|linuxbox-perf-hud|linuxbox-cursor|python3'
 free -m
 ```
-Expect `linuxbox-daemon web-hub|ir-daemon|led-daemon` at about 1 MiB RSS each and no resident Python daemons. A `python3 web-hub --bind 127.0.0.1 --port <port+100> --idle-timeout 60` worker may appear only while rich pages (`/`, `/leds`, `/accounts`) are in use and must exit after 60 s idle. Native endpoints: `GET /api/telemetry`, `GET /clock`; unauthenticated `POST /api/remote` must return `403`.
+Expect 100% native Rust daemons (`linuxbox-daemon web-hub|ir-daemon|led-daemon`) at ~1–3 MiB RSS and no `python3 web-hub` process. Native endpoints: `GET /api/telemetry`, `GET /api/perf-hud`, `GET /api/cast`, `GET /clock`, `GET /cast`; unauthenticated state-changing POST routes must return `403`. In `PCBox`: verify single-instance `linuxbox-cursor` + `linuxbox-perf-hud` (`dock` & `window` modes without redraw flicker), `ir-daemon` does not hold `/dev/uinput` event FDs, no `clipit` first-run popup, `adw-gtk3-dark` active, and UDP `:8086` + `/usr/local/bin/input` deliver events cleanly.
 
 ## Step 3 - Visual capture (OBS, SSH, ADB)
 ```sh

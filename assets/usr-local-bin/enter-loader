@@ -1,24 +1,64 @@
 #!/bin/sh
-echo "============================================================"
-echo " ATENCAO: REINICIAR EM MODO USB MASKROM (APAGA SETOR 64 eMMC)"
-echo "============================================================"
-echo "Isso apagara o bootloader na eMMC interna e reiniciara em USB Maskrom."
-echo "Use apenas quando for regravar a placa via cabo USB Macho-Macho."
-printf "Digite YES em maiusculas para confirmar: "
-read -r CONFIRM
-if [ "$CONFIRM" != "YES" ]; then
-    echo "Cancelado."
-    sleep 1
-    exit 0
-fi
+set -eu
 
-for blk in /sys/block/mmcblk*; do
-    [ ! -e "$blk/device/type" ] && continue
-    if [ "$(cat "$blk/device/type" 2>/dev/null)" = "MMC" ]; then
-        DEV="/dev/$(basename "$blk")"
-        echo "Limpando setor 64 em $DEV..."
-        sudo dd if=/dev/zero of="$DEV" bs=512 seek=64 count=64 conv=fsync 2>/dev/null || true
-    fi
+MASKROM_WIPE=0
+AUTO_YES=0
+for arg in "$@"; do
+    case "$arg" in
+        --maskrom-wipe) MASKROM_WIPE=1 ;;
+        --yes|-y) AUTO_YES=1 ;;
+        *)
+            echo "Usage: enter-loader [--yes] [--maskrom-wipe]" >&2
+            exit 2
+            ;;
+    esac
 done
-sudo sync
-sudo reboot -f
+
+echo "=================================================================="
+if [ "$MASKROM_WIPE" -eq 1 ]; then
+    echo " LinuxBox Recovery -> Level 2 Hardware Maskrom (eMMC Wipe)"
+    echo "=================================================================="
+    echo "WARNING: This clears idbloader at LBA 64 (0x8000) so SoC BootROM"
+    echo "enters USB Maskrom mode (2207:320b) on next boot."
+    echo "Make sure a USB-A cable is ready on the OTG port."
+    printf "Type WIPE-MASKROM to continue: "
+    read -r confirm
+    if [ "$confirm" != "WIPE-MASKROM" ]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    DEV="/dev/mmcblk2"
+    [ ! -b "$DEV" ] && DEV="/dev/mmcblk1"
+    if [ -b "$DEV" ]; then
+        BKP_DIR="/var/backups/linuxbox"
+        BKP_FILE="$BKP_DIR/emmc_bootloader_4mb_orig.img"
+        sudo mkdir -p "$BKP_DIR"
+        if [ ! -s "$BKP_FILE" ]; then
+            echo "Saving 4 MiB eMMC bootloader backup to $BKP_FILE..."
+            sudo dd if="$DEV" of="$BKP_FILE" bs=1M count=4 status=none
+            sudo sync
+        fi
+        echo "Clearing idbloader (32 KiB at sector 64) on $DEV..."
+        sudo dd if=/dev/zero of="$DEV" bs=512 seek=64 count=64 conv=fsync status=none
+    else
+        echo "No internal eMMC block device found (/dev/mmcblk2 or /dev/mmcblk1)." >&2
+        exit 1
+    fi
+    sudo sync
+    exec sudo /sbin/reboot -f
+else
+    echo " LinuxBox Recovery -> Level 1 Software Loader (Rockusb)"
+    echo "=================================================================="
+    echo "This safely reboots into the Rockchip Loader USB gadget without"
+    echo "wiping internal eMMC sectors."
+    if [ "$AUTO_YES" -ne 1 ]; then
+        printf "Proceed with 'reboot loader'? [y/N]: "
+        read -r ans
+        case "$ans" in
+            y|Y|yes|YES) ;;
+            *) echo "Cancelled."; exit 0 ;;
+        esac
+    fi
+    exec sudo /sbin/reboot loader
+fi

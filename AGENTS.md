@@ -17,14 +17,14 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
   - [`catalog/defaults.toml`](catalog/defaults.toml): canonical defaults, network ports, `/etc/linuxbox/` paths, IR/LED timings, and hardware bounds rendered to `/etc/linuxbox/constants.json`.
   - `i18n/{en-US,pt-BR,es-ES}.toml`: compile-time verified localization dictionaries compiled natively into [`crates/linuxbox-i18n`](crates/linuxbox-i18n) and exported to `/etc/linuxbox/i18n.json` (plus Kodi `skin.linuxbox` `.po` catalogs). All locales must maintain identical keys and `{placeholder}` sets.
   - `boards/<board>.toml`: defines `[storage]`, `[boot]`, `[audio]`, `[display]`, `[performance]`, `[wifi]`, `[memory]`, `[buttons]`, `[ir]`, `[[protected_gpios]]`, `[[leds]]`, `[led_semantics]` (14 semantic roles), and `[[led_states]]`. Behavior presets live in [`boards/presets/led-behaviors.toml`](boards/presets/led-behaviors.toml).
-  - `editions/<edition>.toml`: defines the 5 build/runtime editions — `fusion` (default, dual-mode starting in `linuxtv`), `tv`, `pcbox`, `core`, and `libreelec` — with `[boot]` / `default_mode` and 3-layer `rootfs_layers` (`minirootfs` -> `core-rootfs` -> `tv-rootfs` / `pc-rootfs`).
+  - `editions/<edition>.toml`: defines the 3 build/runtime editions — `linuxbox` (default dual-mode starting in `linuxtv` with on-demand `pcbox` desktop), `core`, and `libreelec` — with `[boot]` / `default_mode` and additive `rootfs_layers` (`minirootfs` -> `core-rootfs` -> `tv-rootfs` + `pc-rootfs`).
   - `remotes/<remote>.toml`: declares IR protocol, scancodes, and dual-mode semantic `[actions.linuxtv]` vs `[actions.pcbox]` mappings rendered to `/etc/linuxbox/ir-actions.json`.
   - `profiles/*.toml` & [`sources.toml`](sources.toml): declare OpenRC services, package bundles, and pinned upstream sources (`[armbian]`, `[rootfs]`, `[images.*]`, `[rkbin]`, `[kodi]`), verified by `validate_sources()` and rendered to `/etc/linuxbox/sources.json`.
   - `linuxbox.toml` (generated locally from [`linuxbox.example.toml`](linuxbox.example.toml) via `linuxbox init`, git-ignored alongside `.linuxbox/`).
 - **Zero Hardcode Rule**: never hardcode board IDs (`btv-e9-xt-mx5`, `RK3229`), ports (`8080`, `8085`), legacy `/tmp/linuxbox-kodi-action.json`, ALSA sinks, capture ceilings, Kodi cache sizes, CPU/GPU governors, IR scancodes, thermal thresholds, or unlocalized UI prose in Rust CLI code or target scripts. Consume `DEFAULTS`/`linuxbox_i18n` in Rust and `/etc/linuxbox/{constants,i18n,ir-actions}.json` + `/etc/linuxbox/runtime.env` in target scripts (enforced by `ssot_guard_tests` & `test_ssot_integrity.py`).
 - **Unprefixed Canonical Target Assets (`assets/`)**:
   - Active daemons and tools live cleanly without legacy prefixes (`led-ctl`, `ir-mouse-daemon`, `linuxtv-init`, `start-linuxtv`, `linuxtv-setup`, `mode-switch`, `web-hub`, `account-hub`, `autologin`). OpenRC services use canonical names (`box-performance`, `ir-remote`, `boot-ready`). Never reintroduce `btv-*` artifacts, `legacy/btv.sh`, bloat daemons (`modemmanager`, `gpsd`, `geoclue`, `upowerd`, `colord`, `cupsd`, `haveged`), or raw `/dev/mem` GPIO pokes.
-- **OpenRC Clockless RK322x Rule**: whenever OpenRC init scripts change on RTC-less RK322x boards, rebuild `/var/cache/rc/deptree` via `rc-update -u` ensuring `deptree` mtime (`2025-01-01 00:00:01`) exceeds init scripts (`2025-01-01 00:00:00`).
+- **OpenRC Clockless RK322x Rule**: whenever OpenRC init scripts or config inputs change on RTC-less RK322x boards, normalize `/etc/rc.conf`, `/etc/rc.conf.d`, `/etc/init.d`, `/etc/runlevels`, `/etc/conf.d`, `/etc/local.d`, and `/run/openrc/depconfig` targets to `1970-01-01 00:00:01 UTC`, and rebuild `/var/cache/rc/{deptree,depconfig}` via `rc-update -u` stamped at `1970-01-01 00:00:02 UTC` (below the ~12 s cold-boot kernel clock) so OpenRC hits the cache cleanly with zero clock-skew warnings.
 
 ---
 
@@ -36,7 +36,7 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
   3. **`gpiochip2:0..6`**: input-only 8 mA pads adjacent to eMMC/NAND — **never** test in `free_unclaimed` / `--all-free` sweeps.
   4. Any pin with `mux_owner != (MUX UNCLAIMED)` in `/sys/kernel/debug/pinctrl/pinctrl-rockchip-pinctrl/pinmux-pins` (I2S, HDMI I2C/CEC/HPD, PWM1/PWM2, SPDIF).
 - **RK3229 Hi-Z Latch Rule**: closing `/dev/gpiochip*` does **not** revert `SWPORTA_DDR` back to input. Always transition `low -> high -> hiz` (or `hiz_others=true` in `--gpio-rpc`) before `release_pin()`.
-- **U-Boot FIT Cold-Boot `NET` LED Patch Guardrails (`builder/patch-dtb.py --uboot-fdt`)**:
+- **U-Boot FIT Cold-Boot `NET` LED Patch Guardrails (`linuxbox patch-dtb --uboot-fdt`)**:
   - Back up the first 4 MiB of `/dev/mmcblk2` both on the box (`/var/backups/linuxbox/emmc_bootloader_4mb_orig.img`) and locally (`.linuxbox/backups/`) before writing any U-Boot FIT sectors.
   - Validate updated FIT header exact byte length (`== 1536`) and `dtc` recompile of `fdt-1` (`<= 65536` bytes) before `dd` to `0x40000` / `0x184200`.
   - Disable `ethernet@30200000` **only** inside U-Boot `fdt-1` — never disable Ethernet in Linux's `/boot/rk322x-box*.dtb`.
@@ -45,7 +45,7 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
 
 ## 3. LinuxTV, PCBox, Streaming Sessions & Audio Invariants
 
-- **Dual-Mode Invariant (`Fusion`)**: `LinuxTV` (`kodi-gbm`) is the default foreground session (`DEFAULT LinuxTV_Kodi`); `PCBox` (`E16 + Web Hub :8080`) opens on demand via Kodi Home/Power menu, Web Hub, IR (`KEY_F6`), or `mode-switch pcbox`, and returns to `LinuxTV` via IR (`KEY_TV`/`KEY_VIDEO`) or `mode-switch linuxtv`.
+- **Dual-Mode Invariant (`LinuxBox`)**: `LinuxTV` (`kodi-gbm`) is the default foreground session (`DEFAULT LinuxTV_Kodi`); `PCBox` (`E16 + Web Hub :8080`) opens on demand via Kodi Home/Power menu, Web Hub, IR (`KEY_F6`), or `mode-switch pcbox`, and returns to `LinuxTV` via IR (`KEY_TV`/`KEY_VIDEO`) or `mode-switch linuxtv`.
 - **Never wipe user streaming logins**: `linuxtv-init`, `ota.rs`, and deploy scripts must **never** delete or reset Disney+ (`script.module.slyguy/settings.db` `userdata_*`), Netflix (`plugin.video.netflix/database/nf_*.sqlite3`), or YouTube (`access_manager.json` / `api_keys.json`) tokens/sessions.
 - **Preserve OBS 48 kHz ALSA HDMI Audio**: LinuxTV mode stops `pulseaudio`, launches `kodi-gbm --audio-backend=alsa`, and enforces `48000 Hz`, `channels=1` (2.0), `config=1` (Fixed), `passthrough=false`, `streamsilence=1`.
 - **Governor Safety**: never force `performance` unconditionally on Mali-400 GPU; keep `simple_ondemand` with fast `LINUXBOX_GPU_POLLING_MS=50` scaling to `500 MHz` under load.
@@ -64,16 +64,17 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
 
 ## 5. Line Endings, Windows Build Env & Verification Gates
 
-- **Pure LF (`\n`)**: every tracked text file under `.agents/`, `.github/`, `assets/`, `boards/`, `builder/`, `catalog/`, `crates/`, `docs/`, `editions/`, `i18n/`, `profiles/`, `remotes/`, `schemas/`, `tests/`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `sources.toml`, and `linuxbox.example.toml` **must** use `\n`.
+- **Pure LF (`\n`)**: every tracked text file under `.agents/`, `.github/`, `assets/`, `boards/`, `builder/`, `catalog/`, `crates/`, `docs/`, `editions/`, `i18n/`, `profiles/`, `remotes/`, `schemas/`, `scripts/`, `tests/`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `ABOUT.md`, `RELEASE.md`, `WHATSNEXT.md`, `sources.toml`, `.oxlintrc.json`, `.uxlintrc.yml`, `pyproject.toml`, and `linuxbox.example.toml` **must** use `\n`.
 - **Windows Cargo**: keep `%USERPROFILE%\.cargo\bin` in `PATH` or invoke `cargo.exe` directly; set `PYTHONDONTWRITEBYTECODE=1` (`python -B`) for Python runs. Clear `LINUXBOX_ASKPASS_*` / `BTV_ASKPASS_*` environment variables before invoking `linuxbox` SSH subcommands.
-- **Mandatory Pre-Commit Checks**:
+- **Mandatory Pre-Commit Checks** (automated cross-platform via `.\scripts\lint.ps1` on Windows or `sh scripts/lint.sh` on Linux/macOS):
   1. `cargo run -p linuxbox-cli -- --config linuxbox.example.toml schema export --out schemas` (`git diff --exit-code schemas/`)
   2. `cargo run -p linuxbox-cli -- --lang <en-US|pt-BR|es-ES> --config linuxbox.example.toml validate`
-  3. `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`
-  4. `python -B -m unittest discover -s tests/python -v` (until the Python runtime scripts are fully migrated to Rust)
-  5. `bash -n` on POSIX scripts under `builder/`, `assets/init.d/`, and `assets/usr-local-bin/`
-  6. `cargo run -p linuxbox-cli -- build-daemon --arch <armv7|aarch64|x86_64>` must cross-build cleanly (static musl, no WSL/Docker)
-  7. Remove `__pycache__/`, `.pyc`, and temporary files in `.linuxbox/` (`target/`, `.linuxbox/`, and local `linuxbox.toml` are never committed).
+  3. `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings` (plus `--target armv7-unknown-linux-musleabihf -p linuxbox-daemon`)
+  4. `python -B -m unittest discover -s tests/python -v`, `ruff check .`, `mypy`, and `ty check` across Python sources & tests
+  5. `bash -n` and `shellcheck -S warning` on `scripts/*.sh`, `builder/*.sh`, `crates/linuxbox-cli/src/ota/apply_ota.sh`, `assets/init.d/*`, and POSIX scripts under `assets/usr-local-bin/`
+  6. `oxlint -c .oxlintrc.json assets/web`, `html-validate assets/web/*.html`, `jscpd --threshold 0`, and Web Hub accessibility audit (`scripts/lint.ps1 -UxLint` / `scripts/lint.sh --uxlint`)
+  7. `cargo run -p linuxbox-cli -- build-daemon --arch <armv7|aarch64|x86_64>` must cross-build cleanly (static musl, no WSL/Docker)
+  8. Remove `__pycache__/`, `.mypy_cache/`, `.ruff_cache/`, `.uxlint/`, `.pyc`, and temporary files in `.linuxbox/` (`target/`, `.linuxbox/`, and local `linuxbox.toml` are never committed).
 
 ---
 

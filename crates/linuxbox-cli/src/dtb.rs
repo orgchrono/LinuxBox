@@ -62,6 +62,7 @@ fn is_printable_cstrs(val: &[u8]) -> Option<String> {
     Some(joined.join(", "))
 }
 
+#[must_use]
 pub fn summarize_fdt(dtb: &[u8]) -> (Option<String>, Option<String>, Vec<String>) {
     let Some(off_struct) = read_be_u32(dtb, 8).map(|v| v as usize) else {
         return (None, None, Vec::new());
@@ -150,6 +151,10 @@ pub fn summarize_fdt(dtb: &[u8]) -> (Option<String>, Option<String>, Vec<String>
     (model, compatible, interesting)
 }
 
+/// Scans a raw firmware image stream for embedded FDT blobs and writes them + report to `out_dir`.
+///
+/// # Errors
+/// Returns an error if opening the image fails or writing extracted DTBs fails.
 pub fn extract_dtbs_from_image(
     img_path: &Path,
     out_dir: &Path,

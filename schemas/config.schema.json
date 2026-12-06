@@ -31,7 +31,7 @@
       "$ref": "#/definitions/DeviceConfig"
     },
     "edition": {
-      "default": "fusion",
+      "default": "linuxbox",
       "type": "string"
     },
     "leds": {
@@ -210,7 +210,8 @@
         "heartbeat",
         "dual_wave",
         "warm_shift",
-        "candle"
+        "candle",
+        "mali"
       ]
     },
     "LedEffectSpeed": {
@@ -314,7 +315,7 @@
       "type": "object",
       "properties": {
         "effect": {
-          "description": "Animated visual effect in wake/online (solid, breathe, heartbeat, dual_wave, warm_shift, candle).",
+          "description": "Animated visual effect in wake/online (solid, breathe, heartbeat, `dual_wave`, `warm_shift`, candle).",
           "default": "solid",
           "allOf": [
             {
@@ -355,7 +356,7 @@
           ]
         },
         "preset": {
-          "description": "Semantic behavior preset (standard, cinema, stealth, night_dim, diagnostic).",
+          "description": "Semantic behavior preset (standard, cinema, stealth, `night_dim`, diagnostic).",
           "default": "standard",
           "allOf": [
             {
@@ -442,7 +443,7 @@
       "type": "object",
       "properties": {
         "button_action": {
-          "description": "Action when pressing Power on the IR remote (standby_3tap_poweroff, standby_toggle, poweroff).",
+          "description": "Action when pressing Power on the IR remote (`standby_3tap_poweroff`, `standby_toggle`, poweroff).",
           "default": "standby_3tap_poweroff",
           "allOf": [
             {

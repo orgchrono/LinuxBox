@@ -1,9 +1,0 @@
-id = "fusion"
-name = "LinuxBox Fusion"
-description = "Dual-mode flagship edition: boots straight into LinuxTV (Kodi 21 GBM + VPU) and switches seamlessly to PCBox (E16 + Browser + Web Hub) on demand."
-default_mode = "linuxtv"
-rootfs_layers = ["minirootfs", "core-rootfs", "tv-rootfs", "pc-rootfs"]
-base_profiles = ["base-desktop", "hub-sala", "linuxtv"]
-supports_mode_switch = true
-builder_target = "fusion"
-estimated_ram_mb = 310

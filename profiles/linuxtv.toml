@@ -1,6 +1,6 @@
 id = "linuxtv"
-name = "LinuxTV (Kodi GBM + Mali-400 + VPU)"
-description = "Interface TV 10-foot em Tela Cheia com aceleracao nativa Mali-400 (Lima) e VPU RK3229 via DRM/GBM"
+name = "LinuxTV (Kodi GBM + HW GPU + VPU)"
+description = "Fullscreen 10-foot TV interface with native DRM/GBM GPU (Lima/Panfrost) and hardware VPU acceleration"
 
 [packages]
 alpine_required = [

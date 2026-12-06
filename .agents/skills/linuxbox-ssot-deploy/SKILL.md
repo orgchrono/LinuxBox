@@ -20,18 +20,14 @@ description: >-
 3. Keep pure LF (`\n`) line endings and English text in every changed file.
 
 ## Step 2 - Mandatory offline gates
-On Windows `pwsh` keep `%USERPROFILE%\.cargo\bin` in `PATH`, set `PYTHONDONTWRITEBYTECODE=1`, and clear `LINUXBOX_ASKPASS_*` / `BTV_ASKPASS_*`. The same commands work in `bash`.
-```sh
-cargo run -p linuxbox-cli -- --lang en-US --config linuxbox.example.toml validate
-cargo run -p linuxbox-cli -- --lang pt-BR --config linuxbox.example.toml validate
-cargo run -p linuxbox-cli -- --lang es-ES --config linuxbox.example.toml validate
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p linuxbox-cli -- --config linuxbox.example.toml build-daemon --arch armv7
-python -B -m unittest discover -s tests/python -v
-bash -n builder/build-image.sh builder/check-image.sh assets/init.d/*
-```
-On Windows use Git Bash (`C:\Program Files\Git\bin\bash.exe`) for `bash -n`, never `C:\Windows\System32\bash.exe`. Do not deploy with clippy warnings, schema drift, or partial failures.
+On Windows `pwsh` keep `%USERPROFILE%\.cargo\bin` in `PATH`, set `PYTHONDONTWRITEBYTECODE=1`, ensure UTF-8 console (`chcp 65001` / Windows `SetConsoleOutputCP(65001)` in Rust CLI), and clear `LINUXBOX_ASKPASS_*` / `BTV_ASKPASS_*`. Run the unified cross-platform gate (`scripts/lint.ps1 -UxLint` on Windows or `sh scripts/lint.sh --uxlint` on Linux/macOS):
+- Three-locale SSOT validate (`en-US`, `pt-BR`, `es-ES`) and schema drift check
+- `cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings` (host + `armv7-unknown-linux-musleabihf`)
+- `cargo test --workspace` (including `arch_guards`, `builder_pipeline_tests`, `cli_tests`, `ssot_guard_tests`)
+- `python -B -m unittest discover -s tests/python -v`, `ruff check .`, `mypy`, `ty check`
+- `bash -n`, `shellcheck -S warning` (incl. `apply_ota.sh` delta package filter + parallel C compile)
+- `oxlint`, `html-validate`, `jscpd --threshold 0`, pure-LF hygiene, and `uxlint` (`100/100` on all 8 Web Hub pages)
+- `cargo run -p linuxbox-cli -- --config linuxbox.example.toml build-daemon --arch armv7`
 
 ## Step 3 - Deploy OTA and verify live (`<BOX_IP>`)
 ```sh

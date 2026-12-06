@@ -56,6 +56,23 @@
         "type": "string"
       }
     },
+    "flash": {
+      "default": {
+        "backup_lba_count": 8192,
+        "loader_hint": "",
+        "maskrom_hint": "",
+        "protocol": "generic",
+        "supports_loader_mode": true,
+        "supports_maskrom_mode": false,
+        "usb_vid_pid": "",
+        "write_lba": "0x0"
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/FlashSpec"
+        }
+      ]
+    },
     "id": {
       "type": "string"
     },
@@ -123,9 +140,9 @@
         "gpu_polling_ms": 50,
         "irq_balance_mode": "auto",
         "irq_rules": [],
-        "kodi_cache_mb": 40,
-        "thermal_warn_clear_c": 82,
-        "thermal_warn_high_c": 88
+        "kodi_cache_mb": 24,
+        "thermal_warn_clear_c": 85,
+        "thermal_warn_high_c": 92
       },
       "allOf": [
         {
@@ -300,7 +317,7 @@
           "minimum": 0.0
         },
         "kodi_hdmi_profile": {
-          "description": "Target HDMI output profile for LinuxTV (\"auto\" | \"1080p60\" | \"1080p30\" | \"720p60\").",
+          "description": "Target HDMI output profile for `LinuxTV` (\"auto\" | \"1080p60\" | \"1080p30\" | \"720p60\").",
           "default": "auto",
           "type": "string"
         },
@@ -310,6 +327,54 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0.0
+        }
+      }
+    },
+    "FlashSpec": {
+      "description": "Declarative flashing and low-level bootloader recovery contract for a board.",
+      "type": "object",
+      "properties": {
+        "backup_lba_count": {
+          "description": "Number of 512-byte sectors backed up before destructive eMMC writes (`8192` = 4 MiB).",
+          "default": 8192,
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "loader_hint": {
+          "description": "Hardware instructions to enter Level 1 Loader mode.",
+          "default": "",
+          "type": "string"
+        },
+        "maskrom_hint": {
+          "description": "Hardware instructions to enter Level 2 Maskrom / `BootROM` mode.",
+          "default": "",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "Flashing transport protocol (`\"rockusb\"`, `\"aml-usb\"`, `\"fel\"`, `\"generic\"`).",
+          "default": "generic",
+          "type": "string"
+        },
+        "supports_loader_mode": {
+          "description": "Whether Level 1 soft Loader mode (`reboot loader` / USB gadget) is supported.",
+          "default": true,
+          "type": "boolean"
+        },
+        "supports_maskrom_mode": {
+          "description": "Whether Level 2 hardware `BootROM` / Maskrom mode (`db <miniloader>`) is supported.",
+          "default": false,
+          "type": "boolean"
+        },
+        "usb_vid_pid": {
+          "description": "USB VID:PID exposed in Loader/Maskrom recovery (e.g. `\"2207:320b\"`).",
+          "default": "",
+          "type": "string"
+        },
+        "write_lba": {
+          "description": "Target LBA offset written during full-image flash (hex or decimal).",
+          "default": "0x0",
+          "type": "string"
         }
       }
     },
@@ -408,7 +473,7 @@
           ]
         },
         {
-          "description": "Disable LinuxBox IRQ pinning (leave kernel/irqbalance defaults).",
+          "description": "Disable `LinuxBox` IRQ pinning (leave kernel/irqbalance defaults).",
           "type": "string",
           "enum": [
             "off"
@@ -645,12 +710,12 @@
       "type": "object",
       "properties": {
         "cpu_governor": {
-          "description": "Preferred CPUFreq scaling governor (e.g. \"schedutil\" with \"ondemand\" fallback).",
+          "description": "Preferred `CPUFreq` scaling governor (e.g. \"schedutil\" with \"ondemand\" fallback).",
           "default": "schedutil",
           "type": "string"
         },
         "gpu_governor": {
-          "description": "Preferred Mali devfreq governor (e.g. \"simple_ondemand\").",
+          "description": "Preferred Mali devfreq governor (e.g. \"`simple_ondemand`\").",
           "default": "simple_ondemand",
           "type": "string"
         },
@@ -680,21 +745,21 @@
         },
         "kodi_cache_mb": {
           "description": "Kodi read-ahead streaming cache budget in MiB.",
-          "default": 40,
+          "default": 24,
           "type": "integer",
           "format": "uint32",
           "minimum": 0.0
         },
         "thermal_warn_clear_c": {
           "description": "Hysteresis temperature (Celsius) at or below which the thermal warning clears.",
-          "default": 82,
+          "default": 85,
           "type": "integer",
           "format": "uint32",
           "minimum": 0.0
         },
         "thermal_warn_high_c": {
-          "description": "SoC temperature threshold (Celsius) to trigger the warning LED state.",
-          "default": 88,
+          "description": "`SoC` temperature threshold (Celsius) to trigger the warning LED state.",
+          "default": 92,
           "type": "integer",
           "format": "uint32",
           "minimum": 0.0
@@ -773,6 +838,41 @@
         },
         "chip": {
           "type": "string"
+        },
+        "sdio_bus_width": {
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "minimum": 0.0
+        },
+        "sdio_disable_highspeed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sdio_disable_irq": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sdio_max_freq_hz": {
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "sdio_pwrseq_delay_ms": {
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
         }
       }
     },

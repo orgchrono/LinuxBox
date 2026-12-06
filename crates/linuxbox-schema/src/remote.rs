@@ -47,11 +47,12 @@ fn default_keymap_file() -> String {
 }
 
 impl RemoteSpec {
+    #[must_use]
     pub fn render_rc_keymap_toml(&self) -> String {
         let mut out = String::new();
         let table_name = self.id.replace('-', "_");
         let _ = writeln!(out, "[[protocols]]");
-        let _ = writeln!(out, "name = \"{}\"", table_name);
+        let _ = writeln!(out, "name = \"{table_name}\"");
         let _ = writeln!(out, "protocol = \"{}\"", self.protocol);
         let _ = writeln!(
             out,
@@ -69,6 +70,7 @@ impl RemoteSpec {
         out
     }
 
+    #[must_use]
     pub fn merged_power_scancodes(&self, board_power: &[u32]) -> Vec<u32> {
         let mut seen = BTreeSet::new();
         for &c in board_power.iter().chain(self.power_scancodes.iter()) {
@@ -78,6 +80,7 @@ impl RemoteSpec {
     }
 }
 
+#[must_use]
 pub fn parse_hex_or_dec_u32(raw: &str) -> Option<u32> {
     let s = raw.trim();
     if let Some(hex_part) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {

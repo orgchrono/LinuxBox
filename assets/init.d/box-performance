@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh
+# shellcheck disable=SC2034
 description="LinuxBox Boot Performance, Network, HDMI, /dev/shm, LEDs, zRAM & Web Hub"
 
 depend() {
@@ -7,7 +9,7 @@ depend() {
 }
 
 start() {
-    ebegin "Inicializando LinuxBox (Rede, /dev/shm, HDMI, LEDs, zRAM, Web Hub)"
+    ebegin "Starting LinuxBox (Network, /dev/shm, HDMI, LEDs, zRAM, Web Hub)"
     [ -f /etc/linuxbox/runtime.env ] && . /etc/linuxbox/runtime.env
 
     if [ "$(date +%Y%m%d 2>/dev/null || echo 19700101)" -lt 20261129 ]; then
@@ -16,13 +18,13 @@ start() {
 
     if command -v mountpoint >/dev/null 2>&1; then
         if mountpoint -q /dev/shm; then
-            mount -o remount,rw,nosuid,nodev,size=128M /dev/shm 2>/dev/null || true
+            mount -o remount,rw,nosuid,nodev,size=64M /dev/shm 2>/dev/null || true
         else
             mkdir -p /dev/shm 2>/dev/null || true
-            mount -t tmpfs -o rw,nosuid,nodev,size=128M tmpfs /dev/shm 2>/dev/null || true
+            mount -t tmpfs -o rw,nosuid,nodev,size=64M tmpfs /dev/shm 2>/dev/null || true
         fi
         if mountpoint -q /tmp && grep -qE '^[^ ]+ /tmp tmpfs ' /proc/mounts 2>/dev/null; then
-            mount -o remount,rw,nosuid,nodev,size=192M /tmp 2>/dev/null || true
+            mount -o remount,rw,nosuid,nodev,size=128M /tmp 2>/dev/null || true
         fi
     fi
 
@@ -60,7 +62,7 @@ start() {
         done
     fi
 
-    if [ -x /usr/local/bin/linuxbox-daemon ] || [ -x /usr/local/bin/led-ctl ]; then
+    if [ -x /usr/local/bin/linuxbox-daemon ]; then
         if [ -f /run/linuxbox_boot_done ]; then
             printf "wake\n" > /run/linuxbox_power_state 2>/dev/null || true
         else
@@ -69,22 +71,17 @@ start() {
                 printf "booting\n" > /run/linuxbox_power_state 2>/dev/null || true
             fi
         fi
-        if ls /sys/class/leds/linuxbox:* /sys/class/leds/btv:* >/dev/null 2>&1 && [ -x /usr/local/bin/led-ctl ]; then
+        if ls /sys/class/leds/linuxbox:* /sys/class/leds/btv:* >/dev/null 2>&1; then
             if [ -f /run/linuxbox_boot_done ]; then
-                /usr/bin/python3 /usr/local/bin/led-ctl --wake >/dev/null 2>&1 || true
+                /usr/local/bin/linuxbox-daemon led-ctl --wake >/dev/null 2>&1 || true
             else
-                /usr/bin/python3 /usr/local/bin/led-ctl --booting >/dev/null 2>&1 || true
+                /usr/local/bin/linuxbox-daemon led-ctl --booting >/dev/null 2>&1 || true
             fi
         else
             LED_PID=$(cat /run/linuxbox-led-ctl.pid 2>/dev/null || true)
             if [ -z "$LED_PID" ] || ! kill -0 "$LED_PID" 2>/dev/null; then
-                if [ -x /usr/local/bin/linuxbox-daemon ]; then
-                    start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-led-ctl.pid \
-                        --exec /usr/local/bin/linuxbox-daemon -- led-daemon >/dev/null 2>&1 || true
-                elif [ -x /usr/local/bin/led-ctl ]; then
-                    start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-led-ctl.pid \
-                        --exec /usr/bin/python3 -- /usr/local/bin/led-ctl --daemon >/dev/null 2>&1 || true
-                fi
+                start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-led-ctl.pid \
+                    --exec /usr/local/bin/linuxbox-daemon -- led-daemon >/dev/null 2>&1 || true
             fi
         fi
     fi
@@ -95,6 +92,7 @@ start() {
             echo "$CPU_GOV" > "$gov" 2>/dev/null || echo "ondemand" > "$gov" 2>/dev/null || true
         fi
     done
+    [ -w /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us ] && echo 2000 > /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us 2>/dev/null || true
     GPU_GOV="${LINUXBOX_GPU_GOVERNOR:-simple_ondemand}"
     GPU_POLL="${LINUXBOX_GPU_POLLING_MS:-50}"
     for gpu_gov in /sys/class/devfreq/*gpu*/governor /sys/class/devfreq/*mali*/governor /sys/class/devfreq/*panfrost*/governor /sys/class/devfreq/*v3d*/governor; do
@@ -107,7 +105,7 @@ start() {
         [ -d "$q" ] || continue
         [ "$(cat "$q/rotational" 2>/dev/null || echo 1)" = "0" ] || continue
         [ -w "$q/scheduler" ] && echo "mq-deadline" > "$q/scheduler" 2>/dev/null || true
-        [ -w "$q/read_ahead_kb" ] && echo 256 > "$q/read_ahead_kb" 2>/dev/null || true
+        [ -w "$q/read_ahead_kb" ] && echo 512 > "$q/read_ahead_kb" 2>/dev/null || true
         [ -w "$q/add_random" ] && echo 0 > "$q/add_random" 2>/dev/null || true
         [ -w "$q/iosched/read_expire" ] && echo 150 > "$q/iosched/read_expire" 2>/dev/null || true
         [ -w "$q/iosched/writes_starved" ] && echo 4 > "$q/iosched/writes_starved" 2>/dev/null || true
@@ -118,13 +116,26 @@ start() {
     for bad_sw in $(awk 'NR>1 && $1 !~ /zram/ {print $1}' /proc/swaps 2>/dev/null); do
         swapoff "$bad_sw" 2>/dev/null || true
     done
-    [ -f /etc/fstab ] && sed -i '/[[:space:]]swap[[:space:]]/d' /etc/fstab 2>/dev/null || true
+    if [ -f /etc/fstab ] && grep -qE '[[:space:]]swap[[:space:]]' /etc/fstab 2>/dev/null; then
+        sed -i '/[[:space:]]swap[[:space:]]/d' /etc/fstab 2>/dev/null || true
+        TZ=UTC touch -t 197001010000.01 /etc/fstab 2>/dev/null || true
+    fi
 
-    ZRAM_MB="${LINUXBOX_ZRAM_SIZE_MB:-512}"
+    ZRAM_MB="${LINUXBOX_ZRAM_SIZE_MB:-256}"
     ZRAM_ALGO="${LINUXBOX_ZRAM_ALGO:-lz4}"
     ZRAM_BYTES=$((ZRAM_MB * 1024 * 1024))
     modprobe lz4_compress 2>/dev/null || true
     modprobe zram 2>/dev/null || true
+    if [ -b /dev/zram0 ] && grep -q "/dev/zram0" /proc/swaps 2>/dev/null; then
+        CUR_ZRAM_BYTES=$(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
+        if [ "${CUR_ZRAM_BYTES:-0}" -ne "$ZRAM_BYTES" ]; then
+            MEM_AVAIL_KB=$(awk '/^MemAvailable:/{print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)
+            SWAP_USED_KB=$(awk '($1=="/dev/zram0"){print $4; exit}' /proc/swaps 2>/dev/null || echo 0)
+            if [ "${MEM_AVAIL_KB:-0}" -gt $(( ${SWAP_USED_KB:-0} + 65536 )) ]; then
+                swapoff /dev/zram0 2>/dev/null || true
+            fi
+        fi
+    fi
     if [ -b /dev/zram0 ] && ! grep -q "/dev/zram0" /proc/swaps 2>/dev/null; then
         echo 1 > /sys/block/zram0/reset 2>/dev/null || true
         for alg in "$ZRAM_ALGO" lz4 lzo-rle lzo zstd; do
@@ -137,20 +148,21 @@ start() {
         mkswap -L linuxbox_zram0 /dev/zram0 >/dev/null 2>&1 && swapon -p 32767 /dev/zram0 2>/dev/null || true
     fi
 
-    sysctl -w vm.swappiness="${LINUXBOX_SWAPPINESS:-80}" >/dev/null 2>&1 || true
+    sysctl -w vm.swappiness="${LINUXBOX_SWAPPINESS:-30}" >/dev/null 2>&1 || true
     sysctl -w vm.page-cluster=0 >/dev/null 2>&1 || true
-    sysctl -w vm.vfs_cache_pressure=60 >/dev/null 2>&1 || true
+    sysctl -w vm.vfs_cache_pressure=100 >/dev/null 2>&1 || true
     sysctl -w vm.dirty_background_ratio=5 >/dev/null 2>&1 || true
-    sysctl -w vm.dirty_ratio=15 >/dev/null 2>&1 || true
-    sysctl -w vm.min_free_kbytes=16384 >/dev/null 2>&1 || true
+    sysctl -w vm.dirty_ratio=10 >/dev/null 2>&1 || true
+    sysctl -w vm.min_free_kbytes=12288 >/dev/null 2>&1 || true
     sysctl -w vm.oom_kill_allocating_task=0 >/dev/null 2>&1 || true
+    sysctl -w net.ipv4.tcp_fastopen=3 >/dev/null 2>&1 || true
+    sysctl -w net.core.rmem_max=4194304 >/dev/null 2>&1 || true
+    sysctl -w net.core.wmem_max=4194304 >/dev/null 2>&1 || true
+    sysctl -w net.ipv4.tcp_low_latency=1 >/dev/null 2>&1 || true
 
     if [ -x /usr/local/bin/linuxbox-daemon ]; then
         start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-web-hub.pid \
             --exec /usr/local/bin/linuxbox-daemon -- web-hub >/dev/null 2>&1 || true
-    elif [ -x /usr/local/bin/web-hub ]; then
-        start-stop-daemon --start --background --make-pidfile --pidfile /run/linuxbox-web-hub.pid \
-            --exec /usr/bin/python3 -- /usr/local/bin/web-hub >/dev/null 2>&1 || true
     fi
 
     (
@@ -174,14 +186,20 @@ start() {
         fi
         sleep 5
         chronyc makestep >/dev/null 2>&1 || ntpd -d -q -n -p pool.ntp.org >/dev/null 2>&1 || true
+        if [ "$(date +%s 2>/dev/null || echo 0)" -ge 1735689600 ]; then
+            mkdir -p /var/lib/misc 2>/dev/null || true
+            touch /var/lib/misc/openrc-shutdowntime 2>/dev/null || true
+        fi
     ) >/dev/null 2>&1 &
     eend 0
 }
 
 stop() {
-    ebegin "Parando Web Hub e ativando Shutdown nos LEDs"
+    ebegin "Stopping Web Hub and activating Shutdown LEDs"
     start-stop-daemon --stop --pidfile /run/linuxbox-web-hub.pid 2>/dev/null || true
     start-stop-daemon --stop --pidfile /run/linuxbox-led-ctl.pid 2>/dev/null || true
-    [ -x /usr/local/bin/led-ctl ] && /usr/bin/python3 /usr/local/bin/led-ctl --shutdown 2>/dev/null || true
+    if [ -x /usr/local/bin/linuxbox-daemon ]; then
+        /usr/local/bin/linuxbox-daemon led-ctl --shutdown 2>/dev/null || true
+    fi
     eend 0
 }

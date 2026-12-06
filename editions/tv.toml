@@ -1,9 +1,0 @@
-id = "tv"
-name = "LinuxBox TV"
-description = "Dedicated 10-foot LinuxTV appliance (Kodi 21 GBM + Mali-400 + V4L2-Request VPU + Web Hub + Accounts), zero X11/E16 desktop overhead."
-default_mode = "linuxtv"
-rootfs_layers = ["minirootfs", "core-rootfs", "tv-rootfs"]
-base_profiles = ["linuxtv"]
-supports_mode_switch = false
-builder_target = "tv"
-estimated_ram_mb = 285

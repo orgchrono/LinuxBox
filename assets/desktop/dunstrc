@@ -1,0 +1,36 @@
+[global]
+    monitor = 0
+    follow = mouse
+    width = (220, 360)
+    height = (0, 120)
+    origin = top-right
+    offset = (16, 68)
+    notification_limit = 4
+    progress_bar = true
+    corner_radius = 6
+    frame_width = 1
+    frame_color = "#38bdf8"
+    separator_color = frame
+    padding = 10
+    horizontal_padding = 12
+    font = DejaVu Sans 9
+    markup = full
+    format = "<b>%s</b>\n%b"
+    idle_threshold = 90
+    show_age_threshold = 60
+
+[urgency_low]
+    background = "#0f172a"
+    foreground = "#cbd5e1"
+    timeout = 4
+
+[urgency_normal]
+    background = "#111827"
+    foreground = "#f8fafc"
+    timeout = 6
+
+[urgency_critical]
+    background = "#1e1b24"
+    foreground = "#fca5a5"
+    frame_color = "#ef4444"
+    timeout = 12

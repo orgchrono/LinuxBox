@@ -4,7 +4,7 @@
 
 [defaults]
 board = "btv-e9-xt-mx5"
-edition = "fusion"
+edition = "linuxbox"
 remote = "btv-e9-nec"
 user = "box"
 hostname = "box"
@@ -22,11 +22,16 @@ keymap_file_fallback = "linuxbox_remote.toml"
 [network]
 web_hub_port = 8080
 kodi_jsonrpc_port = 8085
+slyguy_proxy_port = 8095
 obs_websocket_port = 4455
 ssh_port = 22
+adb_tcp_port = 5555
 kodi_jsonrpc_host = "127.0.0.1"
-ssh_default_password = "1"
+ssh_default_password = ""
 ssh_connect_timeout_sec = 8
+input_udp_port = 8086
+vnc_port = 5900
+kodi_eventserver_port = 9777
 
 [paths]
 etc_dir = "/etc/linuxbox"
@@ -48,6 +53,8 @@ bootloader_backup_name = "emmc_bootloader_4mb_orig.img"
 power_state_file = "/run/linuxbox_power_state"
 session_mode_file = "/run/linuxbox-session-mode"
 standby_hold_file = "/run/linuxbox_standby_hold"
+input_token_file = "/run/linuxbox-input-bridge.token"
+cast_state_file = "/run/linuxbox-cast-state.json"
 ir_last_events_file = "/run/linuxbox-ir-last.json"
 ir_overrides_file = "/etc/linuxbox/ir-overrides.json"
 ir_learning_lock_file = "/run/linuxbox-ir-learning.lock"
@@ -69,6 +76,13 @@ web_hub_bin = "/usr/local/bin/web-hub"
 settings_gui_bin = "/usr/local/bin/settings-gui"
 app_menu_bin = "/usr/local/bin/app-menu"
 open_url_bin = "/usr/local/bin/open-url"
+kodi_db_bin = "/usr/local/bin/kodi-db"
+daemon_bin = "/usr/local/bin/linuxbox-daemon"
+display_json = "/etc/linuxbox/display.json"
+perf_hud_flag = "/run/linuxbox-perf-hud.on"
+perf_hud_json = "/run/linuxbox-perf-hud.json"
+perf_hud_mode = "/run/linuxbox-perf-hud.mode"
+perf_hud_pid = "/run/linuxbox-perf-hud.pid"
 state_relpath = ".linuxbox/state.json"
 stage_relpath = ".linuxbox/stage"
 out_relpath = ".linuxbox/out"
@@ -92,6 +106,42 @@ kodi_jsonrpc_timeout_ms = 1500
 capture_default_sec = 25
 learn_timeout_sec = 10
 
+[ir.default_linuxtv_actions]
+KEY_POWER = "power:standby_3tap_poweroff"
+KEY_SLEEP = "power:standby_3tap_poweroff"
+KEY_WAKEUP = "power:standby_3tap_poweroff"
+KEY_F6 = "mode:pcbox"
+KEY_TV = "kodi:free_tv"
+KEY_VIDEO = "kodi:search"
+KEY_HOME = "kodi:home"
+KEY_CONFIG = "kodi:settings"
+KEY_SETUP = "kodi:settings"
+KEY_MENU = "kodi:context_menu"
+KEY_F1 = "kodi:accounts"
+KEY_F2 = "kodi:ytfree"
+KEY_F3 = "kodi:disney"
+KEY_F4 = "led:cycle_preset"
+KEY_TEXT = "kodi:subtitles"
+KEY_BACKSPACE = "kodi:perf_hud"
+
+[ir.default_pcbox_actions]
+KEY_POWER = "power:standby_3tap_poweroff"
+KEY_SLEEP = "power:standby_3tap_poweroff"
+KEY_WAKEUP = "power:standby_3tap_poweroff"
+KEY_F6 = "pcbox:toggle_mouse"
+KEY_F12 = "pcbox:toggle_mouse"
+KEY_TV = "mode:linuxtv"
+KEY_VIDEO = "mode:linuxtv"
+KEY_HOME = "pcbox:web_hub"
+KEY_CONFIG = "pcbox:settings"
+KEY_SETUP = "pcbox:settings"
+KEY_MENU = "pcbox:app_menu"
+KEY_F1 = "pcbox:web_hub"
+KEY_F2 = "pcbox:browser"
+KEY_F3 = "pcbox:files"
+KEY_F4 = "led:cycle_preset"
+KEY_BACKSPACE = "pcbox:perf_hud"
+
 [leds]
 pwm_hz = 100
 gamma = 2.0
@@ -103,10 +153,10 @@ default_trigger = "none"
 
 [hardware]
 cma_mb = 128
-kodi_cache_mb = 40
-zram_mb = 512
+kodi_cache_mb = 24
+zram_mb = 256
 zram_algo = "lz4"
-swappiness = 80
+swappiness = 30
 audio_sample_rate = 48000
 audio_channels = 2
 alsa_hdmi_device = "ALSA:default|Default (HDMI 100c0000.i2s0-i2s-hifi i2s-hifi-0)"
@@ -116,8 +166,8 @@ boot_timeout_ds = 10
 cpu_governor = "schedutil"
 gpu_governor = "simple_ondemand"
 gpu_polling_ms = 50
-thermal_warn_high_c = 88
-thermal_warn_clear_c = 82
+thermal_warn_high_c = 92
+thermal_warn_clear_c = 85
 saradc_threshold = 120
 maskrom_hold_sec = 5
 uboot_fit_header_bytes = 1536
@@ -130,3 +180,221 @@ irq_pattern_display = "hdmi|cec|vop|sun4i|de2|de3|drm|display|dsi|edp"
 irq_pattern_gpu_vpu = "gpu|mali|lima|panfrost|panthor|gpmmu|ppmmu|pp[0-9]|video-codec|vpu|vdec|venc|hantro|rkvdec|rkvenc|cedrus|rga|vepu|vdpu|i915|amdgpu|nouveau|vc4|v3d"
 irq_pattern_usb_dma = "xhci|ehci|ohci|dwc2|dwc3|musb|usb|dma-controller|pl330|sun6i-dma"
 irq_pattern_skip = "timer|arch_timer|ipi|resched|call_function|gpio-ir|ir-recv|uart|serial|tty|i2c|spi|thermal|tsadc|pmu|watchdog|rtc"
+
+[[streaming_platforms]]
+id = "youtube"
+name = "YouTube"
+addon_id = "plugin.video.youtube"
+auth_kind = "device_code"
+category = "google"
+accent_hex = "FF0000"
+login_builtin = "RunPlugin(plugin://plugin.video.youtube/sign/in/)"
+open_builtin = "ActivateWindow(10025,\"plugin://plugin.video.youtube/\",return)"
+favorite = true
+
+[[streaming_platforms]]
+id = "ytfree"
+name = "YouTube Free (No API)"
+addon_id = "plugin.video.linuxbox.ytfree"
+auth_kind = "free"
+category = "free"
+accent_hex = "FF4444"
+login_builtin = "ActivateWindow(10025,\"plugin://plugin.video.linuxbox.ytfree/\",return)"
+open_builtin = "ActivateWindow(10025,\"plugin://plugin.video.linuxbox.ytfree/\",return)"
+favorite = false
+
+[[streaming_platforms]]
+id = "disney"
+name = "Disney+"
+addon_id = "slyguy.disney.plus"
+auth_kind = "device_code_or_email"
+category = "streaming"
+accent_hex = "0063E5"
+login_builtin = "RunPlugin(plugin://slyguy.disney.plus/?_=login)"
+open_builtin = "ActivateWindow(10025,\"plugin://slyguy.disney.plus/\",return)"
+favorite = true
+
+[[streaming_platforms]]
+id = "netflix"
+name = "Netflix"
+addon_id = "plugin.video.netflix"
+auth_kind = "email_or_authkey"
+category = "streaming"
+accent_hex = "E50914"
+login_builtin = "ActivateWindow(10025,\"plugin://plugin.video.netflix/\",return)"
+open_builtin = "ActivateWindow(10025,\"plugin://plugin.video.netflix/\",return)"
+favorite = true
+
+[[streaming_platforms]]
+id = "prime"
+name = "Prime Video"
+addon_id = "plugin.video.amazon-test"
+auth_kind = "email_password"
+category = "streaming"
+accent_hex = "00A8E1"
+login_builtin = "RunPlugin(plugin://plugin.video.amazon-test/?mode=LogIn)"
+open_builtin = "ActivateWindow(10025,\"plugin://plugin.video.amazon-test/\",return)"
+favorite = true
+
+[[streaming_platforms]]
+id = "max"
+name = "HBO Max"
+addon_id = "slyguy.max"
+auth_kind = "device_code"
+category = "streaming"
+accent_hex = "7B2CBF"
+login_builtin = "RunPlugin(plugin://slyguy.max/?_=login)"
+open_builtin = "ActivateWindow(10025,\"plugin://slyguy.max/\",return)"
+favorite = true
+
+[[streaming_platforms]]
+id = "paramount"
+name = "Paramount+"
+addon_id = "slyguy.paramount.plus"
+auth_kind = "device_code_or_email"
+category = "streaming"
+accent_hex = "0064FF"
+login_builtin = "RunPlugin(plugin://slyguy.paramount.plus/?_=login)"
+open_builtin = "ActivateWindow(10025,\"plugin://slyguy.paramount.plus/\",return)"
+favorite = true
+
+[[streaming_platforms]]
+id = "pluto"
+name = "Pluto TV"
+addon_id = "slyguy.pluto.tv.provider"
+auth_kind = "free"
+category = "free"
+accent_hex = "FFF200"
+login_builtin = "ActivateWindow(10025,\"plugin://slyguy.pluto.tv.provider/\",return)"
+open_builtin = "ActivateWindow(10025,\"plugin://slyguy.pluto.tv.provider/\",return)"
+favorite = true
+favorite_label = "Pluto TV (Free)"
+
+[[streaming_platforms]]
+id = "samsung"
+name = "Samsung TV Plus"
+addon_id = "slyguy.samsung.tv.plus"
+auth_kind = "free"
+category = "free"
+accent_hex = "1428A0"
+login_builtin = "ActivateWindow(10025,\"plugin://slyguy.samsung.tv.plus/\",return)"
+open_builtin = "ActivateWindow(10025,\"plugin://slyguy.samsung.tv.plus/\",return)"
+favorite = true
+favorite_label = "Samsung TV Plus (Free)"
+
+[[streaming_platforms]]
+id = "plex"
+name = "Plex Live"
+addon_id = "slyguy.plex.live"
+auth_kind = "free"
+category = "free"
+accent_hex = "E5A00D"
+login_builtin = "ActivateWindow(10025,\"plugin://slyguy.plex.live/\",return)"
+open_builtin = "ActivateWindow(10025,\"plugin://slyguy.plex.live/\",return)"
+favorite = true
+favorite_label = "Plex Live (Free)"
+
+[[soc_profiles]]
+family = "rk322x"
+compatible_hints = ["rk3229", "rk3228", "rk322x"]
+default_cpu_governor = "schedutil"
+default_gpu_governor = "simple_ondemand"
+default_gpu_polling_ms = 50
+default_cma_mb = 128
+max_gpio_chips = 4
+max_gpio_lines_per_chip = 32
+default_kernel_modules = [
+  "phy_rockchip_inno_hdmi",
+  "dw_hdmi",
+  "dw_hdmi_rockchip",
+  "rockchipdrm",
+  "lima",
+  "rockchip_rga",
+  "rockchip_vdec",
+  "hantro_vpu",
+  "cpufreq-dt",
+  "rockchip_ir",
+  "ir_nec_decoder",
+  "rockchip_saradc",
+  "industrialio",
+  "uinput",
+]
+default_ir_modules = ["rockchip_ir", "ir_nec_decoder", "uinput"]
+
+[[soc_profiles]]
+family = "rockchip-arm64"
+compatible_hints = ["rk3588", "rk3568", "rk3566", "rk3399", "rk3328", "rk3318", "rk33", "rk35"]
+default_cpu_governor = "schedutil"
+default_gpu_governor = "simple_ondemand"
+default_gpu_polling_ms = 50
+default_cma_mb = 256
+max_gpio_chips = 8
+max_gpio_lines_per_chip = 32
+default_kernel_modules = [
+  "dw_hdmi",
+  "dw_hdmi_rockchip",
+  "rockchipdrm",
+  "lima",
+  "panfrost",
+  "hantro_vpu",
+  "rkvdec",
+  "cpufreq-dt",
+  "ir_nec_decoder",
+  "uinput",
+]
+default_ir_modules = ["gpio_ir_recv", "ir_nec_decoder", "uinput"]
+
+[[soc_profiles]]
+family = "amlogic"
+compatible_hints = ["s905", "s922", "a311", "meson"]
+default_cpu_governor = "schedutil"
+default_gpu_governor = "simple_ondemand"
+default_gpu_polling_ms = 50
+default_cma_mb = 256
+max_gpio_chips = 8
+max_gpio_lines_per_chip = 256
+default_kernel_modules = [
+  "meson_drm",
+  "meson_dw_hdmi",
+  "lima",
+  "panfrost",
+  "meson_ir",
+  "ir_nec_decoder",
+  "cpufreq-dt",
+  "uinput",
+]
+default_ir_modules = ["meson_ir", "ir_nec_decoder", "uinput"]
+
+[[soc_profiles]]
+family = "allwinner"
+compatible_hints = ["h618", "h616", "h313", "h6", "h3", "a64", "sun50i", "sun8i", "sun"]
+default_cpu_governor = "schedutil"
+default_gpu_governor = "simple_ondemand"
+default_gpu_polling_ms = 50
+default_cma_mb = 256
+max_gpio_chips = 8
+max_gpio_lines_per_chip = 256
+default_kernel_modules = [
+  "sun4i_drm",
+  "sun8i_dw_hdmi",
+  "panfrost",
+  "lima",
+  "sunxi_cedrus",
+  "sunxi_cir",
+  "ir_nec_decoder",
+  "cpufreq-dt",
+  "uinput",
+]
+default_ir_modules = ["sunxi_cir", "ir_nec_decoder", "uinput"]
+
+[[soc_profiles]]
+family = "x86_64"
+compatible_hints = ["x86_64", "amd64", "generic-pc"]
+default_cpu_governor = "schedutil"
+default_gpu_governor = "none"
+default_gpu_polling_ms = 100
+default_cma_mb = 128
+max_gpio_chips = 8
+max_gpio_lines_per_chip = 256
+default_kernel_modules = ["drm_kms_helper", "cpufreq-dt", "uinput"]
+default_ir_modules = ["gpio_ir_recv", "ir_nec_decoder", "uinput"]

@@ -1,7 +1,7 @@
 ---
 name: linuxbox-firmware-flash
 description: >-
-  Builds reproducible LinuxBox OS images across editions (`fusion`, `tv`, `pcbox`, `core`,
+  Builds reproducible LinuxBox OS images across editions (`linuxbox`, `core`,
   `libreelec`, `armbian`) with 3-layer rootfs caching, cross-builds the native multi-arch daemon,
   flashes straight to internal eMMC via Rockchip USB Maskrom (`rkdeveloptool`), and describes the
   GitHub Releases publishing flow.
@@ -14,16 +14,14 @@ description: >-
 cargo run -p linuxbox-cli -- --config linuxbox.toml sources check
 ```
 Editions (`linuxbox build --target`):
-- `fusion` *(default)*: dual-mode (`minirootfs` -> `core-rootfs` -> `tv-rootfs` + `pc-rootfs`), boots into **LinuxTV** and can switch to **PCBox**.
-- `tv`: lean LinuxTV appliance (Kodi GBM + VPU + Accounts + Web Hub), no X11/E16.
-- `pcbox` *(alias `desktop`)*: light PCBox desktop (E16 + Tint2 + browser + Web Hub), no Kodi.
+- `linuxbox` *(default)*: flagship dual-mode OS (`minirootfs` -> `core-rootfs` -> `tv-rootfs` + `pc-rootfs`), boots into **LinuxTV** and switches to **PCBox** desktop on demand.
 - `core`: headless base (`< 80 MiB` RAM) with OpenRC, SSH, network, and LEDs.
 - `libreelec` / `armbian`: upstream images adapted with the board DTB, IR, and LED controller.
 
 ## Step 2 - Build the native daemon and the image
 ```sh
 cargo run -p linuxbox-cli -- --config linuxbox.toml build-daemon --arch <armv7|aarch64|x86_64|riscv64>
-cargo run --release -p linuxbox-cli -- --config linuxbox.toml build --target fusion --compress --uboot-fdt
+cargo run --release -p linuxbox-cli -- --config linuxbox.toml build --target linuxbox --compress --uboot-fdt
 ```
 `build-daemon` uses `rustup` + `rust-lld` and works identically in `pwsh` and `bash` (no WSL, Docker, or C cross-compiler). The image and its `.sha256` land in `.linuxbox/out/` after `builder/check-image.sh` validation. `--rootfs-cache` reuses the `core-rootfs` layer. The image build itself runs on Linux, WSL2, or Docker.
 

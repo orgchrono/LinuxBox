@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Nuvem / NAS
-Comment=Syncthing (:8384) + Transmission (:9091) + NAS
-Exec=xterm -fa Monospace -fs 11 -e sh -c '/usr/local/bin/appliance-ctl install nas-cloud; rc=$?; echo ""; echo "Concluido (rc=$rc). Pressione Enter para fechar..."; read -r _'
-Icon=/usr/share/pixmaps/linuxbox_cloud.svg
-Terminal=false
-Categories=Utility;Application;

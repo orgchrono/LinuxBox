@@ -8,6 +8,10 @@ use crate::context::AppContext;
 use crate::discover::discover_box_with_options;
 use crate::ssh::{resolve_ssh_target, run_ssh_command};
 
+/// Captures runtime diagnostic logs (`dmesg`, `OpenRC`, DRM, browser, LED status) over SSH.
+///
+/// # Errors
+/// Returns an error if SSH execution or writing the diagnostic log file fails.
 pub fn capture_logs_with_options(
     ctx: &mut AppContext,
     host_opt: Option<&str>,
@@ -42,7 +46,7 @@ echo "=== BROWSER LOG (/tmp/linuxbox-browser.log) ==="
 cat /tmp/linuxbox-browser.log 2>/dev/null || cat /tmp/btv-browser.log 2>/dev/null || echo "(vazio)"
 echo "=== RUNTIME ENV & LEDS ==="
 cat /etc/linuxbox/runtime.env 2>/dev/null || cat /etc/btv/runtime.env 2>/dev/null || true
-/usr/bin/python3 /usr/local/bin/led-ctl --status 2>/dev/null || true
+if [ -x /usr/local/bin/linuxbox-daemon ]; then /usr/local/bin/linuxbox-daemon led-ctl --status; else /usr/bin/python3 /usr/local/bin/led-ctl --status; fi 2>/dev/null || true
 echo "=== DMESG ERRORS ==="
 dmesg 2>/dev/null | grep -iE "error|warn|fail|oops|panic|vop|hdmi|drm|zram|gpio" || true
 echo "=== DMESG FULL ==="
@@ -71,9 +75,7 @@ dmesg 2>/dev/null || true
         bail!("Failed to capture logs from {target_ip}: {err}");
     }
 
-    let out_dir = out_dir_opt
-        .map(PathBuf::from)
-        .unwrap_or_else(|| ctx.logs_dir());
+    let out_dir = out_dir_opt.map_or_else(|| ctx.logs_dir(), PathBuf::from);
     fs::create_dir_all(&out_dir)?;
     let ts = Local::now().format("%Y%m%d_%H%M%S");
     let out_file = out_dir.join(format!("box_diag_{ts}.log"));
@@ -89,6 +91,10 @@ dmesg 2>/dev/null || true
     Ok((out_file, logs))
 }
 
+/// Captures device diagnostic logs into the default `.linuxbox/logs` directory or `out_dir_opt`.
+///
+/// # Errors
+/// Returns an error if remote capture or local file persistence fails.
 pub fn capture_logs(
     ctx: &mut AppContext,
     host_opt: Option<&str>,

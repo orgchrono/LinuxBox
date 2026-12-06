@@ -5,6 +5,9 @@ btv.toml
 linuxbox.toml
 __pycache__/
 *.py[cod]
+.mypy_cache/
+.ruff_cache/
+.uxlint/
 *.log
 *.img
 *.img.xz

@@ -1,6 +1,6 @@
 id = "kiosk"
-name = "Estação Noturna, Kiosk & Biblioteca"
-description = "Relógio Nixie em tela cheia, Photoframe 4K (feh) e leitor PDF/EPUB (Zathura)"
+name = "Night Clock, Kiosk & Library"
+description = "Fullscreen Nixie clock, 4K Photoframe (feh), and PDF/EPUB reader (Zathura)"
 
 [packages]
 alpine_required = []

@@ -1,9 +1,13 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Navegador
-Comment=Firefox ESR / NetSurf com fallback automatico
-Exec=/usr/local/bin/open-url https://www.google.com.br
-Icon=/usr/share/pixmaps/linuxbox_browser.svg
+Name=Web Browser
+Name[pt_BR]=Navegador Web
+Name[es]=Navegador Web
+Comment=Firefox ESR / NetSurf browser with safe hardware defaults
+Comment[pt_BR]=Firefox ESR / NetSurf otimizado para TV Box
+Comment[es]=Firefox ESR / NetSurf optimizado para TV Box
+Exec=/usr/local/bin/open-url https://duckduckgo.com
+Icon=firefox-esr
 Terminal=false
-Categories=Utility;Application;
+Categories=Network;WebBrowser;

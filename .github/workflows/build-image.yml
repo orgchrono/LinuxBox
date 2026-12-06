@@ -6,12 +6,10 @@ on:
       target:
         description: LinuxBox edition target
         required: false
-        default: fusion
+        default: linuxbox
         type: choice
         options:
-          - fusion
-          - tv
-          - pcbox
+          - linuxbox
           - core
           - libreelec
           - armbian
@@ -19,6 +17,10 @@ on:
 env:
   CARGO_TERM_COLOR: always
   PYTHONDONTWRITEBYTECODE: "1"
+
+concurrency:
+  group: build-image-${{ inputs.target || 'linuxbox' }}
+  cancel-in-progress: true
 
 jobs:
   build-image:
@@ -28,32 +30,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Linux dependencies and cross-build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libudev-dev device-tree-compiler dosfstools e2fsprogs \
-            jq kmod parted python3 u-boot-tools xz-utils xxd curl gzip tar
-          if apt-cache policy qemu-user-static 2>/dev/null | grep -qE "Candidate:[[:space:]]+[^(<]"; then
-            sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
-            sudo update-binfmts --enable qemu-arm || true
-          else
-            sudo apt-get install -y --no-install-recommends qemu-user qemu-user-binfmt
-            sudo systemctl restart systemd-binfmt || true
-          fi
+      - name: Cache rootfs download artifacts
+        uses: actions/cache@v4
+        with:
+          path: .linuxbox/cache
+          key: rootfs-${{ runner.os }}-${{ hashFiles('sources.toml', 'profiles/*.toml', 'editions/*.toml') }}
+          restore-keys: |
+            rootfs-${{ runner.os }}-
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Build linuxbox CLI (release)
-        run: cargo build --release -p linuxbox-cli
+      - name: Setup LinuxBox image builder
+        uses: ./.github/actions/setup-image-builder
 
       - name: Build RK322x image with compressed output
         run: |
-          TARGET="${{ inputs.target || 'fusion' }}"
+          TARGET="${{ inputs.target || 'linuxbox' }}"
           sudo -E ./target/release/linuxbox --config linuxbox.example.toml build --target "$TARGET" --runner native --compress
           ls -lh .linuxbox/out/
           cat .linuxbox/out/linuxbox-${TARGET}-*.img.xz.sha256
@@ -61,8 +51,8 @@ jobs:
       - name: Upload built image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: linuxbox-rk322x-${{ inputs.target || 'fusion' }}
+          name: linuxbox-rk322x-${{ inputs.target || 'linuxbox' }}
           path: |
-            .linuxbox/out/linuxbox-${{ inputs.target || 'fusion' }}-*.img.xz
-            .linuxbox/out/linuxbox-${{ inputs.target || 'fusion' }}-*.img.xz.sha256
+            .linuxbox/out/linuxbox-${{ inputs.target || 'linuxbox' }}-*.img.xz
+            .linuxbox/out/linuxbox-${{ inputs.target || 'linuxbox' }}-*.img.xz.sha256
           if-no-files-found: error

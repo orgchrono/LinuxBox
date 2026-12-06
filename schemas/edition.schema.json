@@ -15,7 +15,7 @@
       }
     },
     "builder_target": {
-      "default": "fusion",
+      "default": "linuxbox",
       "type": "string"
     },
     "default_mode": {

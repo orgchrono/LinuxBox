@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol always="true">6012</defaultcontrol>
+	<zorder>5</zorder>
+	<controls>
+		<control type="group">
+			<left>1420</left>
+			<top>876</top>
+			<width>452</width>
+			<height>92</height>
+			<animation effect="slide" start="0,36" end="0,0" time="200" tween="cubic" easing="out">WindowOpen</animation>
+			<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>
+			<animation effect="fade" start="100" end="0" time="140">WindowClose</animation>
+			<control type="image">
+				<left>0</left>
+				<top>0</top>
+				<width>452</width>
+				<height>92</height>
+				<texture colordiffuse="button_focus">colors/white.png</texture>
+			</control>
+			<control type="image">
+				<left>2</left>
+				<top>2</top>
+				<width>448</width>
+				<height>88</height>
+				<texture colordiffuse="E80B111E">colors/black.png</texture>
+			</control>
+			<control type="image">
+				<left>2</left>
+				<top>2</top>
+				<width>8</width>
+				<height>88</height>
+				<texture colordiffuse="button_focus">colors/white.png</texture>
+			</control>
+			<control type="button" id="6012">
+				<left>10</left>
+				<top>6</top>
+				<width>434</width>
+				<height>52</height>
+				<font>font13</font>
+				<textcolor>white</textcolor>
+				<focusedcolor>white</focusedcolor>
+				<align>left</align>
+				<aligny>center</aligny>
+				<textoffsetx>18</textoffsetx>
+				<texturefocus>-</texturefocus>
+				<texturenofocus>-</texturenofocus>
+				<label>$INFO[Window(Home).Property(LinuxBoxPrompt.Label)]</label>
+			</control>
+			<control type="label">
+				<left>28</left>
+				<top>52</top>
+				<width>406</width>
+				<height>28</height>
+				<font>font10</font>
+				<textcolor>grey</textcolor>
+				<align>left</align>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPrompt.Sub)]</label>
+			</control>
+		</control>
+	</controls>
+</window>

@@ -1,0 +1,82 @@
+id = "generic-x86-64"
+name = "Generic x86_64 PC / HTPC"
+soc = "x86_64"
+arch = "x86_64"
+ram_mb = 4096
+mac_oui = []
+dtb_hints = ["x86_64", "amd64", "pc"]
+led_profile_name = ""
+
+[storage]
+kind = "nvme"
+overlay = "gpt"
+sector_bytes = 512
+lba_idbloader = 0
+lba_uboot_fit = 0
+lba_trust = 0
+lba_boot_part = 2048
+
+[boot]
+dtb = ""
+fallback_dtb = ""
+boot_mode = "extlinux"
+hdmi_mode = "video=HDMI-A-1:1920x1080@60e"
+cma_mb = 128
+xorg_driver = "modesetting"
+uart_earlycon = ""
+uart_console = "ttyS0,115200n8"
+kernel_modules = ["uinput", "drm_kms_helper"]
+
+[audio]
+alsa_hdmi_device = "ALSA:default"
+sample_rate = 48000
+channels = 2
+
+[display]
+kodi_hdmi_profile = "auto"
+legacy_capture_max_pclk_khz = 75000
+boot_timeout_ds = 10
+
+[performance]
+cpu_governor = "schedutil"
+gpu_governor = "none"
+gpu_polling_ms = 100
+thermal_warn_high_c = 95
+thermal_warn_clear_c = 85
+kodi_cache_mb = 64
+
+[wifi]
+chip = "generic-pcie"
+blacklist_modules = []
+blacklist_cpufreq = false
+
+[memory]
+default_zram_mb = 512
+zram_algo = "lz4"
+swappiness = 20
+disable_emmc_swap = true
+
+[buttons]
+enabled = false
+saradc_threshold = 120
+short_press_action = "restart_desktop"
+long_press_action = "none"
+maskrom_hold_sec = 5
+allow_destructive_maskrom = false
+
+[ir]
+remote = "generic-android-tvbox"
+keymap = "linuxbox_remote.toml"
+protocol = "nec"
+power_scancodes = [0x140]
+driver_modules = ["uinput"]
+
+[flash]
+protocol = "generic"
+usb_vid_pid = ""
+supports_loader_mode = false
+supports_maskrom_mode = false
+backup_lba_count = 2048
+write_lba = "0x0"
+loader_hint = "Boot from USB/NVMe installer media via UEFI/BIOS boot menu"
+maskrom_hint = "Not applicable on x86_64 PC/HTPC targets"

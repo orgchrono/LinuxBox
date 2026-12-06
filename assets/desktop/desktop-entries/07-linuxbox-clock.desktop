@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Relogio Nixie
-Comment=Relogio de Parede Nixie-Digital
-Exec=/usr/local/bin/open-url http://localhost:8080/clock
-Icon=/usr/share/pixmaps/linuxbox_clock.svg
-Terminal=false
-Categories=Utility;Application;

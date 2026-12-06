@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<includes>
+	<include name="LinuxBoxPerfHud">
+		<control type="image" id="1197">
+			<depth>DepthMax</depth>
+			<left>0</left>
+			<top>0</top>
+			<width>1920</width>
+			<height>1080</height>
+			<texture colordiffuse="$INFO[Window(Home).Property(LinuxBoxDisplay.TintColor)]">colors/white.png</texture>
+			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxDisplay.TintColor))</visible>
+		</control>
+		<control type="image" id="1198">
+			<depth>DepthMax</depth>
+			<left>0</left>
+			<top>0</top>
+			<width>1920</width>
+			<height>1080</height>
+			<texture colordiffuse="$INFO[Window(Home).Property(LinuxBoxDisplay.DimColor)]">colors/black.png</texture>
+			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxDisplay.DimColor))</visible>
+		</control>
+		<control type="group" id="1199">
+			<description>Developer performance telemetry overlay</description>
+			<depth>DepthMax</depth>
+			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Visible))</visible>
+			<left>24</left>
+			<top>1022</top>
+			<width>1872</width>
+			<height>52</height>
+			<control type="image">
+				<left>0</left>
+				<top>0</top>
+				<width>1872</width>
+				<height>52</height>
+				<texture colordiffuse="EB070A10">colors/black.png</texture>
+			</control>
+			<control type="image">
+				<left>0</left>
+				<top>0</top>
+				<width>1872</width>
+				<height>2</height>
+				<texture colordiffuse="button_focus">colors/white.png</texture>
+			</control>
+			<control type="label">
+				<description>Render frame rate</description>
+				<left>14</left>
+				<top>3</top>
+				<width>140</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>FF38D399</textcolor>
+				<scroll>false</scroll>
+				<aligny>center</aligny>
+				<label>$INFO[System.FPS,, FPS]</label>
+			</control>
+			<control type="label">
+				<description>CPU frequency and temperature</description>
+				<left>164</left>
+				<top>3</top>
+				<width>440</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>white</textcolor>
+				<scroll>false</scroll>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPerf.CpuMeta)]</label>
+			</control>
+			<control type="label">
+				<description>Per-core CPU utilization</description>
+				<left>616</left>
+				<top>3</top>
+				<width>740</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>blue</textcolor>
+				<scroll>false</scroll>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPerf.Core0)]  $INFO[Window(Home).Property(LinuxBoxPerf.Core1)]  $INFO[Window(Home).Property(LinuxBoxPerf.Core2)]  $INFO[Window(Home).Property(LinuxBoxPerf.Core3)]</label>
+			</control>
+			<control type="label">
+				<description>GPU load and frequency</description>
+				<left>1370</left>
+				<top>3</top>
+				<width>486</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>white</textcolor>
+				<scroll>false</scroll>
+				<align>right</align>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPerf.Gpu)]</label>
+			</control>
+			<control type="label">
+				<description>Hardware video decoder pipeline status</description>
+				<left>164</left>
+				<top>26</top>
+				<width>610</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>selected</textcolor>
+				<scroll>false</scroll>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPerf.Vpu)]</label>
+			</control>
+			<control type="label">
+				<description>Active network interface and live throughput</description>
+				<left>784</left>
+				<top>26</top>
+				<width>520</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>FF38D399</textcolor>
+				<scroll>false</scroll>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPerf.Net)]</label>
+			</control>
+			<control type="label">
+				<description>System RAM and zRAM swap usage</description>
+				<left>1316</left>
+				<top>26</top>
+				<width>540</width>
+				<height>23</height>
+				<font>font10</font>
+				<textcolor>grey</textcolor>
+				<scroll>false</scroll>
+				<align>right</align>
+				<aligny>center</aligny>
+				<label>$INFO[Window(Home).Property(LinuxBoxPerf.Mem)]</label>
+			</control>
+		</control>
+	</include>
+</includes>

@@ -39,9 +39,9 @@ fn cache_badge(cache_dir: &Path, filename: &str) -> String {
         return "-".to_string();
     }
     if cache_dir.join(trimmed).is_file() {
-        format!("EM CACHE (.linuxbox/cache/{trimmed})")
+        format!("CACHED (.linuxbox/cache/{trimmed})")
     } else {
-        "nao baixado".to_string()
+        "not downloaded".to_string()
     }
 }
 
@@ -64,6 +64,7 @@ fn minirootfs_filename(url: &str) -> &str {
         .unwrap_or("minirootfs.tar.gz")
 }
 
+#[must_use]
 pub fn render_sources_summary(ctx: &AppContext) -> String {
     let src = &ctx.sources;
     let cache_dir = ctx.root.join(".linuxbox").join("cache");
@@ -170,6 +171,10 @@ pub fn render_sources_summary(ctx: &AppContext) -> String {
     out
 }
 
+/// Prints the configured SSOT upstream source catalog.
+///
+/// # Errors
+/// Returns `Ok(())` cleanly (infallible interface matching sibling CLI subcommands).
 pub fn run_sources_list(ctx: &AppContext) -> Result<()> {
     print!("{}", render_sources_summary(ctx));
     Ok(())
@@ -215,18 +220,22 @@ fn check_http_url(url: &str) -> std::result::Result<(), String> {
             trimmed,
         ])
         .output()
-        .map_err(|e| format!("falha ao invocar curl: {e}"))?;
+        .map_err(|e| format!("failed to invoke curl: {e}"))?;
     if range_get.status.success() {
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&range_get.stderr).trim().to_string();
     Err(if stderr.is_empty() {
-        format!("curl retornou {}", range_get.status)
+        format!("curl exited with {}", range_get.status)
     } else {
         stderr
     })
 }
 
+/// Verifies HTTP/API reachability of every upstream source declared in `sources.toml`.
+///
+/// # Errors
+/// Returns an error if one or more required upstream URLs or GitHub API checks fail.
 pub fn run_sources_check(ctx: &AppContext) -> Result<()> {
     let src = &ctx.sources;
     let mut checks: Vec<(String, String)> = vec![
@@ -246,7 +255,7 @@ pub fn run_sources_check(ctx: &AppContext) -> Result<()> {
     let mut failures = 0usize;
     for (label, url) in checks {
         if url.trim().is_empty() {
-            println!("[FAIL] {label}: URL obrigatoria vazia em sources.toml");
+            println!("[FAIL] {label}: empty required URL in sources.toml");
             failures += 1;
             continue;
         }
@@ -259,18 +268,17 @@ pub fn run_sources_check(ctx: &AppContext) -> Result<()> {
         }
     }
 
-    // Armbian usa verificacao especial: URL direta com fallback para GitHub Releases API
+    // Armbian uses special check: direct URL with GitHub Releases API fallback
     let arm = &src.images.armbian;
     if !arm.url.trim().is_empty() && check_http_url(&arm.url).is_ok() {
         println!("[OK]   images.armbian.url -> {}", arm.url);
     } else if !arm.releases_api_url.trim().is_empty() && !arm.asset_contains.is_empty() {
         match fetch_github_release_asset(&arm.releases_api_url, &arm.asset_contains) {
             Ok((name, dl_url, sha)) => println!(
-                "[FALLBACK-API OK] images.armbian -> {} (url={}, sha256={})",
-                name, dl_url, sha
+                "[FALLBACK-API OK] images.armbian -> {name} (url={dl_url}, sha256={sha})"
             ),
             Err(err) => {
-                println!("[FAIL] images.armbian -> URL direta indisponivel e fallback API falhou: {err}");
+                println!("[FAIL] images.armbian -> direct URL unavailable and API fallback failed: {err}");
                 failures += 1;
             }
         }
@@ -280,12 +288,16 @@ pub fn run_sources_check(ctx: &AppContext) -> Result<()> {
     }
 
     if failures > 0 {
-        bail!("{failures} fonte(s) upstream falharam na verificacao HTTP/API");
+        bail!("{failures} upstream source(s) failed HTTP/API check");
     }
-    println!("[sources] Todas as fontes upstream principais estao acessiveis.");
+    println!("[sources] All primary upstream sources are reachable.");
     Ok(())
 }
 
+/// Downloads and SHA-256 verifies cached upstream artifacts requested by `target`.
+///
+/// # Errors
+/// Returns an error if downloads fail or SHA-256 verification does not match.
 pub fn run_sources_fetch(ctx: &AppContext, target: FetchTarget) -> Result<()> {
     let cache_dir = ctx.root.join(".linuxbox").join("cache");
     let src = &ctx.sources;
@@ -320,6 +332,10 @@ pub fn run_sources_fetch(ctx: &AppContext, target: FetchTarget) -> Result<()> {
     Ok(())
 }
 
+/// Dispatches `linuxbox sources <list|check|fetch>` subcommands.
+///
+/// # Errors
+/// Returns an error if checking or fetching upstream sources fails.
 pub fn run_sources(ctx: &AppContext, action: Option<SourcesAction>) -> Result<()> {
     match action.unwrap_or(SourcesAction::List) {
         SourcesAction::List => run_sources_list(ctx),

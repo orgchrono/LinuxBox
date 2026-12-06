@@ -11,10 +11,9 @@ chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 set_session_mode() {
     mode="$1"
     if [ "$(id -u)" -eq 0 ]; then
-        mkdir -p /run 2>/dev/null || true
-        printf '%s\n' "$mode" > /run/linuxbox-session-mode 2>/dev/null || true
+        /usr/local/bin/linuxbox-daemon session-ctl set-mode "$mode" 2>/dev/null || true
     else
-        sudo -n sh -c "mkdir -p /run && printf '%s\n' '$mode' > /run/linuxbox-session-mode" 2>/dev/null || true
+        sudo -n /usr/local/bin/linuxbox-daemon session-ctl set-mode "$mode" 2>/dev/null || true
     fi
 }
 
@@ -26,67 +25,66 @@ unset KODI_HOME
 export LIBVA_DRIVER_NAME=none
 export NO_AT_BRIDGE=1
 export MESA_SHADER_CACHE_DISABLE="${MESA_SHADER_CACHE_DISABLE:-false}"
+export MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-$HOME/.cache/mesa_shader_cache}"
+export MESA_GLTHREAD="${MESA_GLTHREAD:-false}"
+mkdir -p "$MESA_SHADER_CACHE_DIR" 2>/dev/null || true
 
 LOG_FILE="/tmp/linuxbox-linuxtv.log"
 
+# Fast OS page-cache warm-up for Widevine CDM and Disney+/SlyGuy Python modules.
+prewarm_linuxtv_cache() {
+    [ "${LINUXBOX_KODI_PREWARM:-1}" = "0" ] && return 0
+    (
+        sleep 12
+        set --
+        for _d in \
+            "$HOME/.kodi/cdm" \
+            "$HOME/.kodi/addons/service.linuxbox.accounts" \
+            "$HOME/.kodi/addons/script.module.slyguy" \
+            "$HOME/.kodi/addons/slyguy.dependencies" \
+            "$HOME/.kodi/addons/slyguy.disney.plus"; do
+            [ -e "$_d" ] && set -- "$@" "$_d"
+        done
+        if [ "$#" -gt 0 ]; then
+            if command -v ionice >/dev/null 2>&1; then
+                nice -n 5 ionice -c 3 find "$@" -maxdepth 4 -type f \( -name '*.pyc' -o -name '*.so*' \) -exec cat {} + >/dev/null 2>&1 || true
+            else
+                nice -n 5 find "$@" -maxdepth 4 -type f \( -name '*.pyc' -o -name '*.so*' \) -exec cat {} + >/dev/null 2>&1 || true
+            fi
+        fi
+    ) >/dev/null 2>&1 &
+}
+
 tune_linuxtv_hw() {
+    prewarm_linuxtv_cache
     _cpu_gov="${LINUXBOX_CPU_GOVERNOR:-schedutil}"
     _gpu_gov="${LINUXBOX_GPU_GOVERNOR:-simple_ondemand}"
-    _gpu_poll="${LINUXBOX_GPU_POLLING_MS:-50}"
-    _hw_cmd='
-modprobe cpufreq-dt 2>/dev/null || true
-for gov in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
-    if [ -w "$gov" ]; then
-        echo "$1" > "$gov" 2>/dev/null || echo "ondemand" > "$gov" 2>/dev/null || true
-    fi
-done
-[ -w /sys/devices/system/cpu/cpufreq/ondemand/up_threshold ] && echo 55 > /sys/devices/system/cpu/cpufreq/ondemand/up_threshold 2>/dev/null || true
-[ -w /sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor ] && echo 2 > /sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor 2>/dev/null || true
-for gpu_gov in /sys/class/devfreq/*gpu*/governor; do
-    [ -w "$gpu_gov" ] && echo "$2" > "$gpu_gov" 2>/dev/null || true
-done
-if [ -n "$3" ]; then
-    for gpu_poll in /sys/class/devfreq/*gpu*/polling_interval; do
-        [ -w "$gpu_poll" ] && echo "$3" > "$gpu_poll" 2>/dev/null || true
-    done
-fi
-'
+    _gpu_poll="${LINUXBOX_GPU_POLLING_MS:-25}"
+    [ "$_gpu_poll" = "50" ] && _gpu_poll="25"
     if [ "$(id -u)" -eq 0 ]; then
-        sh -c "$_hw_cmd" _ "$_cpu_gov" "$_gpu_gov" "$_gpu_poll"
+        /usr/local/bin/linuxbox-daemon session-ctl kodi-boost "$_cpu_gov" "$_gpu_gov" "$_gpu_poll" 2>/dev/null || true
+        ( sleep 45; /usr/local/bin/linuxbox-daemon session-ctl kodi-boost-settle "$_cpu_gov" 2>/dev/null || true ) >/dev/null 2>&1 &
     else
-        sudo -n sh -c "$_hw_cmd" _ "$_cpu_gov" "$_gpu_gov" "$_gpu_poll" 2>/dev/null || true
+        sudo -n /usr/local/bin/linuxbox-daemon session-ctl kodi-boost "$_cpu_gov" "$_gpu_gov" "$_gpu_poll" 2>/dev/null || true
+        ( sleep 45; sudo -n /usr/local/bin/linuxbox-daemon session-ctl kodi-boost-settle "$_cpu_gov" 2>/dev/null || true ) >/dev/null 2>&1 &
     fi
 }
 
 restore_pcbox_hw() {
     _gpu_poll="${LINUXBOX_GPU_POLLING_MS:-50}"
-    _rst_cmd='
-for gpu_gov in /sys/class/devfreq/*gpu*/governor; do
-    [ -w "$gpu_gov" ] && echo "simple_ondemand" > "$gpu_gov" 2>/dev/null || true
-done
-if [ -n "$1" ]; then
-    for gpu_poll in /sys/class/devfreq/*gpu*/polling_interval; do
-        [ -w "$gpu_poll" ] && echo "$1" > "$gpu_poll" 2>/dev/null || true
-    done
-fi
-'
     if [ "$(id -u)" -eq 0 ]; then
-        sh -c "$_rst_cmd" _ "$_gpu_poll"
+        /usr/local/bin/linuxbox-daemon session-ctl kodi-restore "$_gpu_poll" 2>/dev/null || true
     else
-        sudo -n sh -c "$_rst_cmd" _ "$_gpu_poll" 2>/dev/null || true
+        sudo -n /usr/local/bin/linuxbox-daemon session-ctl kodi-restore "$_gpu_poll" 2>/dev/null || true
     fi
 }
 
 if [ "$(id -u)" -eq 0 ]; then
-    rm -f /tmp/linuxbox-kodi-action*.json /tmp/linuxbox-active-qr*.json /tmp/linuxbox-account-autofill*.json 2>/dev/null || true
-    mkdir -p /tmp/linuxbox-kodi-ipc 2>/dev/null || true
-    chmod 755 /tmp/linuxbox-kodi-ipc 2>/dev/null || true
-    chown "${LINUXBOX_USER}:" /tmp/linuxbox-kodi-ipc 2>/dev/null || true
-    /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
+    [ "${LINUXBOX_HDMI_READY:-0}" = "1" ] || /usr/local/bin/linuxbox-daemon session-ctl prepare-session linuxtv "$LINUXBOX_USER" 2>/dev/null || true
+    [ "${LINUXBOX_HDMI_READY:-0}" = "1" ] || /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
 else
-    sudo -n rm -f /tmp/linuxbox-kodi-action*.json /tmp/linuxbox-active-qr*.json /tmp/linuxbox-account-autofill*.json 2>/dev/null || true
-    sudo -n sh -c "mkdir -p /tmp/linuxbox-kodi-ipc && chmod 755 /tmp/linuxbox-kodi-ipc && chown '${LINUXBOX_USER}:' /tmp/linuxbox-kodi-ipc" 2>/dev/null || true
-    sudo -n /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
+    [ "${LINUXBOX_HDMI_READY:-0}" = "1" ] || sudo -n /usr/local/bin/linuxbox-daemon session-ctl prepare-session linuxtv "$LINUXBOX_USER" 2>/dev/null || true
+    [ "${LINUXBOX_HDMI_READY:-0}" = "1" ] || sudo -n /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
 fi
 
 while [ -f /run/linuxbox_standby_hold ]; do
@@ -94,8 +92,11 @@ while [ -f /run/linuxbox_standby_hold ]; do
 done
 tune_linuxtv_hw
 
-IR_KEYMAP="${LINUXBOX_IR_KEYMAP:-/etc/rc_keymaps/btv_e9.toml}"
-if [ -n "$IR_KEYMAP" ] && [ -f "$IR_KEYMAP" ] && [ -x /usr/bin/python3 ] && [ -f /usr/local/bin/ir-mouse-daemon ]; then
+IR_KEYMAP="${LINUXBOX_IR_KEYMAP:-}"
+if [ -z "$IR_KEYMAP" ] && [ -d /etc/rc_keymaps ]; then
+    IR_KEYMAP=$(find /etc/rc_keymaps -maxdepth 1 -name '*.toml' 2>/dev/null | head -n 1 || true)
+fi
+if [ -n "$IR_KEYMAP" ] && [ -f "$IR_KEYMAP" ] && [ -x /usr/local/bin/linuxbox-daemon ]; then
     IR_MTIME=$(stat -c '%Y' "$IR_KEYMAP" 2>/dev/null || echo 0)
     IR_CUR_SIG="${IR_KEYMAP}:${IR_MTIME}"
     IR_STAMP="/run/linuxbox-ir-keymap.loaded"
@@ -103,21 +104,24 @@ if [ -n "$IR_KEYMAP" ] && [ -f "$IR_KEYMAP" ] && [ -x /usr/bin/python3 ] && [ -f
     [ -r "$IR_STAMP" ] && IR_LOADED_SIG=$(cat "$IR_STAMP" 2>/dev/null || true)
     if [ "$IR_LOADED_SIG" != "$IR_CUR_SIG" ]; then
         if [ "$(id -u)" -eq 0 ]; then
-            /usr/bin/python3 /usr/local/bin/ir-mouse-daemon --load-keymap "$IR_KEYMAP" >/dev/null 2>&1 || true
+            /usr/local/bin/linuxbox-daemon ir-daemon --load-keymap "$IR_KEYMAP" >/dev/null 2>&1 || true
         else
-            sudo -n /usr/bin/python3 /usr/local/bin/ir-mouse-daemon --load-keymap "$IR_KEYMAP" >/dev/null 2>&1 || true
+            sudo -n /usr/local/bin/linuxbox-daemon ir-daemon --load-keymap "$IR_KEYMAP" >/dev/null 2>&1 || true
         fi
     fi
 fi
-
-set_session_mode "linuxtv"
 
 # Wait for Xorg to release DRM master (/dev/dri/card0) before launching Kodi GBM
 i=0
 while [ "$i" -lt 10 ]; do
     pgrep -x Xorg >/dev/null 2>&1 || break
-    sleep 0.2
+    sleep 0.1
     i=$((i + 1))
+done
+d=0
+while [ "$d" -lt 25 ] && [ ! -e /dev/dri/card0 ]; do
+    sleep 0.1
+    d=$((d + 1))
 done
 
 if command -v pulseaudio >/dev/null 2>&1; then
@@ -126,7 +130,7 @@ fi
 pkill -x pulseaudio >/dev/null 2>&1 || true
 
 LTV_INIT_SIG=""
-for f in /usr/local/bin/linuxtv-init /etc/linuxbox/runtime.env /etc/linuxbox/constants.json /etc/linuxbox/i18n.json; do
+for f in /usr/local/bin/linuxbox-daemon /usr/local/bin/linuxtv-init /etc/linuxbox/runtime.env /etc/linuxbox/constants.json /etc/linuxbox/i18n.json; do
     if [ -e "$f" ]; then
         LTV_INIT_SIG="${LTV_INIT_SIG}|$(stat -c '%Y:%s' "$f" 2>/dev/null || echo 0)"
     fi
@@ -143,11 +147,23 @@ if [ -n "$LTV_INIT_SIG" ] \
     && [ -s "$HOME/.kodi/userdata/guisettings.xml" ] \
     && grep -q 'skin.linuxbox' "$HOME/.kodi/userdata/guisettings.xml" 2>/dev/null \
     && [ -r "$HOME/.kodi/addons/skin.linuxbox/.linuxbox_skin_rev" ]; then
-    printf '%s\n' "INFO: linuxtv-init fast-path (cache valido)" >"$LOG_FILE"
+    printf '%s\n' "INFO: linuxtv-init fast-path (cache valid)" >"$LOG_FILE"
 else
-    /usr/local/bin/linuxtv-init --home "$HOME" >"$LOG_FILE" 2>&1 || true
-    mkdir -p "$HOME/.kodi" 2>/dev/null || true
-    printf '%s\n' "$LTV_INIT_SIG" >"$LTV_STAMP" 2>/dev/null || true
+    if [ -x /usr/local/bin/linuxbox-daemon ] \
+        && [ -s "$HOME/.kodi/userdata/guisettings.xml" ] \
+        && [ -r "$HOME/.kodi/addons/skin.linuxbox/.linuxbox_skin_rev" ] \
+        && /usr/local/bin/linuxbox-daemon linuxtv-sync --home "$HOME" >"$LOG_FILE" 2>&1; then
+        mkdir -p "$HOME/.kodi" 2>/dev/null || true
+        printf '%s\n' "$LTV_INIT_SIG" >"$LTV_STAMP" 2>/dev/null || true
+    elif [ -x /usr/local/bin/linuxbox-daemon ]; then
+        /usr/local/bin/linuxbox-daemon linuxtv-init --home "$HOME" >"$LOG_FILE" 2>&1 || true
+        mkdir -p "$HOME/.kodi" 2>/dev/null || true
+        printf '%s\n' "$LTV_INIT_SIG" >"$LTV_STAMP" 2>/dev/null || true
+    else
+        /usr/local/bin/linuxtv-init --home "$HOME" >"$LOG_FILE" 2>&1 || true
+        mkdir -p "$HOME/.kodi" 2>/dev/null || true
+        printf '%s\n' "$LTV_INIT_SIG" >"$LTV_STAMP" 2>/dev/null || true
+    fi
 fi
 
 KODI_BIN=""
@@ -164,7 +180,7 @@ elif [ -x /usr/bin/kodi ]; then
 fi
 
 if [ -z "$KODI_BIN" ]; then
-    printf '%s\n' "ERR: kodi-gbm nao encontrado; retornando ao modo pcbox" >>"$LOG_FILE"
+    printf '%s\n' "ERR: kodi-gbm not found; falling back to pcbox mode" >>"$LOG_FILE"
     set_session_mode "pcbox"
     sleep 2
     exec /usr/local/bin/start-desktop
@@ -184,20 +200,23 @@ elif [ -r /usr/local/lib/libbtv-wvcompat.so ]; then
 fi
 if [ -r /lib/libgcompat.so.0 ] && [ -n "$LIBGCC_SO" ] && [ -n "$WV_SHIM" ]; then
     export LD_PRELOAD="/lib/libgcompat.so.0:$LIBGCC_SO:$WV_SHIM"
-    printf '%s\n' "INFO: Widevine compat LD_PRELOAD ativo ($WV_SHIM)" >>"$LOG_FILE"
+    printf '%s\n' "INFO: Widevine compat LD_PRELOAD active ($WV_SHIM)" >>"$LOG_FILE"
 fi
 if [ -r /usr/local/lib/linuxbox-ffmpeg-v4l2request/libavcodec.so.60 ]; then
     export LD_LIBRARY_PATH="/usr/local/lib/linuxbox-ffmpeg-v4l2request${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    printf '%s\n' "INFO: FFmpeg V4L2-Request VPU ativo (/usr/local/lib/linuxbox-ffmpeg-v4l2request)" >>"$LOG_FILE"
+    printf '%s\n' "INFO: FFmpeg V4L2-Request VPU active (/usr/local/lib/linuxbox-ffmpeg-v4l2request)" >>"$LOG_FILE"
 elif [ -r /usr/local/lib/btv-ffmpeg-v4l2request/libavcodec.so.60 ]; then
     export LD_LIBRARY_PATH="/usr/local/lib/btv-ffmpeg-v4l2request${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    printf '%s\n' "INFO: FFmpeg V4L2-Request VPU ativo (/usr/local/lib/btv-ffmpeg-v4l2request)" >>"$LOG_FILE"
+    printf '%s\n' "INFO: FFmpeg V4L2-Request VPU active (/usr/local/lib/btv-ffmpeg-v4l2request)" >>"$LOG_FILE"
 fi
 
-command -v ionice >/dev/null 2>&1 && sudo -n ionice -c 2 -n 0 -p "$$" >/dev/null 2>&1 || true
-command -v renice >/dev/null 2>&1 && sudo -n renice -n -5 -p "$$" >/dev/null 2>&1 || true
+if [ "$(id -u)" -eq 0 ]; then
+    /usr/local/bin/linuxbox-daemon session-ctl kodi-prio high >/dev/null 2>&1 || true
+else
+    sudo -n /usr/local/bin/linuxbox-daemon session-ctl kodi-prio high >/dev/null 2>&1 || true
+fi
 
-printf '%s\n' "INFO: iniciando $KODI_BIN --audio-backend=alsa $KODI_EXTRA (HOME=$HOME)" >>"$LOG_FILE"
+printf '%s\n' "INFO: launching $KODI_BIN --audio-backend=alsa $KODI_EXTRA (HOME=$HOME)" >>"$LOG_FILE"
 if [ -n "$KODI_EXTRA" ]; then
     "$KODI_BIN" --audio-backend=alsa "$KODI_EXTRA" "$@" >>"$LOG_FILE" 2>&1
 else
@@ -208,26 +227,59 @@ RC=$?
 # Never leak Widevine LD_PRELOAD or VPU LD_LIBRARY_PATH into PCBox X11/Firefox
 unset LD_PRELOAD
 unset LD_LIBRARY_PATH
-command -v renice >/dev/null 2>&1 && sudo -n renice -n 0 -p "$$" >/dev/null 2>&1 || true
+if [ "$(id -u)" -eq 0 ]; then
+    /usr/local/bin/linuxbox-daemon session-ctl kodi-prio normal >/dev/null 2>&1 || true
+else
+    sudo -n /usr/local/bin/linuxbox-daemon session-ctl kodi-prio normal >/dev/null 2>&1 || true
+fi
 restore_pcbox_hw
 
 if [ -f /run/linuxbox_standby_hold ]; then
-    printf '%s\n' "INFO: LinuxTV pausado em Standby; aguardando despertar (rc=$RC)..." >>"$LOG_FILE"
+    printf '%s\n' "INFO: LinuxTV paused in Standby; waiting for wake (rc=$RC)..." >>"$LOG_FILE"
     while [ -f /run/linuxbox_standby_hold ]; do
         sleep 0.5
     done
     exec /usr/local/bin/start-linuxtv
 fi
 
-if command -v startx >/dev/null 2>&1 || [ -x /usr/libexec/Xorg ] || [ -x /usr/bin/Xorg ]; then
-    set_session_mode "pcbox"
-    printf '%s\n' "INFO: LinuxTV encerrado (rc=$RC); alternando para PCBox (Desktop E16)" >>"$LOG_FILE"
-    if [ "$RC" -ne 0 ] && [ "$RC" -ne 143 ]; then
-        sleep 1
+if [ -d /run/linuxbox-ota.lock ] || [ -f /run/linuxbox-kodi-restart ]; then
+    printf '%s\n' "INFO: LinuxTV exited during OTA/reload (rc=$RC); waiting for restart without switching to PCBox..." >>"$LOG_FILE"
+    w=0
+    while [ "$w" -lt 50 ] && [ -d /run/linuxbox-ota.lock ]; do
+        sleep 0.5
+        w=$((w + 1))
+    done
+    rm -f /run/linuxbox-kodi-restart 2>/dev/null || true
+    CUR_MODE=$(cat /run/linuxbox-session-mode /run/btv-session-mode 2>/dev/null | head -n1 | tr -d ' \t\r\n')
+    if [ "$CUR_MODE" != "pcbox" ] && [ "$CUR_MODE" != "desktop" ]; then
+        exec /usr/local/bin/start-linuxtv
     fi
-    exec /usr/local/bin/start-desktop
 fi
 
-printf '%s\n' "INFO: LinuxTV encerrado (rc=$RC) em edicao standalone; reiniciando Kodi..." >>"$LOG_FILE"
+CUR_MODE=$(cat /run/linuxbox-session-mode /run/btv-session-mode 2>/dev/null | head -n1 | tr -d ' \t\r\n')
+if [ "$CUR_MODE" = "linuxtv" ] && [ "$RC" -ne 0 ]; then
+    NOW_EPOCH=$(date +%s 2>/dev/null || echo 0)
+    CRASH_FILE="/tmp/linuxbox-kodi-crashes"
+    RECENT_CRASHES=0
+    if [ "$NOW_EPOCH" -gt 0 ]; then
+        printf '%s\n' "$NOW_EPOCH" >> "$CRASH_FILE" 2>/dev/null || true
+        RECENT_CRASHES=$(awk -v now="$NOW_EPOCH" '$1 >= (now - 30) {c++} END {print c+0}' "$CRASH_FILE" 2>/dev/null || echo 0)
+    fi
+    if [ "${RECENT_CRASHES:-0}" -lt 3 ]; then
+        printf '%s\n' "WARN: LinuxTV exited with rc=$RC in linuxtv mode (attempt ${RECENT_CRASHES:-1}/3); restarting Kodi..." >>"$LOG_FILE"
+        sleep 1
+        exec /usr/local/bin/start-linuxtv
+    fi
+fi
+
+if [ "$CUR_MODE" = "pcbox" ] || [ "$CUR_MODE" = "desktop" ] || [ "${RECENT_CRASHES:-0}" -ge 3 ]; then
+    if command -v startx >/dev/null 2>&1 || [ -x /usr/libexec/Xorg ] || [ -x /usr/bin/Xorg ]; then
+        set_session_mode "pcbox"
+        printf '%s\n' "INFO: LinuxTV exited (rc=$RC, mode=${CUR_MODE:-unset}); switching to PCBox (Desktop E16)" >>"$LOG_FILE"
+        exec /usr/local/bin/start-desktop
+    fi
+fi
+
+printf '%s\n' "INFO: LinuxTV exited (rc=$RC) in standalone edition; restarting Kodi..." >>"$LOG_FILE"
 sleep 1
 exec /usr/local/bin/start-linuxtv

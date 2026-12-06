@@ -23,6 +23,10 @@ normalize_profile() {
 query_profile_field() {
     prof="$1"
     field="$2"
+    if [ -x /usr/local/bin/linuxbox-daemon ] && [ -f "$PROFILES_JSON" ]; then
+        /usr/local/bin/linuxbox-daemon profile-query field "$prof" "$field" "$PROFILES_JSON" 2>/dev/null
+        return $?
+    fi
     [ -f "$PROFILES_JSON" ] && command -v python3 >/dev/null 2>&1 || return 1
     /usr/bin/python3 - "$PROFILES_JSON" "$prof" "$field" 2>/dev/null << 'EOF_PY'
 import json
@@ -48,6 +52,13 @@ EOF_PY
 }
 
 list_profiles() {
+    if [ -x /usr/local/bin/linuxbox-daemon ] && [ -f "$PROFILES_JSON" ]; then
+        PROFS=$(/usr/local/bin/linuxbox-daemon profile-query list "$PROFILES_JSON" 2>/dev/null)
+        if [ -n "${PROFS:-}" ]; then
+            echo "$PROFS all"
+            return 0
+        fi
+    fi
     if [ -f "$PROFILES_JSON" ] && command -v python3 >/dev/null 2>&1; then
         PROFS=$(/usr/bin/python3 - "$PROFILES_JSON" 2>/dev/null << 'EOF_LIST'
 import json
@@ -83,7 +94,7 @@ install_pkg() {
         apk update >/dev/null 2>&1 || true
         if ! apk add "$@" >/dev/null 2>&1; then
             for pkg in "$@"; do
-                apk add "$pkg" >/dev/null 2>&1 || echo "[aviso] pacote opcional indisponivel: $pkg"
+                apk add "$pkg" >/dev/null 2>&1 || echo "[warn] optional package unavailable: $pkg"
             done
         fi
         rm -rf /var/cache/apk/* 2>/dev/null || true
@@ -91,7 +102,7 @@ install_pkg() {
         DEBIAN_FRONTEND=noninteractive apt-get update >/dev/null 2>&1 || true
         if ! DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" >/dev/null 2>&1; then
             for pkg in "$@"; do
-                DEBIAN_FRONTEND=noninteractive apt-get install -y "$pkg" >/dev/null 2>&1 || echo "[aviso] pacote opcional indisponivel: $pkg"
+                DEBIAN_FRONTEND=noninteractive apt-get install -y "$pkg" >/dev/null 2>&1 || echo "[warn] optional package unavailable: $pkg"
             done
         fi
     fi
@@ -112,7 +123,7 @@ fallback_metadata() {
         hub-sala)
             FALLBACK_ALP="avahi mpv shairport-sync dnsmasq mosquitto mosquitto-clients wireguard-tools yt-dlp"
             FALLBACK_DEB="avahi-daemon mpv shairport-sync dnsmasq mosquitto mosquitto-clients wireguard-tools"
-            FALLBACK_SVC="avahi-daemon dnsmasq shairport-sync mosquitto"
+            FALLBACK_SVC="avahi-daemon"
             ;;
         jukebox)
             FALLBACK_ALP="avahi mpd mpc shairport-sync alsa-utils"
@@ -180,7 +191,7 @@ case "$ACTION" in
         PROFILE=$(normalize_profile "$RAW_PROFILE")
         ;;
     *)
-        echo "Uso: $0 {status|list|install <perfil>}"
+        echo "Usage: $0 {status|list|install <profile>}"
         exit 1
         ;;
 esac
@@ -213,18 +224,24 @@ elif fallback_metadata "$PROFILE"; then
     fi
     SVCS="$FALLBACK_SVC"
 else
-    echo "Perfil desconhecido: $RAW_PROFILE" >&2
+    echo "Unknown profile: $RAW_PROFILE" >&2
     exit 1
 fi
 
-echo ">>> Ativando Perfil SSOT '$PROFILE' ($PROF_NAME)..."
+echo ">>> Activating SSOT profile '$PROFILE' ($PROF_NAME)..."
 if [ -n "$PKGS" ]; then
-    # shellcheck disable=SC2086
-    install_pkg $PKGS
+    set --
+    _rest="$PKGS "
+    while [ -n "$_rest" ]; do
+        _pkg="${_rest%% *}"
+        _rest="${_rest#* }"
+        [ -n "$_pkg" ] && set -- "$@" "$_pkg"
+    done
+    [ "$#" -gt 0 ] && install_pkg "$@"
 fi
 apply_post_hook "$PROFILE"
 for svc in $SVCS; do
     enable_svc "$svc"
 done
 
-echo ">>> Perfil '$PROFILE' processado!"
+echo ">>> Profile '$PROFILE' applied!"

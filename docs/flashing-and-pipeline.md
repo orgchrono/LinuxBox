@@ -12,7 +12,7 @@ The image builder ([`builder/build-image.sh`](../builder/build-image.sh)) runs n
 
 ```sh
 cargo run --release -p linuxbox-cli -- sources check
-cargo run --release -p linuxbox-cli -- build --target fusion --compress
+cargo run --release -p linuxbox-cli -- build --target linuxbox --compress
 ```
 
 ### 3-Layer Rootfs Assembly & Targets (`editions/*.toml`)
@@ -20,10 +20,8 @@ cargo run --release -p linuxbox-cli -- build --target fusion --compress
 
 1. **Layer 1 (`minirootfs`)**: verified upstream `alpine-minirootfs` tarball (`edge` `main`/`community`/`testing`).
 2. **Layer 2 (`core-rootfs`)**: OpenRC (`box-performance`, `ir-remote`, `boot-ready`), SSH, `networkmanager`, `chronyd`, `/usr/local/bin/led-ctl`, `zram`, `autologin`, and hardware rules (`target = core`, ~75 MB est. RAM).
-3. **Layer 3 (`tv-rootfs` / `pc-rootfs` / `fusion`)**:
-   - `--target fusion` *(default)*: installs both **`tv-rootfs`** (`kodi-gbm`, V4L2-Request FFmpeg, `linuxtv-setup`/`linuxtv-init`) and **`pc-rootfs`** (`xorg-server`, `e16`, `tint2`, browser, `web-hub`), defaulting boot (`/extlinux/extlinux.conf`: `DEFAULT LinuxTV_Kodi`) and runtime (`/etc/linuxbox/default-mode = linuxtv`) to **LinuxTV**, with `LABEL PCBox_Desktop` (`linuxbox.mode=pcbox`) and ~3s runtime switching via `mode-switch`.
-   - `--target tv`: LinuxTV appliance only (`minirootfs` + `core-rootfs` + `tv-rootfs`, ~285 MB est. RAM).
-   - `--target pcbox` *(alias `desktop`)*: PCBox workstation only (`minirootfs` + `core-rootfs` + `pc-rootfs`, ~210 MB est. RAM).
+3. **Layer 3 (`tv-rootfs` + `pc-rootfs` in `linuxbox`)**:
+   - `--target linuxbox` *(default)*: installs both **`tv-rootfs`** (`kodi-gbm`, V4L2-Request FFmpeg, `linuxtv-setup`/`linuxtv-init`) and **`pc-rootfs`** (`xorg-server`, `e16`, `tint2`, browser, `web-hub`), defaulting boot (`/extlinux/extlinux.conf`: `DEFAULT LinuxTV_Kodi`) and runtime (`/etc/linuxbox/default-mode = linuxtv`) to **LinuxTV**, with `LABEL PCBox_Desktop` (`linuxbox.mode=pcbox`) and ~3s runtime switching via `mode-switch`.
    - `--target core`: minimal headless core (~75 MB est. RAM).
    - `--target libreelec` / `--target armbian`: upstream base images patched with LinuxBox DTB, IR keymap, and `led-ctl`.
 
@@ -31,18 +29,29 @@ Pass `--uboot-fdt` to patch U-Boot FIT `fdt-1` directly in the built `.img` so t
 
 ---
 
-## 2. Flashing Directly to eMMC via USB Maskrom (`linuxbox flash`)
+## 2. First-Install & Recovery Levels (`Loader` vs `Maskrom`, `linuxbox flash`)
 
-Write `.linuxbox/out/linuxbox-fusion-<board>.img` straight to internal eMMC using Rockchip USB Maskrom (`VID 2207 / PID 320b`) and `rkdeveloptool`:
+To overwrite stale Android on eMMC cleanly without depending on a working OS, Rockchip boards provide two independent low-level USB recovery levels (`VID 2207 / PID 320b`), declared per board under `[flash]` in `boards/<board>.toml`:
+
+1. **Level 0 (Normal OS)**: Stock Android (with USB Debugging) or running LinuxBox OS. Transition to Level 1 via `linuxbox flash --enter-loader` (`adb reboot bootloader`) or `sudo /usr/local/bin/enter-loader` over SSH.
+2. **Level 1 (`Loader` / Rockusb bootloader)**: eMMC bootloader gadget active; host writes `.img` directly at `write_lba` (`0x0`) without needing `rkdeveloptool db`.
+3. **Level 2 (`Maskrom` / BootROM)**: triggered when eMMC boot sectors are blank/wiped (`enter-loader --maskrom-wipe` after capturing a 4 MiB backup) or via hardware Maskrom pad short while **unplugging both DC power and HDMI** (HDMI backpower keeps SoC rails alive and blocks BootROM entry). Host runs `rkdeveloptool db <miniloader>` before backing up (`rl 0x0`) and flashing (`wl 0x0`).
+
+Check host detection and board `[flash]` hints at any time with:
+```sh
+cargo run --release -p linuxbox-cli -- flash --probe
+cargo run --release -p linuxbox-cli -- flash --enter-loader
+```
 
 ### Linux Host
-1. Connect a USB-A to USB-A cable to the TV Box OTG port while holding Reset/Maskrom (`gpiochip3:25`, usually inside the AV jack) as power is applied.
-2. Flash straight to LBA `0x0`:
+1. Connect a USB-A to USB-A cable to the TV Box OTG port in Level 1 (`Loader`) or Level 2 (`Maskrom`) mode.
+2. Flash straight to eMMC (auto-detects Loader vs Maskrom and saves a pre-flash 4 MiB backup under `.linuxbox/backups/` unless `--no-backup` is passed):
    ```sh
-   cargo run --release -p linuxbox-cli -- flash
-   # Executed sequence:
+   cargo run --release -p linuxbox-cli -- flash --mode auto
+   # Level 2 Maskrom sequence:
    # sudo rkdeveloptool db .linuxbox/cache/rk322x_miniloader_at_v2.56.bin
-   # sudo rkdeveloptool wl 0x0 .linuxbox/out/linuxbox-fusion-btv-e9-xt-mx5.img
+   # sudo rkdeveloptool rl 0x0 8192 .linuxbox/backups/<board>-emmc-pre-flash.img
+   # sudo rkdeveloptool wl 0x0 .linuxbox/out/linuxbox-linuxbox-<board>.img
    # sudo rkdeveloptool rd
    ```
 3. Unplug the USB-A OTG cable before connecting to your TV or HDMI capture card.
@@ -54,11 +63,12 @@ Write `.linuxbox/out/linuxbox-fusion-<board>.img` straight to internal eMMC usin
    usbipd bind --busid <BUSID>
    usbipd attach --wsl --busid <BUSID>
    ```
-2. Run `linuxbox flash` (`builder_cmd.rs` filters Docker distros out of `wsl -l -q` and invokes `rkdeveloptool db` -> `wl 0x0` -> `rd` inside your WSL2 Linux distro automatically):
+2. Run `linuxbox flash` (`flash.rs` filters Docker distros out of `wsl -l -q`, queries `rkdeveloptool ld`, selects Loader vs Maskrom plan from SSOT `[flash]`, and executes inside WSL2):
    ```powershell
+   cargo run --release -p linuxbox-cli -- flash --probe
    cargo run --release -p linuxbox-cli -- flash
    ```
-   *(Alternatively, use Windows `RKDevTool` / `upgrade_tool` pointing at `.linuxbox\out\linuxbox-fusion-<board>.img`.)*
+   *(Alternatively, use Windows `RKDevTool` / `upgrade_tool` pointing at `.linuxbox\out\linuxbox-linuxbox-<board>.img`.)*
 
 ---
 
@@ -82,7 +92,7 @@ sha256sum /var/backups/linuxbox/emmc_bootloader_4mb_orig.img
 
 ## 4. Transactional 7-Phase OTA Pipeline (`linuxbox deploy`)
 
-Once reachable on Ethernet/Wi-Fi, configuration, skin, daemon, and package updates ship cleanly over SSH via `linuxbox deploy`:
+Once reachable on Ethernet/Wi-Fi, configuration, skin, daemon, and package updates ship cleanly over SSH via `linuxbox deploy` directly inside **LinuxTV** (without tearing down Kodi to switch to PCBox, except when `--suite desktop` or `--force-x-restart` is requested; both SSH `:22` and opt-in ADB `:5555` remain available in LinuxTV):
 
 ```text
 1. Preflight SSOT & SSH  ─► Validates linuxbox.toml + board + edition + remote + profiles + sources
@@ -96,13 +106,14 @@ Once reachable on Ethernet/Wi-Fi, configuration, skin, daemon, and package updat
 
 Useful variants:
 - `linuxbox deploy --plan --host <BOX_IP>`: dry-run diff showing exact changed files.
-- `linuxbox deploy --host <BOX_IP> --skip-packages --suite linuxtv`: fast OTA update preserving all streaming logins (`Disney+`, `Netflix`, `YouTube`).
-- `linuxbox test --host <BOX_IP> --suite linuxtv`: verifies `CMA 128M`, Mali-400 GBM, JSON-RPC `:8085`, Widevine, IR actions, and `/extlinux/extlinux.conf`.
+- `linuxbox deploy --host <BOX_IP> --skip-packages --suite all`: fast OTA update preserving all streaming logins (`Disney+`, `Netflix`, `YouTube`) and running mode-aware verification (**33 checks in LinuxTV**, **27 checks in PCBox**).
+- `linuxbox build-daemon --arch <armv7|aarch64|x86_64>`: cross-compile the unified static-musl `linuxbox-daemon` locally via `rustup` + `rust-lld` (zero WSL or Docker).
+- `linuxbox test --host <BOX_IP> --suite all`: verifies LEDs, OpenRC services, and active session runtime (`CMA 128M`, Mali-400 GBM, JSON-RPC `:8085`, Widevine, IR, `/extlinux/extlinux.conf`, or PCBox Xorg/Firefox).
 
 ---
 
 ## 5. CI/CD & Release Automation
 
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): runs `linuxbox validate`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, all 6 `schemas/*.schema.json` freshness checks (`git diff --exit-code schemas/`), offline Python unit tests (`tests/python/`), `bash -n`, and pure LF enforcement.
-- [`.github/workflows/build-image.yml`](../.github/workflows/build-image.yml): builds and checks images across `fusion`, `tv`, `pcbox`, `core`, `libreelec`, and `armbian`.
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): runs `linuxbox validate`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, all 8 `schemas/*.schema.json` freshness checks (`git diff --exit-code schemas/`), offline Python unit tests (`tests/python/`), `bash -n`, and pure LF enforcement.
+- [`.github/workflows/build-image.yml`](../.github/workflows/build-image.yml): builds and checks images across `linuxbox`, `core`, `libreelec`, and `armbian`.
 - [`.github/workflows/release.yml`](../.github/workflows/release.yml): cross-compiles multi-OS `linuxbox` binaries and produces `releases-manifest.json` on `v*` tags.

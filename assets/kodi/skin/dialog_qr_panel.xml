@@ -1,0 +1,84 @@
+		<control type="group" id="9950">
+			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxQR.Image))</visible>
+			<centertop>50%</centertop>
+			<centerleft>50%</centerleft>
+			<width>432</width>
+			<height>460</height>
+			<animation effect="slide" end="598,0" time="0" condition="true">Conditional</animation>
+			<control type="image">
+				<left>0</left>
+				<top>0</top>
+				<width>432</width>
+				<height>460</height>
+				<texture colordiffuse="card_border">colors/white.png</texture>
+			</control>
+			<control type="image">
+				<left>2</left>
+				<top>2</top>
+				<width>428</width>
+				<height>456</height>
+				<texture colordiffuse="hero_glass">colors/black.png</texture>
+			</control>
+			<control type="image">
+				<left>0</left>
+				<top>0</top>
+				<width>432</width>
+				<height>5</height>
+				<texture colordiffuse="button_focus">colors/white.png</texture>
+			</control>
+			<control type="image">
+				<left>106</left>
+				<top>18</top>
+				<width>220</width>
+				<height>220</height>
+				<texture colordiffuse="white">colors/white.png</texture>
+			</control>
+			<control type="image">
+				<left>112</left>
+				<top>24</top>
+				<width>208</width>
+				<height>208</height>
+				<aspectratio>keep</aspectratio>
+				<texture>$INFO[Window(Home).Property(LinuxBoxQR.Image)]</texture>
+			</control>
+			<control type="label">
+				<left>16</left>
+				<top>248</top>
+				<width>400</width>
+				<height>28</height>
+				<font>font12</font>
+				<textcolor>white</textcolor>
+				<align>center</align>
+				<label>$LOCALIZE[32075]</label>
+			</control>
+			<control type="label">
+				<left>16</left>
+				<top>278</top>
+				<width>400</width>
+				<height>40</height>
+				<font>font25_title</font>
+				<textcolor>button_focus</textcolor>
+				<align>center</align>
+				<label>$INFO[Window(Home).Property(LinuxBoxQR.Code)]</label>
+			</control>
+			<control type="textbox">
+				<left>12</left>
+				<top>324</top>
+				<width>408</width>
+				<height>34</height>
+				<font>font10</font>
+				<textcolor>grey</textcolor>
+				<align>center</align>
+				<label>$INFO[Window(Home).Property(LinuxBoxQR.Url)]</label>
+			</control>
+			<control type="textbox">
+				<left>16</left>
+				<top>364</top>
+				<width>400</width>
+				<height>76</height>
+				<font>font10</font>
+				<textcolor>button_focus</textcolor>
+				<align>center</align>
+				<label>$INFO[Window(Home).Property(LinuxBoxQR.Hint)]</label>
+			</control>
+		</control>

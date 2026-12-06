@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<colors>
+	<color name="primary_background">FF070A10</color>
+	<color name="secondary_background">33121A2B</color>
+	<color name="dialog_tint">FF0D1322</color>
+	<color name="background">FF05080E</color>
+	<color name="bg_image">FF5A657A</color>
+	<color name="bg_overlay">38FFFFFF</color>
+	<color name="black">FF000000</color>
+	<color name="white">FFF4F7FB</color>
+	<color name="grey">FF9AA7B8</color>
+	<color name="blue">FF7ACAFE</color>
+	<color name="red">FFCE4421</color>
+	<color name="button_focus">FF00A8E8</color>
+	<color name="button_alt_focus">8000A8E8</color>
+	<color name="disney_accent">FF00A8E8</color>
+	<color name="netflix_accent">FFE50914</color>
+	<color name="youtube_accent">FFFF2626</color>
+	<color name="card_surface">F2121828</color>
+	<color name="card_surface_focus">FF1A243C</color>
+	<color name="card_border">24FFFFFF</color>
+	<color name="hero_glass">E0090E1A</color>
+	<color name="topbar_glass">EB070A10</color>
+	<color name="text_shadow">33000000</color>
+	<color name="border_alpha">60FFFFFF</color>
+	<color name="disabled">40FFFFFF</color>
+	<color name="selected">FFFFC857</color>
+	<color name="invalid">FFFF0000</color>
+</colors>

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Arquivos
-Comment=Gerenciador de Arquivos PCManFM
-Exec=sh -c 'd="/tmp/linuxbox-fm-$(id -u)"; mkdir -p "$d" && chmod 700 "$d"; exec env XDG_RUNTIME_DIR="$d" pcmanfm'
-Icon=/usr/share/pixmaps/linuxbox_files.svg
-Terminal=false
-Categories=Utility;Application;

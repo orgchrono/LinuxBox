@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.linuxbox.ytfree" name="YouTube Livre" version="1.0.0" provider-name="LinuxBox">
+  <requires>
+    <import addon="xbmc.python" version="3.0.1"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <reuselanguageinvoker>true</reuselanguageinvoker>
+    <summary lang="en_GB">Browse, search, and play YouTube videos without a Google API key</summary>
+    <summary lang="pt_BR">Busque e assista videos do YouTube sem precisar de chave Google API</summary>
+    <summary lang="es_ES">Busca y mira videos de YouTube sin clave de API de Google</summary>
+    <platform>all</platform>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

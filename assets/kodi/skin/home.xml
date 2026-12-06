@@ -1,0 +1,2075 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol>9000</defaultcontrol>
+	<backgroundcolor>background</backgroundcolor>
+	<controls>
+		<include>DefaultBackground</include>
+		<control type="group">
+			<animation effect="fade" start="100" end="0" time="180" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
+			<control type="group" id="2000">
+				<left>0</left>
+				<top>98</top>
+				<width>1920</width>
+				<height>982</height>
+				<include>OpenClose_Right</include>
+				<control type="group" id="19000">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),streaming)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="streaming"/>
+					</include>
+					<control type="group">
+						<left>60</left>
+						<top>12</top>
+						<width>1800</width>
+						<height>118</height>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1800</width>
+							<height>118</height>
+							<texture colordiffuse="card_border">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>1</left>
+							<top>1</top>
+							<width>1798</width>
+							<height>116</height>
+							<texture colordiffuse="hero_glass">colors/black.png</texture>
+						</control>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>6</width>
+							<height>118</height>
+							<texture colordiffuse="button_focus">colors/white.png</texture>
+						</control>
+						<control type="label">
+							<left>30</left>
+							<top>16</top>
+							<width>1040</width>
+							<height>46</height>
+							<font>font36_title</font>
+							<textcolor>white</textcolor>
+							<aligny>center</aligny>
+							<label>$LOCALIZE[32010]</label>
+						</control>
+						<control type="label">
+							<left>30</left>
+							<top>68</top>
+							<width>1040</width>
+							<height>30</height>
+							<font>font10</font>
+							<textcolor>grey</textcolor>
+							<aligny>center</aligny>
+							<label>$LOCALIZE[32012]</label>
+						</control>
+						<control type="group">
+							<left>1090</left>
+							<top>24</top>
+							<width>684</width>
+							<height>70</height>
+							<control type="image">
+								<left>0</left>
+								<top>0</top>
+								<width>684</width>
+								<height>70</height>
+								<texture colordiffuse="card_border">colors/white.png</texture>
+							</control>
+							<control type="image">
+								<left>1</left>
+								<top>1</top>
+								<width>682</width>
+								<height>68</height>
+								<texture colordiffuse="card_surface">colors/white.png</texture>
+							</control>
+							<control type="label">
+								<left>18</left>
+								<top>8</top>
+								<width>648</width>
+								<height>28</height>
+								<font>font12</font>
+								<textcolor>blue</textcolor>
+								<align>right</align>
+								<aligny>center</aligny>
+								<label>$INFO[System.ScreenWidth]x$INFO[System.ScreenHeight] · HDMI</label>
+							</control>
+							<control type="label">
+								<left>18</left>
+								<top>36</top>
+								<width>648</width>
+								<height>26</height>
+								<font>font10</font>
+								<textcolor>grey</textcolor>
+								<align>right</align>
+								<aligny>center</aligny>
+								<label>$LOCALIZE[32011]</label>
+							</control>
+						</control>
+					</control>
+					<control type="group">
+						<left>60</left>
+						<top>148</top>
+						<width>1800</width>
+						<height>256</height>
+						<control type="label">
+							<left>4</left>
+							<top>0</top>
+							<width>900</width>
+							<height>34</height>
+							<font>font25_title</font>
+							<textcolor>white</textcolor>
+							<label>$LOCALIZE[32013]</label>
+						</control>
+						<control type="panel" id="19100">
+							<description>Installed streaming apps rail</description>
+							<left>0</left>
+							<top>40</top>
+							<width>1800</width>
+							<height>216</height>
+							<orientation>horizontal</orientation>
+							<onup>9000</onup>
+							<ondown>19200</ondown>
+							<onleft>19100</onleft>
+							<onright>19100</onright>
+							<preloaditems>2</preloaditems>
+							<scrolltime tween="cubic" easing="out">180</scrolltime>
+							<itemlayout width="257" height="216">
+								<control type="group">
+									<control type="image">
+										<left>8</left>
+										<top>8</top>
+										<width>241</width>
+										<height>200</height>
+										<texture colordiffuse="card_border">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>9</left>
+										<top>9</top>
+										<width>239</width>
+										<height>198</height>
+										<texture colordiffuse="card_surface">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>69</left>
+										<top>19</top>
+										<width>119</width>
+										<height>119</height>
+										<texture colordiffuse="card_border">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>70</left>
+										<top>20</top>
+										<width>117</width>
+										<height>117</height>
+										<texture colordiffuse="FF0B101B">colors/black.png</texture>
+									</control>
+									<control type="image">
+										<left>70</left>
+										<top>20</top>
+										<width>117</width>
+										<height>117</height>
+										<aspectratio>scale</aspectratio>
+										<texture fallback="DefaultAddon.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+									</control>
+									<control type="label">
+										<left>16</left>
+										<top>148</top>
+										<width>225</width>
+										<height>44</height>
+										<font>font12</font>
+										<textcolor>white</textcolor>
+										<align>center</align>
+										<aligny>center</aligny>
+										<label>$INFO[ListItem.Label]</label>
+									</control>
+								</control>
+							</itemlayout>
+							<focusedlayout width="257" height="216">
+								<control type="group">
+									<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="128,108">Focus</animation>
+									<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="128,108">UnFocus</animation>
+									<control type="image">
+										<left>4</left>
+										<top>4</top>
+										<width>249</width>
+										<height>208</height>
+										<texture colordiffuse="button_focus">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>8</left>
+										<top>8</top>
+										<width>241</width>
+										<height>200</height>
+										<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>69</left>
+										<top>19</top>
+										<width>119</width>
+										<height>119</height>
+										<texture colordiffuse="card_border">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>70</left>
+										<top>20</top>
+										<width>117</width>
+										<height>117</height>
+										<texture colordiffuse="FF0B101B">colors/black.png</texture>
+									</control>
+									<control type="image">
+										<left>70</left>
+										<top>20</top>
+										<width>117</width>
+										<height>117</height>
+										<aspectratio>scale</aspectratio>
+										<texture fallback="DefaultAddon.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+									</control>
+									<control type="label">
+										<left>16</left>
+										<top>148</top>
+										<width>225</width>
+										<height>44</height>
+										<font>font12</font>
+										<textcolor>white</textcolor>
+										<align>center</align>
+										<aligny>center</aligny>
+										<label>$INFO[ListItem.Label]</label>
+									</control>
+								</control>
+							</focusedlayout>
+							<content target="videos" sortby="lastused" sortorder="descending">addons://sources/video/</content>
+						</control>
+					</control>
+					<control type="group">
+						<left>60</left>
+						<top>422</top>
+						<width>1800</width>
+						<height>542</height>
+						<control type="label">
+							<left>4</left>
+							<top>0</top>
+							<width>1100</width>
+							<height>36</height>
+							<font>font25_title</font>
+							<textcolor>white</textcolor>
+							<label>$LOCALIZE[32014]</label>
+						</control>
+						<control type="panel" id="19200">
+							<description>Featured streaming shortcuts grid</description>
+							<left>0</left>
+							<top>42</top>
+							<width>1800</width>
+							<height>500</height>
+							<orientation>vertical</orientation>
+							<onleft>9000</onleft>
+							<onright>9000</onright>
+							<onup condition="Integer.IsGreater(Container(19100).NumItems,0)">19100</onup>
+							<onup condition="!Integer.IsGreater(Container(19100).NumItems,0)">9000</onup>
+							<ondown>19200</ondown>
+							<preloaditems>2</preloaditems>
+							<scrolltime tween="cubic" easing="out">180</scrolltime>
+							<itemlayout width="450" height="248">
+								<control type="group">
+									<control type="image">
+										<left>9</left>
+										<top>8</top>
+										<width>432</width>
+										<height>232</height>
+										<texture colordiffuse="card_border">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>10</left>
+										<top>9</top>
+										<width>430</width>
+										<height>230</height>
+										<texture colordiffuse="card_surface">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>10</left>
+										<top>9</top>
+										<width>430</width>
+										<height>4</height>
+										<texture colordiffuse="netflix_accent">colors/white.png</texture>
+										<visible>String.IsEqual(ListItem.Property(brand),netflix)</visible>
+									</control>
+									<control type="image">
+										<left>10</left>
+										<top>9</top>
+										<width>430</width>
+										<height>4</height>
+										<texture colordiffuse="disney_accent">colors/white.png</texture>
+										<visible>!String.IsEqual(ListItem.Property(brand),netflix)</visible>
+									</control>
+									<control type="image">
+										<left>182</left>
+										<top>26</top>
+										<width>86</width>
+										<height>86</height>
+										<texture colordiffuse="card_border">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>183</left>
+										<top>27</top>
+										<width>84</width>
+										<height>84</height>
+										<texture colordiffuse="FF0B101B">colors/black.png</texture>
+									</control>
+									<control type="image">
+										<left>183</left>
+										<top>27</top>
+										<width>84</width>
+										<height>84</height>
+										<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+										<aspectratio>scale</aspectratio>
+										<visible>String.IsEqual(ListItem.Property(full_icon),true)</visible>
+									</control>
+									<control type="image">
+										<left>197</left>
+										<top>41</top>
+										<width>56</width>
+										<height>56</height>
+										<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+										<aspectratio>keep</aspectratio>
+										<visible>!String.IsEqual(ListItem.Property(full_icon),true)</visible>
+									</control>
+									<control type="textbox">
+										<left>22</left>
+										<top>124</top>
+										<width>406</width>
+										<height>44</height>
+										<font>font13</font>
+										<textcolor>white</textcolor>
+										<align>center</align>
+										<aligny>center</aligny>
+										<label>$INFO[ListItem.Label]</label>
+									</control>
+									<control type="label">
+										<left>22</left>
+										<top>174</top>
+										<width>406</width>
+										<height>30</height>
+										<font>font10</font>
+										<textcolor>grey</textcolor>
+										<align>center</align>
+										<label>$INFO[ListItem.Property(sub)]</label>
+									</control>
+								</control>
+							</itemlayout>
+							<focusedlayout width="450" height="248">
+								<control type="group">
+									<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="225,124">Focus</animation>
+									<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="225,124">UnFocus</animation>
+									<control type="image">
+										<left>5</left>
+										<top>4</top>
+										<width>440</width>
+										<height>240</height>
+										<texture colordiffuse="netflix_accent">colors/white.png</texture>
+										<visible>String.IsEqual(ListItem.Property(brand),netflix)</visible>
+									</control>
+									<control type="image">
+										<left>5</left>
+										<top>4</top>
+										<width>440</width>
+										<height>240</height>
+										<texture colordiffuse="disney_accent">colors/white.png</texture>
+										<visible>!String.IsEqual(ListItem.Property(brand),netflix)</visible>
+									</control>
+									<control type="image">
+										<left>9</left>
+										<top>8</top>
+										<width>432</width>
+										<height>232</height>
+										<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>182</left>
+										<top>26</top>
+										<width>86</width>
+										<height>86</height>
+										<texture colordiffuse="card_border">colors/white.png</texture>
+									</control>
+									<control type="image">
+										<left>183</left>
+										<top>27</top>
+										<width>84</width>
+										<height>84</height>
+										<texture colordiffuse="FF0B101B">colors/black.png</texture>
+									</control>
+									<control type="image">
+										<left>183</left>
+										<top>27</top>
+										<width>84</width>
+										<height>84</height>
+										<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+										<aspectratio>scale</aspectratio>
+										<visible>String.IsEqual(ListItem.Property(full_icon),true)</visible>
+									</control>
+									<control type="image">
+										<left>197</left>
+										<top>41</top>
+										<width>56</width>
+										<height>56</height>
+										<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+										<aspectratio>keep</aspectratio>
+										<visible>!String.IsEqual(ListItem.Property(full_icon),true)</visible>
+									</control>
+									<control type="textbox">
+										<left>22</left>
+										<top>124</top>
+										<width>406</width>
+										<height>44</height>
+										<font>font13</font>
+										<textcolor>white</textcolor>
+										<align>center</align>
+										<aligny>center</aligny>
+										<label>$INFO[ListItem.Label]</label>
+									</control>
+									<control type="label">
+										<left>22</left>
+										<top>174</top>
+										<width>406</width>
+										<height>30</height>
+										<font>font10</font>
+										<textcolor>white</textcolor>
+										<align>center</align>
+										<label>$INFO[ListItem.Property(sub)]</label>
+									</control>
+								</control>
+							</focusedlayout>
+							<content>
+								<item>
+									<label>$LOCALIZE[32015]</label>
+									<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=continue_watching&quot;,return)</onclick>
+									<thumb>special://home/addons/slyguy.disney.plus/icon.png</thumb>
+									<property name="brand">disney</property>
+									<property name="full_icon">true</property>
+									<property name="sub">$LOCALIZE[32016]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32017]</label>
+									<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=movies&quot;,return)</onclick>
+									<thumb>icons/sidemenu/movies.png</thumb>
+									<property name="brand">disney</property>
+									<property name="sub">$LOCALIZE[32018]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32019]</label>
+									<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=series&quot;,return)</onclick>
+									<thumb>icons/sidemenu/tv.png</thumb>
+									<property name="brand">disney</property>
+									<property name="sub">$LOCALIZE[32020]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32021]</label>
+									<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=brands&quot;,return)</onclick>
+									<thumb>icons/sidemenu/favourites.png</thumb>
+									<property name="brand">disney</property>
+									<property name="sub">$LOCALIZE[32022]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32023]</label>
+									<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/video_list/continueWatching/)</onclick>
+									<thumb>special://home/addons/plugin.video.netflix/resources/media/icon.png</thumb>
+									<property name="brand">netflix</property>
+									<property name="full_icon">true</property>
+									<property name="sub">$LOCALIZE[32024]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32025]</label>
+									<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/video_list_sorted/myList/)</onclick>
+									<thumb>icons/sidemenu/favourites.png</thumb>
+									<property name="brand">netflix</property>
+									<property name="sub">$LOCALIZE[32026]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32027]</label>
+									<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/genres/movies/34399/)</onclick>
+									<thumb>icons/sidemenu/movies.png</thumb>
+									<property name="brand">netflix</property>
+									<property name="sub">$LOCALIZE[32028]</property>
+								</item>
+								<item>
+									<label>$LOCALIZE[32029]</label>
+									<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/genres/tvshows/83/)</onclick>
+									<thumb>icons/sidemenu/tv.png</thumb>
+									<property name="brand">netflix</property>
+									<property name="sub">$LOCALIZE[32030]</property>
+								</item>
+							</content>
+						</control>
+					</control>
+				</control>
+				<control type="group" id="19500">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),disney)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="disney"/>
+					</include>
+					<control type="group">
+						<left>60</left>
+						<top>14</top>
+						<width>1800</width>
+						<height>172</height>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1800</width>
+							<height>172</height>
+							<texture colordiffuse="card_border">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>1</left>
+							<top>1</top>
+							<width>1798</width>
+							<height>170</height>
+							<texture colordiffuse="hero_glass">colors/black.png</texture>
+						</control>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>6</width>
+							<height>172</height>
+							<texture colordiffuse="disney_accent">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>28</left>
+							<top>24</top>
+							<width>124</width>
+							<height>124</height>
+							<aspectratio>keep</aspectratio>
+							<texture fallback="DefaultVideo.png">special://home/addons/slyguy.disney.plus/icon.png</texture>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>24</top>
+							<width>1400</width>
+							<height>48</height>
+							<font>font36_title</font>
+							<textcolor>white</textcolor>
+							<label>$LOCALIZE[32031]</label>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>80</top>
+							<width>1400</width>
+							<height>34</height>
+							<font>font12</font>
+							<textcolor>grey</textcolor>
+							<label>$LOCALIZE[32032]</label>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>118</top>
+							<width>1400</width>
+							<height>30</height>
+							<font>font10</font>
+							<textcolor>disney_accent</textcolor>
+							<label>$LOCALIZE[32033]</label>
+						</control>
+					</control>
+					<control type="panel" id="19510">
+						<left>60</left>
+						<top>210</top>
+						<width>1800</width>
+						<height>680</height>
+						<orientation>vertical</orientation>
+						<onleft>9000</onleft>
+						<onright>9000</onright>
+						<onup>9000</onup>
+						<ondown>19510</ondown>
+						<preloaditems>2</preloaditems>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
+						<itemlayout width="448" height="310">
+							<control type="group">
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>432</width>
+									<height>292</height>
+									<texture colordiffuse="card_border">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>290</height>
+									<texture colordiffuse="card_surface">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>4</height>
+									<texture colordiffuse="disney_accent">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>134</left>
+									<top>42</top>
+									<width>180</width>
+									<height>122</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>174</top>
+									<width>404</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>22</left>
+									<top>232</top>
+									<width>404</width>
+									<height>32</height>
+									<font>font10</font>
+									<textcolor>grey</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</itemlayout>
+						<focusedlayout width="448" height="310">
+							<control type="group">
+								<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="224,155">Focus</animation>
+								<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="224,155">UnFocus</animation>
+								<control type="image">
+									<left>4</left>
+									<top>4</top>
+									<width>440</width>
+									<height>300</height>
+									<texture colordiffuse="disney_accent">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>432</width>
+									<height>292</height>
+									<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>134</left>
+									<top>42</top>
+									<width>180</width>
+									<height>122</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>174</top>
+									<width>404</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>22</left>
+									<top>232</top>
+									<width>404</width>
+									<height>32</height>
+									<font>font10</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</focusedlayout>
+						<content>
+							<item>
+								<label>$LOCALIZE[32034]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/&quot;,return)</onclick>
+								<thumb>special://home/addons/slyguy.disney.plus/icon.png</thumb>
+								<property name="sub">$LOCALIZE[32035]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32036]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=continue_watching&quot;,return)</onclick>
+								<thumb>icons/sidemenu/videos.png</thumb>
+								<property name="sub">$LOCALIZE[32037]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32038]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=watchlist&quot;,return)</onclick>
+								<thumb>icons/sidemenu/favourites.png</thumb>
+								<property name="sub">$LOCALIZE[32039]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32040]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=brands&quot;,return)</onclick>
+								<thumb>icons/sidemenu/favourites.png</thumb>
+								<property name="sub">$LOCALIZE[32041]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32042]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=movies&quot;,return)</onclick>
+								<thumb>icons/sidemenu/movies.png</thumb>
+								<property name="sub">$LOCALIZE[32043]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32044]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=series&quot;,return)</onclick>
+								<thumb>icons/sidemenu/tv.png</thumb>
+								<property name="sub">$LOCALIZE[32045]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32046]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=originals&quot;,return)</onclick>
+								<thumb>icons/sidemenu/videos.png</thumb>
+								<property name="sub">$LOCALIZE[32047]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32048]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/?_=search&quot;,return)</onclick>
+								<thumb>icons/search.png</thumb>
+								<property name="sub">$LOCALIZE[32049]</property>
+							</item>
+						</content>
+					</control>
+				</control>
+				<control type="group" id="19600">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),netflix)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="netflix"/>
+					</include>
+					<control type="group">
+						<left>60</left>
+						<top>14</top>
+						<width>1800</width>
+						<height>172</height>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1800</width>
+							<height>172</height>
+							<texture colordiffuse="card_border">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>1</left>
+							<top>1</top>
+							<width>1798</width>
+							<height>170</height>
+							<texture colordiffuse="hero_glass">colors/black.png</texture>
+						</control>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>6</width>
+							<height>172</height>
+							<texture colordiffuse="netflix_accent">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>28</left>
+							<top>24</top>
+							<width>124</width>
+							<height>124</height>
+							<aspectratio>keep</aspectratio>
+							<texture fallback="DefaultVideo.png">special://home/addons/plugin.video.netflix/resources/media/icon.png</texture>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>24</top>
+							<width>1400</width>
+							<height>48</height>
+							<font>font36_title</font>
+							<textcolor>white</textcolor>
+							<label>$LOCALIZE[32050]</label>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>80</top>
+							<width>1400</width>
+							<height>34</height>
+							<font>font12</font>
+							<textcolor>grey</textcolor>
+							<label>$LOCALIZE[32051]</label>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>118</top>
+							<width>1400</width>
+							<height>30</height>
+							<font>font10</font>
+							<textcolor>netflix_accent</textcolor>
+							<label>$LOCALIZE[32052]</label>
+						</control>
+					</control>
+					<control type="panel" id="19610">
+						<left>60</left>
+						<top>210</top>
+						<width>1800</width>
+						<height>680</height>
+						<orientation>vertical</orientation>
+						<onleft>9000</onleft>
+						<onright>9000</onright>
+						<onup>9000</onup>
+						<ondown>19610</ondown>
+						<preloaditems>2</preloaditems>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
+						<itemlayout width="448" height="310">
+							<control type="group">
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>432</width>
+									<height>292</height>
+									<texture colordiffuse="card_border">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>290</height>
+									<texture colordiffuse="card_surface">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>4</height>
+									<texture colordiffuse="netflix_accent">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>134</left>
+									<top>42</top>
+									<width>180</width>
+									<height>122</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>174</top>
+									<width>404</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>22</left>
+									<top>232</top>
+									<width>404</width>
+									<height>32</height>
+									<font>font10</font>
+									<textcolor>grey</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</itemlayout>
+						<focusedlayout width="448" height="310">
+							<control type="group">
+								<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="224,155">Focus</animation>
+								<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="224,155">UnFocus</animation>
+								<control type="image">
+									<left>4</left>
+									<top>4</top>
+									<width>440</width>
+									<height>300</height>
+									<texture colordiffuse="netflix_accent">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>432</width>
+									<height>292</height>
+									<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>134</left>
+									<top>42</top>
+									<width>180</width>
+									<height>122</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>174</top>
+									<width>404</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>22</left>
+									<top>232</top>
+									<width>404</width>
+									<height>32</height>
+									<font>font10</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</focusedlayout>
+						<content>
+							<item>
+								<label>$LOCALIZE[32034]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix)</onclick>
+								<thumb>special://home/addons/plugin.video.netflix/resources/media/icon.png</thumb>
+								<property name="sub">$LOCALIZE[32053]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32036]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/video_list/continueWatching/)</onclick>
+								<thumb>icons/sidemenu/videos.png</thumb>
+								<property name="sub">$LOCALIZE[32037]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32038]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/video_list_sorted/myList/)</onclick>
+								<thumb>icons/sidemenu/favourites.png</thumb>
+								<property name="sub">$LOCALIZE[32039]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32054]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/video_list_sorted/newRelease/)</onclick>
+								<thumb>icons/sidemenu/addons.png</thumb>
+								<property name="sub">$LOCALIZE[32055]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32056]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/video_list_sorted/netflixOriginals/839338/)</onclick>
+								<thumb>icons/sidemenu/videos.png</thumb>
+								<property name="sub">$LOCALIZE[32057]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32042]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/genres/movies/34399/)</onclick>
+								<thumb>icons/sidemenu/movies.png</thumb>
+								<property name="sub">$LOCALIZE[32058]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32044]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/genres/tvshows/83/)</onclick>
+								<thumb>icons/sidemenu/tv.png</thumb>
+								<property name="sub">$LOCALIZE[32020]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32048]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:netflix:directory/search/search/)</onclick>
+								<thumb>icons/search.png</thumb>
+								<property name="sub">$LOCALIZE[32059]</property>
+							</item>
+						</content>
+					</control>
+				</control>
+				<control type="group" id="19700">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),youtube)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="youtube"/>
+					</include>
+					<control type="group">
+						<left>60</left>
+						<top>14</top>
+						<width>1800</width>
+						<height>172</height>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1800</width>
+							<height>172</height>
+							<texture colordiffuse="card_border">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>1</left>
+							<top>1</top>
+							<width>1798</width>
+							<height>170</height>
+							<texture colordiffuse="hero_glass">colors/black.png</texture>
+						</control>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>6</width>
+							<height>172</height>
+							<texture colordiffuse="youtube_accent">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>28</left>
+							<top>24</top>
+							<width>124</width>
+							<height>124</height>
+							<aspectratio>keep</aspectratio>
+							<texture fallback="DefaultVideo.png">special://home/addons/plugin.video.youtube/resources/media/icon.png</texture>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>24</top>
+							<width>1400</width>
+							<height>48</height>
+							<font>font36_title</font>
+							<textcolor>white</textcolor>
+							<label>$LOCALIZE[32060]</label>
+						</control>
+						<control type="label">
+							<left>176</left>
+							<top>80</top>
+							<width>1400</width>
+							<height>34</height>
+							<font>font12</font>
+							<textcolor>grey</textcolor>
+							<label>$LOCALIZE[32061]</label>
+						</control>
+					</control>
+					<control type="panel" id="19710">
+						<left>60</left>
+						<top>210</top>
+						<width>1800</width>
+						<height>680</height>
+						<orientation>horizontal</orientation>
+						<onleft>9000</onleft>
+						<onright>9000</onright>
+						<onup>9000</onup>
+						<ondown>19710</ondown>
+						<preloaditems>2</preloaditems>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
+						<itemlayout width="448" height="310">
+							<control type="group">
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>432</width>
+									<height>292</height>
+									<texture colordiffuse="card_border">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>290</height>
+									<texture colordiffuse="card_surface">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>4</height>
+									<texture colordiffuse="youtube_accent">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>134</left>
+									<top>42</top>
+									<width>180</width>
+									<height>122</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>174</top>
+									<width>404</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>22</left>
+									<top>232</top>
+									<width>404</width>
+									<height>32</height>
+									<font>font10</font>
+									<textcolor>grey</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</itemlayout>
+						<focusedlayout width="448" height="310">
+							<control type="group">
+								<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="224,155">Focus</animation>
+								<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="224,155">UnFocus</animation>
+								<control type="image">
+									<left>4</left>
+									<top>4</top>
+									<width>440</width>
+									<height>300</height>
+									<texture colordiffuse="youtube_accent">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>432</width>
+									<height>292</height>
+									<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>134</left>
+									<top>42</top>
+									<width>180</width>
+									<height>122</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>174</top>
+									<width>404</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>22</left>
+									<top>232</top>
+									<width>404</width>
+									<height>32</height>
+									<font>font10</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</focusedlayout>
+						<content>
+							<item>
+								<label>$LOCALIZE[32090]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://plugin.video.linuxbox.ytfree/&quot;,return)</onclick>
+								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
+								<property name="sub">$LOCALIZE[32091]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32092]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:youtube)</onclick>
+								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
+								<property name="sub">$LOCALIZE[32063]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32093]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:youtube)</onclick>
+								<thumb>icons/settings.png</thumb>
+								<property name="sub">$LOCALIZE[32094]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32013]</label>
+								<onclick>ActivateWindow(Videos,addons://sources/video/,return)</onclick>
+								<thumb>icons/sidemenu/addons.png</thumb>
+								<property name="sub">$LOCALIZE[32066]</property>
+							</item>
+						</content>
+					</control>
+				</control>
+				<control type="group" id="19400">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),accounts)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="accounts"/>
+					</include>
+					<control type="group">
+						<left>60</left>
+						<top>14</top>
+						<width>1800</width>
+						<height>210</height>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1800</width>
+							<height>210</height>
+							<texture colordiffuse="card_border">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>1</left>
+							<top>1</top>
+							<width>1798</width>
+							<height>208</height>
+							<texture colordiffuse="hero_glass">colors/black.png</texture>
+						</control>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>6</width>
+							<height>210</height>
+							<texture colordiffuse="button_focus">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>22</left>
+							<top>12</top>
+							<width>186</width>
+							<height>186</height>
+							<texture colordiffuse="white">colors/white.png</texture>
+							<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxHub.QR))</visible>
+						</control>
+						<control type="image">
+							<left>28</left>
+							<top>18</top>
+							<width>174</width>
+							<height>174</height>
+							<aspectratio>keep</aspectratio>
+							<texture background="true">$INFO[Window(Home).Property(LinuxBoxHub.QR)]</texture>
+							<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxHub.QR))</visible>
+						</control>
+						<control type="image">
+							<left>44</left>
+							<top>34</top>
+							<width>142</width>
+							<height>142</height>
+							<aspectratio>keep</aspectratio>
+							<texture>icons/settings.png</texture>
+							<visible>String.IsEmpty(Window(Home).Property(LinuxBoxHub.QR))</visible>
+						</control>
+						<control type="label">
+							<left>236</left>
+							<top>26</top>
+							<width>1510</width>
+							<height>50</height>
+							<font>font36_title</font>
+							<textcolor>white</textcolor>
+							<label>$LOCALIZE[32073]</label>
+						</control>
+						<control type="label">
+							<left>236</left>
+							<top>86</top>
+							<width>1510</width>
+							<height>38</height>
+							<font>font12</font>
+							<textcolor>grey</textcolor>
+							<label>$LOCALIZE[32074]</label>
+						</control>
+						<control type="label">
+							<left>236</left>
+							<top>134</top>
+							<width>1510</width>
+							<height>40</height>
+							<font>font25_title</font>
+							<textcolor>button_focus</textcolor>
+							<label>$INFO[Window(Home).Property(LinuxBoxHub.Url)]</label>
+						</control>
+					</control>
+					<control type="panel" id="19410">
+						<description>Streaming accounts and native login cards</description>
+						<left>60</left>
+						<top>238</top>
+						<width>1800</width>
+						<height>590</height>
+						<orientation>vertical</orientation>
+						<onleft>9000</onleft>
+						<onright>9000</onright>
+						<onup>9000</onup>
+						<ondown>19410</ondown>
+						<preloaditems>2</preloaditems>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
+						<itemlayout width="450" height="280">
+							<control type="group">
+								<control type="image">
+									<left>9</left>
+									<top>8</top>
+									<width>432</width>
+									<height>264</height>
+									<texture colordiffuse="card_border">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>262</height>
+									<texture colordiffuse="card_surface">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>4</height>
+									<texture colordiffuse="youtube_accent">colors/white.png</texture>
+									<visible>String.IsEqual(ListItem.Property(brand),youtube)</visible>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>4</height>
+									<texture colordiffuse="netflix_accent">colors/white.png</texture>
+									<visible>String.IsEqual(ListItem.Property(brand),netflix)</visible>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>4</height>
+									<texture colordiffuse="button_focus">colors/white.png</texture>
+									<visible>!String.IsEqual(ListItem.Property(brand),youtube) + !String.IsEqual(ListItem.Property(brand),netflix)</visible>
+								</control>
+								<control type="image">
+									<left>154</left>
+									<top>30</top>
+									<width>140</width>
+									<height>106</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>20</left>
+									<top>148</top>
+									<width>408</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>20</left>
+									<top>204</top>
+									<width>408</width>
+									<height>34</height>
+									<font>font10</font>
+									<textcolor>grey</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</itemlayout>
+						<focusedlayout width="450" height="280">
+							<control type="group">
+								<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="225,140">Focus</animation>
+								<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="225,140">UnFocus</animation>
+								<control type="image">
+									<left>5</left>
+									<top>4</top>
+									<width>440</width>
+									<height>272</height>
+									<texture colordiffuse="button_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>8</top>
+									<width>432</width>
+									<height>264</height>
+									<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>154</left>
+									<top>30</top>
+									<width>140</width>
+									<height>106</height>
+									<texture fallback="DefaultVideo.png">$INFO[ListItem.Art(thumb)]</texture>
+									<aspectratio>keep</aspectratio>
+								</control>
+								<control type="textbox">
+									<left>20</left>
+									<top>148</top>
+									<width>408</width>
+									<height>52</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+								<control type="label">
+									<left>20</left>
+									<top>204</top>
+									<width>408</width>
+									<height>34</height>
+									<font>font10</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<label>$INFO[ListItem.Property(sub)]</label>
+								</control>
+							</control>
+						</focusedlayout>
+						<content>
+							<item>
+								<label>$LOCALIZE[32077]</label>
+								<onclick>NotifyAll(linuxbox,cmd:status)</onclick>
+								<thumb>icons/settings.png</thumb>
+								<property name="brand">linuxbox</property>
+								<property name="sub">$LOCALIZE[32078]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32079]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:youtube)</onclick>
+								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
+								<property name="brand">youtube</property>
+								<property name="sub">$LOCALIZE[32080]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32081]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:disney)</onclick>
+								<thumb>special://home/addons/slyguy.disney.plus/icon.png</thumb>
+								<property name="brand">disney</property>
+								<property name="sub">$LOCALIZE[32082]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32083]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:netflix)</onclick>
+								<thumb>special://home/addons/plugin.video.netflix/resources/media/icon.png</thumb>
+								<property name="brand">netflix</property>
+								<property name="sub">$LOCALIZE[32084]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32085]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:prime)</onclick>
+								<thumb>special://home/addons/plugin.video.amazon-test/icon.png</thumb>
+								<property name="brand">linuxbox</property>
+								<property name="sub">$LOCALIZE[32086]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32087]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:max)</onclick>
+								<thumb>special://home/addons/slyguy.max/icon.png</thumb>
+								<property name="brand">linuxbox</property>
+								<property name="sub">$LOCALIZE[32082]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32088]</label>
+								<onclick>NotifyAll(linuxbox,cmd:connect:paramount)</onclick>
+								<thumb>special://home/addons/slyguy.paramount.plus/icon.png</thumb>
+								<property name="brand">linuxbox</property>
+								<property name="sub">$LOCALIZE[32082]</property>
+							</item>
+							<item>
+								<label>$LOCALIZE[32090]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:ytfree)</onclick>
+								<thumb>special://home/addons/plugin.video.linuxbox.ytfree/icon.png</thumb>
+								<property name="brand">youtube</property>
+								<property name="sub">$LOCALIZE[32091]</property>
+							</item>
+						</content>
+					</control>
+				</control>
+				<control type="group" id="14000">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),favorites)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="favorites"/>
+					</include>
+					<control type="label">
+						<left>68</left>
+						<top>18</top>
+						<width>1200</width>
+						<height>42</height>
+						<font>font30_title</font>
+						<textcolor>white</textcolor>
+						<label>$LOCALIZE[10134]</label>
+					</control>
+					<control type="panel" id="14100">
+						<left>60</left>
+						<top>76</top>
+						<width>1800</width>
+						<height>820</height>
+						<onleft>9000</onleft>
+						<onright>9000</onright>
+						<onup>9000</onup>
+						<ondown>14100</ondown>
+						<preloaditems>2</preloaditems>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
+						<orientation>vertical</orientation>
+						<visible>Integer.IsGreater(Container(14100).NumItems,0) | Container(14100).IsUpdating</visible>
+						<itemlayout width="358" height="320">
+							<control type="group">
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>342</width>
+									<height>302</height>
+									<texture colordiffuse="card_border">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>340</width>
+									<height>300</height>
+									<texture colordiffuse="card_surface">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>89</left>
+									<top>32</top>
+									<width>180</width>
+									<height>180</height>
+									<aspectratio>keep</aspectratio>
+									<texture fallback="DefaultFavourites.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>228</top>
+									<width>314</width>
+									<height>60</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+							</control>
+						</itemlayout>
+						<focusedlayout width="358" height="320">
+							<control type="group">
+								<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="179,160">Focus</animation>
+								<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="179,160">UnFocus</animation>
+								<control type="image">
+									<left>4</left>
+									<top>4</top>
+									<width>350</width>
+									<height>310</height>
+									<texture colordiffuse="button_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>8</left>
+									<top>8</top>
+									<width>342</width>
+									<height>302</height>
+									<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>89</left>
+									<top>32</top>
+									<width>180</width>
+									<height>180</height>
+									<aspectratio>keep</aspectratio>
+									<texture fallback="DefaultFavourites.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>228</top>
+									<width>314</width>
+									<height>60</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+							</control>
+						</focusedlayout>
+						<content>favourites://</content>
+					</control>
+					<include content="ImageWidget">
+						<param name="text_label" value="$LOCALIZE[31025]" />
+						<param name="button_label" value="$LOCALIZE[31116]" />
+						<param name="button_onclick" value="" />
+						<param name="button_id" value="5500" />
+						<param name="visible" value="!Integer.IsGreater(Container(14100).NumItems,0) + !Container(14100).IsUpdating" />
+						<param name="visible_1" value="false" />
+						<param name="visible_2" value="false" />
+					</include>
+				</control>
+				<control type="group" id="11000">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),video)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="video"/>
+					</include>
+					<control type="label">
+						<left>68</left>
+						<top>18</top>
+						<width>1200</width>
+						<height>42</height>
+						<font>font30_title</font>
+						<textcolor>white</textcolor>
+						<label>$LOCALIZE[32003]</label>
+					</control>
+					<control type="panel" id="11100">
+						<description>Local video sources and mounted drives grid</description>
+						<left>60</left>
+						<top>76</top>
+						<width>1800</width>
+						<height>820</height>
+						<onleft>9000</onleft>
+						<onright>9000</onright>
+						<onup>9000</onup>
+						<ondown>11100</ondown>
+						<preloaditems>2</preloaditems>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
+						<orientation>vertical</orientation>
+						<visible>Integer.IsGreater(Container(11100).NumItems,0) | Container(11100).IsUpdating</visible>
+						<itemlayout width="450" height="290">
+							<control type="group">
+								<control type="image">
+									<left>9</left>
+									<top>8</top>
+									<width>432</width>
+									<height>272</height>
+									<texture colordiffuse="card_border">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>9</top>
+									<width>430</width>
+									<height>270</height>
+									<texture colordiffuse="card_surface">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>154</left>
+									<top>36</top>
+									<width>140</width>
+									<height>130</height>
+									<aspectratio>keep</aspectratio>
+									<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>180</top>
+									<width>404</width>
+									<height>68</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+							</control>
+						</itemlayout>
+						<focusedlayout width="450" height="290">
+							<control type="group">
+								<animation effect="zoom" start="100" end="104" time="120" tween="sine" easing="inout" center="225,145">Focus</animation>
+								<animation effect="zoom" start="104" end="100" time="120" tween="sine" easing="inout" center="225,145">UnFocus</animation>
+								<control type="image">
+									<left>5</left>
+									<top>4</top>
+									<width>440</width>
+									<height>280</height>
+									<texture colordiffuse="button_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>9</left>
+									<top>8</top>
+									<width>432</width>
+									<height>272</height>
+									<texture colordiffuse="card_surface_focus">colors/white.png</texture>
+								</control>
+								<control type="image">
+									<left>154</left>
+									<top>36</top>
+									<width>140</width>
+									<height>130</height>
+									<aspectratio>keep</aspectratio>
+									<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+								</control>
+								<control type="textbox">
+									<left>22</left>
+									<top>180</top>
+									<width>404</width>
+									<height>68</height>
+									<font>font13</font>
+									<textcolor>white</textcolor>
+									<align>center</align>
+									<aligny>center</aligny>
+									<label>$INFO[ListItem.Label]</label>
+								</control>
+							</control>
+						</focusedlayout>
+						<content target="videos">sources://video/</content>
+					</control>
+					<include content="ImageWidget">
+						<param name="text_label" value="$LOCALIZE[32067]" />
+						<param name="button_label" value="$LOCALIZE[32068]" />
+						<param name="button_onclick" value="ActivateWindow(Videos,sources://video/,return)" />
+						<param name="button_id" value="11200" />
+						<param name="visible_2" value="false" />
+						<param name="visible" value="!Integer.IsGreater(Container(11100).NumItems,0) + !Container(11100).IsUpdating" />
+					</include>
+				</control>
+				<control type="group" id="19800">
+					<visible>String.IsEqual(Container(9000).ListItem.Property(id),desktop)</visible>
+					<include content="Visible_Right_Delayed">
+						<param name="id" value="desktop"/>
+					</include>
+					<control type="group">
+						<left>360</left>
+						<top>220</top>
+						<width>1200</width>
+						<height>380</height>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1200</width>
+							<height>380</height>
+							<texture colordiffuse="card_border">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<left>1</left>
+							<top>1</top>
+							<width>1198</width>
+							<height>378</height>
+							<texture colordiffuse="hero_glass">colors/black.png</texture>
+						</control>
+						<control type="image">
+							<left>0</left>
+							<top>0</top>
+							<width>1200</width>
+							<height>5</height>
+							<texture colordiffuse="button_focus">colors/white.png</texture>
+						</control>
+						<control type="label">
+							<left>60</left>
+							<top>48</top>
+							<width>1080</width>
+							<height>52</height>
+							<font>font36_title</font>
+							<textcolor>white</textcolor>
+							<align>center</align>
+							<label>$LOCALIZE[32069]</label>
+						</control>
+						<control type="label">
+							<left>60</left>
+							<top>116</top>
+							<width>1080</width>
+							<height>38</height>
+							<font>font13</font>
+							<textcolor>grey</textcolor>
+							<align>center</align>
+							<label>$LOCALIZE[32070]</label>
+						</control>
+						<control type="button" id="19810">
+							<description>Switch session to Nura OS PCBox Desktop</description>
+							<left>330</left>
+							<top>214</top>
+							<width>540</width>
+							<height>88</height>
+							<font>font25_title</font>
+							<textcolor>white</textcolor>
+							<focusedcolor>white</focusedcolor>
+							<align>center</align>
+							<aligny>center</aligny>
+							<texturefocus colordiffuse="button_focus">colors/white.png</texturefocus>
+							<texturenofocus colordiffuse="card_surface">colors/white.png</texturenofocus>
+							<onup>9000</onup>
+							<ondown>9000</ondown>
+							<onleft>9000</onleft>
+							<onright>9000</onright>
+							<label>$LOCALIZE[32071]</label>
+							<onclick>NotifyAll(linuxbox,cmd:mode:pcbox)</onclick>
+						</control>
+					</control>
+				</control>
+			</control>
+			<control type="group">
+				<depth>DepthBars</depth>
+				<animation effect="fade" start="100" end="0" time="180" condition="$EXP[infodialog_active]">conditional</animation>
+				<left>0</left>
+				<top>0</top>
+				<width>1920</width>
+				<height>94</height>
+				<control type="image">
+					<left>0</left>
+					<top>0</top>
+					<width>1920</width>
+					<height>94</height>
+					<texture colordiffuse="topbar_glass">colors/black.png</texture>
+				</control>
+				<control type="image">
+					<left>0</left>
+					<top>93</top>
+					<width>1920</width>
+					<height>1</height>
+					<texture colordiffuse="card_border">colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>48</left>
+					<top>25</top>
+					<width>5</width>
+					<height>44</height>
+					<texture colordiffuse="button_focus">colors/white.png</texture>
+				</control>
+				<control type="label">
+					<left>64</left>
+					<top>18</top>
+					<width>180</width>
+					<height>34</height>
+					<font>font25_title</font>
+					<textcolor>white</textcolor>
+					<label>LINUXBOX</label>
+				</control>
+				<control type="label">
+					<left>64</left>
+					<top>52</top>
+					<width>154</width>
+					<height>24</height>
+					<font>font10</font>
+					<textcolor>button_focus</textcolor>
+					<label>$LOCALIZE[32005]</label>
+				</control>
+				<control type="list" id="9000">
+					<description>Primary navigation bar</description>
+					<left>222</left>
+					<top>11</top>
+					<width>1200</width>
+					<height>72</height>
+					<orientation>horizontal</orientation>
+					<movement>6</movement>
+					<focusposition>0</focusposition>
+					<onfocus>ClearProperty(listposition,home)</onfocus>
+					<onleft>9000</onleft>
+					<onright>700</onright>
+					<onup>700</onup>
+					<ondown>SetFocus($INFO[Container(9000).ListItem.Property(menu_id)])</ondown>
+					<scrolltime tween="cubic" easing="out">120</scrolltime>
+					<focusedlayout width="150" height="72">
+						<control type="image">
+							<left>3</left>
+							<top>8</top>
+							<width>144</width>
+							<height>56</height>
+							<texture colordiffuse="16FFFFFF">colors/white.png</texture>
+							<visible>!Control.HasFocus(9000)</visible>
+						</control>
+						<control type="image">
+							<left>3</left>
+							<top>8</top>
+							<width>144</width>
+							<height>56</height>
+							<texture colordiffuse="2CFFFFFF">colors/white.png</texture>
+							<visible>Control.HasFocus(9000)</visible>
+						</control>
+						<control type="image">
+							<left>12</left>
+							<top>60</top>
+							<width>126</width>
+							<height>4</height>
+							<texture colordiffuse="netflix_accent">colors/white.png</texture>
+							<visible>String.IsEqual(ListItem.Property(id),netflix)</visible>
+						</control>
+						<control type="image">
+							<left>12</left>
+							<top>60</top>
+							<width>126</width>
+							<height>4</height>
+							<texture colordiffuse="youtube_accent">colors/white.png</texture>
+							<visible>String.IsEqual(ListItem.Property(id),youtube)</visible>
+						</control>
+						<control type="image">
+							<left>12</left>
+							<top>60</top>
+							<width>126</width>
+							<height>4</height>
+							<texture colordiffuse="button_focus">colors/white.png</texture>
+							<visible>!String.IsEqual(ListItem.Property(id),netflix) + !String.IsEqual(ListItem.Property(id),youtube)</visible>
+						</control>
+						<control type="label">
+							<left>3</left>
+							<top>8</top>
+							<width>144</width>
+							<height>52</height>
+							<font>font12</font>
+							<scroll>false</scroll>
+							<textcolor>white</textcolor>
+							<align>center</align>
+							<aligny>center</aligny>
+							<label>$INFO[ListItem.Label]</label>
+						</control>
+					</focusedlayout>
+					<itemlayout width="150" height="72">
+						<control type="label">
+							<left>3</left>
+							<top>8</top>
+							<width>144</width>
+							<height>52</height>
+							<font>font12</font>
+							<scroll>false</scroll>
+							<textcolor>grey</textcolor>
+							<align>center</align>
+							<aligny>center</aligny>
+							<label>$INFO[ListItem.Label]</label>
+						</control>
+					</itemlayout>
+					<content>
+						<item>
+							<label>$LOCALIZE[32001]</label>
+							<onclick>ActivateWindow(Videos,addons://sources/video/,return)</onclick>
+							<property name="menu_id">$NUMBER[19000]</property>
+							<thumb>icons/sidemenu/addons.png</thumb>
+							<property name="id">streaming</property>
+						</item>
+						<item>
+							<label>Disney+</label>
+							<onclick>ActivateWindow(10025,&quot;plugin://slyguy.disney.plus/&quot;,return)</onclick>
+							<property name="menu_id">$NUMBER[19500]</property>
+							<thumb>icons/sidemenu/movies.png</thumb>
+							<property name="id">disney</property>
+						</item>
+						<item>
+							<label>Netflix</label>
+							<onclick>NotifyAll(linuxbox,cmd:open:netflix)</onclick>
+							<property name="menu_id">$NUMBER[19600]</property>
+							<thumb>icons/sidemenu/tv.png</thumb>
+							<property name="id">netflix</property>
+						</item>
+						<item>
+							<label>YouTube</label>
+							<onclick>NotifyAll(linuxbox,cmd:open:youtube)</onclick>
+							<property name="menu_id">$NUMBER[19700]</property>
+							<thumb>icons/sidemenu/videos.png</thumb>
+							<property name="id">youtube</property>
+						</item>
+						<item>
+							<label>$LOCALIZE[10134]</label>
+							<onclick>ActivateWindow(favouritesbrowser)</onclick>
+							<property name="menu_id">$NUMBER[14000]</property>
+							<thumb>icons/sidemenu/favourites.png</thumb>
+							<property name="id">favorites</property>
+						</item>
+						<item>
+							<label>$LOCALIZE[32072]</label>
+							<onclick>NotifyAll(linuxbox,cmd:status)</onclick>
+							<property name="menu_id">$NUMBER[19400]</property>
+							<thumb>icons/settings.png</thumb>
+							<property name="id">accounts</property>
+						</item>
+						<item>
+							<label>$LOCALIZE[32002]</label>
+							<onclick>ActivateWindow(Videos,sources://video/,return)</onclick>
+							<property name="menu_id">$NUMBER[11000]</property>
+							<thumb>icons/sidemenu/videos.png</thumb>
+							<property name="id">video</property>
+						</item>
+						<item>
+							<label>$LOCALIZE[32004]</label>
+							<onclick>NotifyAll(linuxbox,cmd:mode:pcbox)</onclick>
+							<property name="menu_id">$NUMBER[19800]</property>
+							<thumb>icons/power.png</thumb>
+							<property name="id">desktop</property>
+						</item>
+					</content>
+				</control>
+				<control type="grouplist" id="700">
+					<orientation>horizontal</orientation>
+					<itemgap>2</itemgap>
+					<left>1432</left>
+					<top>23</top>
+					<width>192</width>
+					<height>48</height>
+					<align>right</align>
+					<onleft>9000</onleft>
+					<ondown>9000</ondown>
+					<control type="radiobutton" id="803">
+						<description>Return to fullscreen playback</description>
+						<width>46</width>
+						<height>46</height>
+						<font></font>
+						<label>$LOCALIZE[31000]</label>
+						<onclick>Fullscreen</onclick>
+						<texturefocus colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
+						<texturenofocus />
+						<radioposx>8</radioposx>
+						<radioposy>8</radioposy>
+						<radiowidth>30</radiowidth>
+						<radioheight>30</radioheight>
+						<textureradioonfocus>icons/now-playing/fullscreen.png</textureradioonfocus>
+						<textureradioonnofocus colordiffuse="grey">icons/now-playing/fullscreen.png</textureradioonnofocus>
+						<textureradioofffocus>icons/now-playing/fullscreen.png</textureradioofffocus>
+						<textureradiooffnofocus colordiffuse="grey">icons/now-playing/fullscreen.png</textureradiooffnofocus>
+						<visible>Player.HasMedia + !Player.IsRemote</visible>
+					</control>
+					<control type="radiobutton" id="805">
+						<description>Open player controls</description>
+						<width>46</width>
+						<height>46</height>
+						<font></font>
+						<label>$LOCALIZE[31000]</label>
+						<onclick>ActivateWindow(playercontrols)</onclick>
+						<texturefocus colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
+						<texturenofocus />
+						<radioposx>8</radioposx>
+						<radioposy>8</radioposy>
+						<radiowidth>30</radiowidth>
+						<radioheight>30</radioheight>
+						<textureradioonfocus>icons/now-playing/fullscreen.png</textureradioonfocus>
+						<textureradioonnofocus colordiffuse="grey">icons/now-playing/fullscreen.png</textureradioonnofocus>
+						<textureradioofffocus>icons/now-playing/fullscreen.png</textureradioofffocus>
+						<textureradiooffnofocus colordiffuse="grey">icons/now-playing/fullscreen.png</textureradiooffnofocus>
+						<visible>Player.HasMedia + Player.IsRemote + !Player.HasAudio</visible>
+					</control>
+					<control type="radiobutton" id="801">
+						<description>Global search dialog</description>
+						<width>46</width>
+						<height>46</height>
+						<font></font>
+						<label>$LOCALIZE[137]</label>
+						<onclick>ActivateWindow(1107)</onclick>
+						<texturefocus colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
+						<texturenofocus />
+						<radioposx>8</radioposx>
+						<radioposy>8</radioposy>
+						<radiowidth>30</radiowidth>
+						<radioheight>30</radioheight>
+						<textureradioonfocus>icons/search.png</textureradioonfocus>
+						<textureradioonnofocus colordiffuse="grey">icons/search.png</textureradioonnofocus>
+						<textureradioofffocus>icons/search.png</textureradioofffocus>
+						<textureradiooffnofocus colordiffuse="grey">icons/search.png</textureradiooffnofocus>
+					</control>
+					<control type="radiobutton" id="802">
+						<description>Kodi system settings</description>
+						<width>46</width>
+						<height>46</height>
+						<font></font>
+						<label>$LOCALIZE[21417]</label>
+						<onclick>ActivateWindow(settings)</onclick>
+						<texturefocus colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
+						<texturenofocus />
+						<radioposx>8</radioposx>
+						<radioposy>8</radioposy>
+						<radiowidth>30</radiowidth>
+						<radioheight>30</radioheight>
+						<textureradioonfocus>icons/settings.png</textureradioonfocus>
+						<textureradioonnofocus colordiffuse="grey">icons/settings.png</textureradioonnofocus>
+						<textureradioofffocus>icons/settings.png</textureradioofffocus>
+						<textureradiooffnofocus colordiffuse="grey">icons/settings.png</textureradiooffnofocus>
+					</control>
+					<control type="radiobutton" id="804">
+						<description>Power and exit menu</description>
+						<width>46</width>
+						<height>46</height>
+						<font></font>
+						<label>$LOCALIZE[33060]</label>
+						<onclick>ActivateWindow(shutdownmenu)</onclick>
+						<texturefocus colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
+						<texturenofocus />
+						<radioposx>8</radioposx>
+						<radioposy>8</radioposy>
+						<radiowidth>30</radiowidth>
+						<radioheight>30</radioheight>
+						<textureradioonfocus>icons/power.png</textureradioonfocus>
+						<textureradioonnofocus colordiffuse="grey">icons/power.png</textureradioonnofocus>
+						<textureradioofffocus>icons/power.png</textureradioofffocus>
+						<textureradiooffnofocus colordiffuse="grey">icons/power.png</textureradiooffnofocus>
+					</control>
+				</control>
+				<control type="label">
+					<description>System clock display</description>
+					<left>1612</left>
+					<top>18</top>
+					<width>260</width>
+					<height>34</height>
+					<font>font13</font>
+					<scroll>false</scroll>
+					<textcolor>white</textcolor>
+					<align>right</align>
+					<aligny>center</aligny>
+					<label>$INFO[System.Time]</label>
+				</control>
+				<control type="label">
+					<description>CPU temperature and RAM usage indicator</description>
+					<left>1612</left>
+					<top>52</top>
+					<width>260</width>
+					<height>24</height>
+					<font>font10</font>
+					<scroll>false</scroll>
+					<textcolor>grey</textcolor>
+					<align>right</align>
+					<aligny>center</aligny>
+					<label>$INFO[System.CPUTemperature] • RAM $INFO[System.Memory(used.percent)]</label>
+				</control>
+			</control>
+		</control>
+		<include>LinuxBoxPerfHud</include>
+	</controls>
+</window>

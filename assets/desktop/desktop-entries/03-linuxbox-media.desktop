@@ -1,9 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Media / IPTV
-Comment=Player MPV 4K / Streaming
-Exec=mpv --player-operation-mode=pseudo-gui
-Icon=/usr/share/pixmaps/linuxbox_media.svg
-Terminal=false
-Categories=Utility;Application;

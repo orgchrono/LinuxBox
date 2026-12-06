@@ -1,4 +1,4 @@
-//! Animated tty1 loading screen shown while switching between LinuxTV and PCBox sessions.
+//! Animated tty1 loading screen shown while switching between `LinuxTV` and `PCBox` sessions.
 //!
 //! FCIS split: `bar_frame`, `layout_col`, and `render_frame` are pure; `run` is the thin shell that
 //! owns the tty, the `/proc` scan, and timing.
@@ -16,7 +16,7 @@ const BAR_WIDTH: usize = 24;
 const BAR_BLOCK: usize = 6;
 const FRAME_MS: u64 = 100;
 const MAX_SHOW: Duration = Duration::from_secs(90);
-const LINGER: Duration = Duration::from_millis(1500);
+const LINGER: Duration = Duration::from_millis(500);
 const DEFAULT_TTY: &str = "/dev/tty1";
 const PID_FILE: &str = "/tmp/linuxbox-splash.pid";
 
@@ -135,7 +135,7 @@ fn replace_previous_instance(pid_file: &str) {
     if let Some(old) = std::fs::read_to_string(pid_file)
         .ok()
         .and_then(|s| s.trim().parse::<i32>().ok())
-        .filter(|&p| p > 1 && p as u32 != std::process::id())
+        .filter(|&p| p > 1 && u32::try_from(p).ok() != Some(std::process::id()))
     {
         let is_splash = std::fs::read(format!("/proc/{old}/cmdline"))
             .is_ok_and(|raw| raw.split(|&b| b == 0).any(|arg| arg == b"splash"));

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=LinuxTV (Kodi)
+Name[pt_BR]=LinuxTV (Kodi)
+Name[es]=LinuxTV (Kodi)
+Comment=Switch to fullscreen Kodi GBM TV experience
+Comment[pt_BR]=Alternar para interface TV Kodi GBM em tela cheia
+Comment[es]=Cambiar a interfaz TV Kodi GBM en pantalla completa
+Exec=/usr/local/bin/mode-switch linuxtv
+Icon=/usr/share/pixmaps/linuxbox_linuxtv.svg
+Terminal=false
+Categories=AudioVideo;Video;TV;

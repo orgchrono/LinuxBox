@@ -4,6 +4,8 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 export LANG="${LINUXBOX_LOCALE:-pt_BR.UTF-8}"
 export NO_AT_BRIDGE=1
+export GTK_A11Y=none
+export MOZ_DISABLE_RDD_SANDBOX=1
 UID_NOW=$(id -u)
 export XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$UID_NOW"
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
@@ -14,6 +16,11 @@ export MOZ_DISABLE_CONTENT_SANDBOX=1
 export MOZ_WEBRENDER=0
 if [ "${LINUXBOX_XORG_DRIVER:-fbdev}" = "fbdev" ]; then
     export LIBGL_ALWAYS_SOFTWARE=1
+else
+    unset LIBGL_ALWAYS_SOFTWARE
+    export MESA_SHADER_CACHE_DISABLE=false
+    export MESA_SHADER_CACHE_DIR="${HOME:-/home/${LINUXBOX_USER:-box}}/.cache/mesa_shader_cache"
+    mkdir -p "$MESA_SHADER_CACHE_DIR" 2>/dev/null || true
 fi
 
 if [ "${LINUXBOX_IN_DBUS:-0}" != "1" ]; then
@@ -26,7 +33,8 @@ fi
 
 UID_NOW=$(id -u)
 export XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$UID_NOW"
-mkdir -p "$XDG_RUNTIME_DIR" "$HOME/Desktop" "$HOME/.cache" "$HOME/.config/pcmanfm/default" 2>/dev/null || true
+export GVFS_DISABLE_FUSE=1
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/Desktop" "$HOME/Templates" "$HOME/.cache" "$HOME/.config/pcmanfm/default" 2>/dev/null || true
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 if [ ! -s "$HOME/.config/user-dirs.dirs" ]; then
     printf 'XDG_DESKTOP_DIR="$HOME/Desktop"\n' > "$HOME/.config/user-dirs.dirs" 2>/dev/null || true
@@ -38,6 +46,37 @@ else
     sudo -n /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
 fi
 xset s off -dpms >/dev/null 2>&1 || true
+
+E16_CFG="$HOME/.e16/e_config--0.0.cfg"
+if [ -f "$E16_CFG" ]; then
+    awk '
+    BEGIN {
+        kv["desktops.num"] = "1"
+        kv["desktops.dragbar_width"] = "0"
+        kv["desktops.areas_nx"] = "1"
+        kv["desktops.edge_flip_mode"] = "0"
+        kv["misc.place.screen_struts.top"] = "28"
+        kv["misc.place.screen_struts.bottom"] = "42"
+        kv["pagers.enable"] = "0"
+    }
+    {
+        pos = index($0, "=")
+        if (pos > 0) {
+            k = substr($0, 1, pos - 1)
+            gsub(/^[ \t]+|[ \t]+$/, "", k)
+            if (k in kv) {
+                print k " = " kv[k]
+                seen[k] = 1
+                next
+            }
+        }
+        print $0
+    }
+    END {
+        for (k in kv) if (!(k in seen)) print k " = " kv[k]
+    }
+    ' "$E16_CFG" > "${E16_CFG}.tmp" 2>/dev/null && mv "${E16_CFG}.tmp" "$E16_CFG" 2>/dev/null || rm -f "${E16_CFG}.tmp" 2>/dev/null || true
+fi
 
 (
     if command -v eesh >/dev/null 2>&1; then
@@ -52,6 +91,26 @@ xset s off -dpms >/dev/null 2>&1 || true
             i=$((i + 1))
         done
     fi
+    if [ "$UID_NOW" -eq 0 ]; then
+        /usr/local/bin/linuxbox-daemon session-ctl loading-off 2>/dev/null || true
+    else
+        sudo -n /usr/local/bin/linuxbox-daemon session-ctl loading-off 2>/dev/null || true
+    fi
+    if command -v tint2 >/dev/null 2>&1; then
+        nohup tint2 </dev/null >/dev/null 2>&1 &
+    fi
+    if command -v eesh >/dev/null 2>&1; then
+        timeout 2 eesh >/dev/null 2>&1 << 'EOF_EESH' || true
+set desktops.dragbar_width 0
+set misc.place.screen_struts.top 28
+set misc.place.screen_struts.bottom 42
+set desktops.num 1
+set desktops.areas_nx 1
+set desktops.edge_flip_mode 0
+set pagers.enable 0
+save_config
+EOF_EESH
+    fi
     if [ "${LINUXBOX_AUDIO_OUTPUT:-hdmi}" = "hdmi" ] && command -v pactl >/dev/null 2>&1; then
         pactl set-default-sink alsa_output.platform-hdmi-sound.stereo-fallback >/dev/null 2>&1 || true
     fi
@@ -62,8 +121,8 @@ xset s off -dpms >/dev/null 2>&1 || true
     if command -v pcmanfm >/dev/null 2>&1; then
         nohup pcmanfm --desktop --profile default </dev/null >/tmp/linuxbox-pcmanfm.log 2>&1 &
     fi
-    if command -v tint2 >/dev/null 2>&1; then
-        nohup tint2 </dev/null >/dev/null 2>&1 &
+    if command -v pulseaudio >/dev/null 2>&1; then
+        pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
     fi
     if command -v volumeicon >/dev/null 2>&1; then
         nohup volumeicon </dev/null >/tmp/linuxbox-volumeicon.log 2>&1 &
@@ -73,6 +132,21 @@ xset s off -dpms >/dev/null 2>&1 || true
     fi
     if command -v blueman-applet >/dev/null 2>&1 && ls /sys/class/bluetooth/hci* >/dev/null 2>&1; then
         nohup blueman-applet </dev/null >/tmp/linuxbox-blueman-applet.log 2>&1 &
+    fi
+    if command -v dunst >/dev/null 2>&1; then
+        nohup dunst </dev/null >/dev/null 2>&1 &
+    fi
+    if command -v clipit >/dev/null 2>&1; then
+        nohup clipit </dev/null >/dev/null 2>&1 &
+    fi
+    if command -v udiskie >/dev/null 2>&1; then
+        nohup udiskie --tray --automount --no-notify </dev/null >/dev/null 2>&1 &
+    fi
+    if [ -x /usr/local/bin/linuxbox-perf-hud ]; then
+        nohup /usr/local/bin/linuxbox-perf-hud </dev/null >/dev/null 2>&1 &
+    fi
+    if [ -x /usr/local/bin/linuxbox-cursor ]; then
+        nohup /usr/local/bin/linuxbox-cursor </dev/null >/dev/null 2>&1 &
     fi
 ) >/dev/null 2>&1 &
 

@@ -1,13 +1,14 @@
 use std::collections::BTreeSet;
 
 use linuxbox_i18n::{
-    detect_locale, export_i18n_json, export_kodi_po, msg_key_str, msg_placeholders, tf_locale,
-    translate, I18nCatalogSchema, Locale, MsgKey, ALL_KEYS, ALL_KODI_ENTRIES,
+    detect_locale, detect_locale_with_env, export_i18n_json, export_kodi_po, msg_key_str,
+    msg_placeholders, tf_locale, translate, I18nCatalogSchema, Locale, MsgKey, ALL_KEYS,
+    ALL_KODI_ENTRIES,
 };
 
 #[test]
 fn all_keys_non_empty_and_placeholders_consistent() {
-    assert!(!ALL_KEYS.is_empty());
+    assert_ne!(ALL_KEYS, []);
     let mut seen_keys = BTreeSet::new();
     for &key in ALL_KEYS {
         assert!(seen_keys.insert(msg_key_str(key)), "duplicate key string");
@@ -35,10 +36,11 @@ fn all_keys_non_empty_and_placeholders_consistent() {
 }
 
 #[test]
-fn kodi_entries_cover_contiguous_32001_to_32098() {
-    assert_eq!(ALL_KODI_ENTRIES.len(), 98);
+fn kodi_entries_cover_contiguous_32001_to_32105() {
+    assert_eq!(ALL_KODI_ENTRIES.len(), 105);
     for (idx, &(id, _)) in ALL_KODI_ENTRIES.iter().enumerate() {
-        assert_eq!(id, 32001 + idx as u32, "gap or out-of-order Kodi string ID");
+        let offset = u32::try_from(idx).expect("index fits u32");
+        assert_eq!(id, 32001 + offset, "gap or out-of-order Kodi string ID");
     }
 }
 
@@ -50,16 +52,16 @@ fn export_i18n_json_and_kodi_po_roundtrip() {
     assert_eq!(parsed.default_locale, "en-US");
     assert_eq!(parsed.supported_locales.len(), 3);
     assert_eq!(parsed.messages.len(), 3);
-    assert_eq!(parsed.kodi_po.get("en_gb").unwrap().len(), 98);
-    assert_eq!(parsed.kodi_po.get("pt_br").unwrap().len(), 98);
-    assert_eq!(parsed.kodi_po.get("es_es").unwrap().len(), 98);
+    assert_eq!(parsed.kodi_po.get("en_gb").unwrap().len(), 105);
+    assert_eq!(parsed.kodi_po.get("pt_br").unwrap().len(), 105);
+    assert_eq!(parsed.kodi_po.get("es_es").unwrap().len(), 105);
 
     for loc in [Locale::PtBr, Locale::EsEs] {
         let po = export_kodi_po(loc);
         assert!(!po.contains('\r'), "kodi .po export must be pure LF");
-        for id in 32001..=32098 {
+        for id in 32001..=32105 {
             let marker = format!("msgctxt \"#{id}\"");
-            assert!(po.contains(&marker), "missing {marker} in {:?}", loc);
+            assert!(po.contains(&marker), "missing {marker} in {loc:?}");
         }
     }
 
@@ -79,14 +81,40 @@ fn detect_locale_respects_priority_chain() {
         Locale::EsEs
     );
     assert_eq!(
-        detect_locale(Some("pt"), Some("en_US.UTF-8"), "en-US"),
+        detect_locale_with_env(Some("es-ES"), Some("pt_BR.UTF-8"), "en-US", |k| match k {
+            "LINUXBOX_LANG" | "LANG" => Some("pt_BR.UTF-8".into()),
+            _ => None,
+        }),
+        Locale::EsEs
+    );
+    assert_eq!(
+        detect_locale_with_env(None, Some("en_US.UTF-8"), "es-ES", |k| match k {
+            "LINUXBOX_LANG" => Some("pt".into()),
+            "LANG" => Some("en_US.UTF-8".into()),
+            _ => None,
+        }),
         Locale::PtBr
     );
-    if std::env::var_os("LINUXBOX_LANG").is_none() {
-        assert_eq!(
-            detect_locale(None, Some("pt_BR.UTF-8"), "en-US"),
-            Locale::PtBr
-        );
-        assert_eq!(detect_locale(None, None, "es-ES"), Locale::EsEs);
-    }
+    assert_eq!(
+        detect_locale_with_env(None, Some("pt_BR.UTF-8"), "en-US", |k| match k {
+            "LANG" => Some("es_ES.UTF-8".into()),
+            _ => None,
+        }),
+        Locale::PtBr
+    );
+    assert_eq!(
+        detect_locale_with_env(None, None, "es-ES", |k| match k {
+            "LC_ALL" => Some("POSIX".into()),
+            "LANG" => Some("C.UTF-8".into()),
+            _ => None,
+        }),
+        Locale::EsEs
+    );
+    assert_eq!(
+        detect_locale_with_env(None, None, "en-US", |k| match k {
+            "LANG" => Some("pt_BR.UTF-8".into()),
+            _ => None,
+        }),
+        Locale::PtBr
+    );
 }

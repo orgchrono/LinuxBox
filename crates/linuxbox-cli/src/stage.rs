@@ -33,19 +33,12 @@ fn copy_dir_flat_files(src_dir: &Path, dst_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
-    let assets = ctx.root.join("assets");
-    let rootfs = out_dir.join("rootfs");
-    if out_dir.exists() {
-        fs::remove_dir_all(out_dir)?;
-    }
-    fs::create_dir_all(&rootfs)?;
-
+fn render_static_assets(ctx: &AppContext, assets: &Path, rootfs: &Path) -> Result<()> {
     let user = &ctx.config.device.user;
     let user_home = rootfs.join("home").join(user);
     let root_home = rootfs.join("root");
 
-    // 1. Binarios, fontes C auxiliares e servicos OpenRC
+    // 1. Target binaries, C helpers, and OpenRC init scripts
     copy_dir_flat_files(&assets.join("usr-local-bin"), &rootfs.join("usr/local/bin"))?;
     if let Some(daemon_bin) = crate::daemon_build::daemon_binary_path(&ctx.root, &ctx.board.arch)
         && daemon_bin.is_file()
@@ -55,58 +48,34 @@ pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
     copy_dir_flat_files(&assets.join("c"), &rootfs.join("usr/local/src/linuxbox"))?;
     copy_dir_flat_files(&assets.join("init.d"), &rootfs.join("etc/init.d"))?;
 
-    // 2. Configs /etc estaticas
-    copy_file_ensure_dir(
-        &assets.join("etc/firefox/policies/policies.json"),
-        &rootfs.join("etc/firefox/policies/policies.json"),
-    )?;
-    copy_dir_flat_files(&assets.join("etc/rc_keymaps"), &rootfs.join("etc/rc_keymaps"))?;
-    copy_file_ensure_dir(
-        &assets.join("etc/X11/Xwrapper.config"),
-        &rootfs.join("etc/X11/Xwrapper.config"),
-    )?;
-    copy_file_ensure_dir(
-        &assets.join("etc/X11/00-keyboard.conf"),
-        &rootfs.join("etc/X11/xorg.conf.d/00-keyboard.conf"),
-    )?;
-    copy_dir_flat_files(&assets.join("etc/udev"), &rootfs.join("etc/udev/rules.d"))?;
-    copy_dir_flat_files(
-        &assets.join("etc/NetworkManager"),
-        &rootfs.join("etc/NetworkManager/conf.d"),
-    )?;
-    copy_dir_flat_files(
-        &assets.join("etc/NetworkManager/system-connections"),
-        &rootfs.join("etc/NetworkManager/system-connections"),
-    )?;
-    copy_dir_flat_files(
-        &assets.join("etc/polkit-1/rules.d"),
-        &rootfs.join("etc/polkit-1/rules.d"),
-    )?;
-    copy_dir_flat_files(
-        &assets.join("etc/elogind/logind.conf.d"),
-        &rootfs.join("etc/elogind/logind.conf.d"),
-    )?;
-    copy_dir_flat_files(&assets.join("etc/conf.d"), &rootfs.join("etc/conf.d"))?;
-    copy_dir_flat_files(
-        &assets.join("etc/security/limits.d"),
-        &rootfs.join("etc/security/limits.d"),
-    )?;
-    copy_dir_flat_files(
-        &assets.join("etc/profile.d"),
-        &rootfs.join("etc/profile.d"),
-    )?;
-    copy_dir_flat_files(&assets.join("etc/chrony"), &rootfs.join("etc/chrony"))?;
-    copy_dir_flat_files(&assets.join("etc/network"), &rootfs.join("etc/network"))?;
-    copy_dir_flat_files(
-        &assets.join("etc/modules-load.d"),
-        &rootfs.join("etc/modules-load.d"),
-    )?;
-    copy_dir_flat_files(
-        &assets.join("etc/nftables.d"),
-        &rootfs.join("etc/nftables.d"),
-    )?;
+    // 2. Static /etc configuration files
+    for (src, dst) in [
+        ("etc/firefox/policies/policies.json", "etc/firefox/policies/policies.json"),
+        ("etc/X11/Xwrapper.config", "etc/X11/Xwrapper.config"),
+        ("etc/X11/00-keyboard.conf", "etc/X11/xorg.conf.d/00-keyboard.conf"),
+        ("etc/X11/45-linuxbox-mouse.conf", "etc/X11/xorg.conf.d/45-linuxbox-mouse.conf"),
+    ] {
+        copy_file_ensure_dir(&assets.join(src), &rootfs.join(dst))?;
+    }
+    for (src, dst) in [
+        ("etc/rc_keymaps", "etc/rc_keymaps"),
+        ("etc/udev", "etc/udev/rules.d"),
+        ("etc/NetworkManager", "etc/NetworkManager/conf.d"),
+        ("etc/NetworkManager/system-connections", "etc/NetworkManager/system-connections"),
+        ("etc/polkit-1/rules.d", "etc/polkit-1/rules.d"),
+        ("etc/elogind/logind.conf.d", "etc/elogind/logind.conf.d"),
+        ("etc/conf.d", "etc/conf.d"),
+        ("etc/security/limits.d", "etc/security/limits.d"),
+        ("etc/profile.d", "etc/profile.d"),
+        ("etc/chrony", "etc/chrony"),
+        ("etc/network", "etc/network"),
+        ("etc/modules-load.d", "etc/modules-load.d"),
+        ("etc/nftables.d", "etc/nftables.d"),
+    ] {
+        copy_dir_flat_files(&assets.join(src), &rootfs.join(dst))?;
+    }
 
-    // 3. Desktop configs e perfis de navegador
+    // 3. Desktop configs and browser profiles
     let desk = assets.join("desktop");
     for home in [&user_home, &root_home] {
         copy_file_ensure_dir(&desk.join("xinitrc"), &home.join(".xinitrc"))?;
@@ -116,6 +85,10 @@ pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
         copy_file_ensure_dir(&desk.join("mpv.conf"), &home.join(".config/mpv/mpv.conf"))?;
         copy_file_ensure_dir(&desk.join("volumeicon.conf"), &home.join(".config/volumeicon/volumeicon"))?;
         copy_file_ensure_dir(&desk.join("netsurf-choices"), &home.join(".config/netsurf/Choices"))?;
+        copy_file_ensure_dir(&desk.join("dunstrc"), &home.join(".config/dunst/dunstrc"))?;
+        copy_file_ensure_dir(&desk.join("rofi.rasi"), &home.join(".config/rofi/config.rasi"))?;
+        copy_file_ensure_dir(&desk.join("conky.conf"), &home.join(".config/conky/conky.conf"))?;
+        copy_file_ensure_dir(&desk.join("clipitrc"), &home.join(".config/clipit/clipitrc"))?;
     }
     copy_file_ensure_dir(
         &desk.join("xinitrc"),
@@ -138,7 +111,7 @@ pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
         &user_home.join(".mozilla/firefox/linuxbox.default/user.js"),
     )?;
 
-    // 4. Icones SVG e atalhos .desktop
+    // 4. SVG icons and .desktop shortcuts
     fs::create_dir_all(rootfs.join("usr/share/backgrounds"))?;
     copy_dir_flat_files(&desk.join("icons"), &rootfs.join("usr/share/pixmaps"))?;
     copy_dir_flat_files(&desk.join("desktop-entries"), &user_home.join("Desktop"))?;
@@ -147,7 +120,7 @@ pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
         &rootfs.join("usr/share/applications"),
     )?;
 
-    // 5. Chave SSH publica (se configurada)
+    // 5. Optional SSH authorized_keys
     if !ctx.config.device.ssh_pubkey_path.trim().is_empty() {
         let pub_path = expand_tilde(&ctx.config.device.ssh_pubkey_path);
         if pub_path.is_file() {
@@ -158,8 +131,11 @@ pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
             }
         }
     }
+    Ok(())
+}
 
-    // 6. Arquivos renderizados do SSOT (unico ponto de verdade)
+fn render_ssot_artifacts(ctx: &AppContext, out_dir: &Path, rootfs: &Path) -> Result<()> {
+    // 6. SSOT-rendered runtime configs and build plan
     let lb_etc = rootfs.join("etc/linuxbox");
     fs::create_dir_all(&lb_etc)?;
     fs::write(lb_etc.join("runtime.env"), ctx.plan.render_runtime_env())?;
@@ -260,6 +236,20 @@ pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
         out_dir.join("extlinux.conf.sample"),
         ctx.plan.render_extlinux_conf("${ROOT_UUID}", None),
     )?;
-
     Ok(())
+}
+
+/// Renders all static target assets and SSOT-generated configs into `out_dir`.
+///
+/// # Errors
+/// Returns an error if copying assets, generating i18n/JSON catalogs, or writing staging files fails.
+pub fn render_to_dir(ctx: &AppContext, out_dir: &Path) -> Result<()> {
+    let assets = ctx.root.join("assets");
+    let rootfs = out_dir.join("rootfs");
+    if out_dir.exists() {
+        fs::remove_dir_all(out_dir)?;
+    }
+    fs::create_dir_all(&rootfs)?;
+    render_static_assets(ctx, &assets, &rootfs)?;
+    render_ssot_artifacts(ctx, out_dir, &rootfs)
 }

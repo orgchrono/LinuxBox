@@ -1,0 +1,32 @@
+mainPageUrl: http://127.0.0.1:8080/
+subPageUrls:
+  - http://127.0.0.1:8080/cast
+  - http://127.0.0.1:8080/clock
+  - http://127.0.0.1:8080/leds
+  - http://127.0.0.1:8080/settings
+  - http://127.0.0.1:8080/accounts
+  - http://127.0.0.1:8080/dev
+  - http://127.0.0.1:8080/login
+pages:
+  - url: http://127.0.0.1:8080/
+    features: System telemetry overview (CPU, GPU, RAM, CMA, zRAM), virtual IR remote control, session mode status, and navigation links to all Web Hub tools.
+  - url: http://127.0.0.1:8080/cast
+    features: Native zero-WebView touchpad, keyboard, virtual gamepad (/dev/uinput), AirPlay, scrcpy, Box VNC screen sharing, and pairing QR code.
+  - url: http://127.0.0.1:8080/clock
+    features: Living-room ambient LED clock display with mode status and return navigation.
+  - url: http://127.0.0.1:8080/leds
+    features: Interactive front-panel LED color, brightness dimmer, standby intensity, animation preset selector, live simulator, and semantic role mapping.
+  - url: http://127.0.0.1:8080/settings
+    features: Locale, X11 keymap, timezone, HDMI display sliders, LAN security password rotation, and Wi-Fi & Network scanner/connection manager.
+  - url: http://127.0.0.1:8080/accounts
+    features: Streaming accounts status grid, QR TV login helper, YouTube TV/Free playback actions, and remote text keyboard sender.
+  - url: http://127.0.0.1:8080/dev
+    features: Developer mode toggle, Kodi debug OSD toggle, ADB TCP control, live hardware probe viewer, IR scancode learner, and journal/daemon log viewer.
+  - url: http://127.0.0.1:8080/login
+    features: PIN request on TV and password login form for remote Web Hub authentication.
+persona: >
+  TV Box / single-board computer owner managing their LinuxBox living-room media
+  appliance from a mobile phone or laptop browser over LAN, needing legible high-contrast
+  typography, properly labeled controls, and full keyboard/screen-reader accessibility.
+report:
+  output: .linuxbox/reports/uxlint-report.md

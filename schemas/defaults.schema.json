@@ -28,6 +28,20 @@
     },
     "paths": {
       "$ref": "#/definitions/PathsDefaultsSpec"
+    },
+    "soc_profiles": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/SocProfileSpec"
+      }
+    },
+    "streaming_platforms": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/StreamingPlatformSpec"
+      }
     }
   },
   "definitions": {
@@ -278,6 +292,20 @@
           "format": "uint64",
           "minimum": 0.0
         },
+        "default_linuxtv_actions": {
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "default_pcbox_actions": {
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "kodi_ipc_poll_ms": {
           "type": "integer",
           "format": "uint32",
@@ -370,15 +398,35 @@
     "NetworkDefaultsSpec": {
       "type": "object",
       "required": [
+        "adb_tcp_port",
+        "input_udp_port",
+        "kodi_eventserver_port",
         "kodi_jsonrpc_host",
         "kodi_jsonrpc_port",
         "obs_websocket_port",
+        "slyguy_proxy_port",
         "ssh_connect_timeout_sec",
         "ssh_default_password",
         "ssh_port",
+        "vnc_port",
         "web_hub_port"
       ],
       "properties": {
+        "adb_tcp_port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
+        "input_udp_port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
+        "kodi_eventserver_port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
         "kodi_jsonrpc_host": {
           "type": "string"
         },
@@ -392,6 +440,11 @@
           "format": "uint16",
           "minimum": 0.0
         },
+        "slyguy_proxy_port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
         "ssh_connect_timeout_sec": {
           "type": "integer",
           "format": "uint64",
@@ -401,6 +454,11 @@
           "type": "string"
         },
         "ssh_port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
+        "vnc_port": {
           "type": "integer",
           "format": "uint16",
           "minimum": 0.0
@@ -421,16 +479,20 @@
         "backups_relpath",
         "bootloader_backup_name",
         "cache_relpath",
+        "cast_state_file",
         "config_filename",
         "constants_json",
+        "daemon_bin",
         "default_mode_file",
         "dev_mode_file",
+        "display_json",
         "edition_json",
         "etc_dir",
         "example_config_filename",
         "ffmpeg_vpu_dir",
         "hw_probe_bin",
         "i18n_json",
+        "input_token_file",
         "ir_actions_json",
         "ir_daemon_bin",
         "ir_last_events_file",
@@ -441,6 +503,7 @@
         "kodi_action_file",
         "kodi_active_qr_file",
         "kodi_autofill_file",
+        "kodi_db_bin",
         "kodi_ipc_dir",
         "led_ctl_bin",
         "leds_conf",
@@ -449,6 +512,10 @@
         "mode_switch_bin",
         "open_url_bin",
         "out_relpath",
+        "perf_hud_flag",
+        "perf_hud_json",
+        "perf_hud_mode",
+        "perf_hud_pid",
         "power_state_file",
         "profiles_json",
         "rc_keymaps_dir",
@@ -484,16 +551,25 @@
         "cache_relpath": {
           "type": "string"
         },
+        "cast_state_file": {
+          "type": "string"
+        },
         "config_filename": {
           "type": "string"
         },
         "constants_json": {
           "type": "string"
         },
+        "daemon_bin": {
+          "type": "string"
+        },
         "default_mode_file": {
           "type": "string"
         },
         "dev_mode_file": {
+          "type": "string"
+        },
+        "display_json": {
           "type": "string"
         },
         "edition_json": {
@@ -512,6 +588,9 @@
           "type": "string"
         },
         "i18n_json": {
+          "type": "string"
+        },
+        "input_token_file": {
           "type": "string"
         },
         "ir_actions_json": {
@@ -544,6 +623,9 @@
         "kodi_autofill_file": {
           "type": "string"
         },
+        "kodi_db_bin": {
+          "type": "string"
+        },
         "kodi_ipc_dir": {
           "type": "string"
         },
@@ -566,6 +648,18 @@
           "type": "string"
         },
         "out_relpath": {
+          "type": "string"
+        },
+        "perf_hud_flag": {
+          "type": "string"
+        },
+        "perf_hud_json": {
+          "type": "string"
+        },
+        "perf_hud_mode": {
+          "type": "string"
+        },
+        "perf_hud_pid": {
           "type": "string"
         },
         "power_state_file": {
@@ -611,6 +705,117 @@
           "type": "string"
         },
         "xinitrc_file": {
+          "type": "string"
+        }
+      }
+    },
+    "SocProfileSpec": {
+      "type": "object",
+      "required": [
+        "compatible_hints",
+        "default_cma_mb",
+        "default_cpu_governor",
+        "default_gpu_governor",
+        "default_gpu_polling_ms",
+        "family",
+        "max_gpio_chips",
+        "max_gpio_lines_per_chip"
+      ],
+      "properties": {
+        "compatible_hints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default_cma_mb": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "default_cpu_governor": {
+          "type": "string"
+        },
+        "default_gpu_governor": {
+          "type": "string"
+        },
+        "default_gpu_polling_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "default_ir_modules": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default_kernel_modules": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "family": {
+          "type": "string"
+        },
+        "max_gpio_chips": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "max_gpio_lines_per_chip": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      }
+    },
+    "StreamingPlatformSpec": {
+      "type": "object",
+      "required": [
+        "accent_hex",
+        "addon_id",
+        "auth_kind",
+        "category",
+        "id",
+        "login_builtin",
+        "name",
+        "open_builtin"
+      ],
+      "properties": {
+        "accent_hex": {
+          "type": "string"
+        },
+        "addon_id": {
+          "type": "string"
+        },
+        "auth_kind": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "favorite": {
+          "default": false,
+          "type": "boolean"
+        },
+        "favorite_label": {
+          "default": "",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "login_builtin": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "open_builtin": {
           "type": "string"
         }
       }

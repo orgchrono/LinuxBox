@@ -1,6 +1,6 @@
 id = "jukebox"
-name = "Jukebox Audiófilo & Rádio Despertador"
-description = "Player MPD/MPC leve com AirPlay para áudio 24/7"
+name = "Audiophile Jukebox & Clock Radio"
+description = "Lightweight MPD/MPC player with AirPlay for 24/7 audio streaming"
 
 [packages]
 alpine_required = []

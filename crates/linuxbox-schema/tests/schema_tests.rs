@@ -25,15 +25,15 @@ fn parses_and_validates_all_repo_ssot_files() {
     let sources: SourcesManifest = load_toml(&root.join("sources.toml")).unwrap();
     assert_eq!(sources.version, "0.2.0");
     validate_sources(&sources).unwrap();
-    assert!(!sources.rkbin.loader_url.is_empty());
-    assert!(!sources.nura.home_url.is_empty());
+    assert_ne!(sources.rkbin.loader_url, "");
+    assert_ne!(sources.nura.home_url, "");
     assert_eq!(sources.rootfs.provider, "alpine");
     assert_eq!(sources.rootfs.layers.core, "core-rootfs");
     assert_eq!(sources.rootfs.layers.tv, "tv-rootfs");
     assert_eq!(sources.rootfs.layers.pc, "pc-rootfs");
-    assert!(!sources.images.armbian.url.is_empty());
-    assert!(!sources.images.libreelec.url.is_empty());
-    assert!(!sources.kodi.widevine_modules_url.is_empty());
+    assert_ne!(sources.images.armbian.url, "");
+    assert_ne!(sources.images.libreelec.url, "");
+    assert_ne!(sources.kodi.widevine_modules_url, "");
     let kodi_ids: Vec<&str> = sources.kodi.repos.iter().map(|r| r.id.as_str()).collect();
     for expected in ["kodi_omega", "slyguy", "castagnait", "sandmann79"] {
         assert!(kodi_ids.contains(&expected), "missing kodi repo '{expected}'");
@@ -49,7 +49,7 @@ fn parses_and_validates_all_repo_ssot_files() {
             edition_ids.push(ed.id);
         }
     }
-    for exp in ["fusion", "tv", "pcbox", "core", "libreelec"] {
+    for exp in ["linuxbox", "core", "libreelec"] {
         assert!(edition_ids.contains(&exp.to_string()), "missing edition '{exp}'");
     }
 
@@ -203,12 +203,12 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
     let plan = ResolvedPlan::resolve_with_ssot(&cfg, &board, &profiles, Some(edition), Some(remote));
 
     let env_txt = plan.render_runtime_env();
-    assert!(env_txt.contains("LINUXBOX_EDITION=\"fusion\""));
+    assert!(env_txt.contains("LINUXBOX_EDITION=\"linuxbox\""));
     assert!(env_txt.contains("LINUXBOX_DEFAULT_MODE=\"linuxtv\""));
     assert!(env_txt.contains("LINUXBOX_BOARD_SOC=\"RK3229\""));
     assert!(env_txt.contains("LINUXBOX_HOSTNAME=\"box\""));
     assert!(env_txt.contains("LINUXBOX_BROWSER=\"firefox-esr\""));
-    assert!(env_txt.contains("LINUXBOX_ZRAM_SIZE_MB=\"512\""));
+    assert!(env_txt.contains("LINUXBOX_ZRAM_SIZE_MB=\"256\""));
     assert!(env_txt.contains("LINUXBOX_AUDIO_OUTPUT=\"hdmi\""));
     assert!(env_txt.contains("LINUXBOX_ALSA_HDMI_DEVICE=\"ALSA:default|Default (HDMI 100c0000.i2s0-i2s-hifi i2s-hifi-0)\""));
     assert!(env_txt.contains("LINUXBOX_AUDIO_SAMPLE_RATE=\"48000\""));
@@ -218,9 +218,9 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
     assert!(env_txt.contains("LINUXBOX_CPU_GOVERNOR=\"schedutil\""));
     assert!(env_txt.contains("LINUXBOX_GPU_GOVERNOR=\"simple_ondemand\""));
     assert!(env_txt.contains("LINUXBOX_GPU_POLLING_MS=\"50\""));
-    assert!(env_txt.contains("LINUXBOX_THERMAL_WARN_HIGH_C=\"88\""));
-    assert!(env_txt.contains("LINUXBOX_THERMAL_WARN_CLEAR_C=\"82\""));
-    assert!(env_txt.contains("LINUXBOX_KODI_CACHE_MB=\"40\""));
+    assert!(env_txt.contains("LINUXBOX_THERMAL_WARN_HIGH_C=\"92\""));
+    assert!(env_txt.contains("LINUXBOX_THERMAL_WARN_CLEAR_C=\"85\""));
+    assert!(env_txt.contains("LINUXBOX_KODI_CACHE_MB=\"24\""));
     assert!(env_txt.contains("LINUXBOX_REMOTE_ID=\"btv-e9-nec\""));
     assert!(env_txt.contains("LINUXBOX_IR_KEYMAP=\"/etc/rc_keymaps/btv_e9.toml\""));
     assert!(env_txt.contains("LINUXBOX_IR_ACTIONS_FILE=\"/etc/linuxbox/ir-actions.json\""));
@@ -257,7 +257,9 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
 
     let sysctl = plan.render_sysctl_conf();
     assert!(sysctl.contains("vm.oom_kill_allocating_task=0"));
-    assert!(sysctl.contains("vm.swappiness=80"));
+    assert!(sysctl.contains("vm.swappiness=30"));
+    assert!(sysctl.contains("vm.vfs_cache_pressure=100"));
+    assert!(sysctl.contains("vm.min_free_kbytes=12288"));
 
     let extlinux = plan.render_extlinux_conf("1111-2222", None);
     assert!(extlinux.contains("MENU TITLE LinuxBox / LinuxTV Boot Menu"));
@@ -289,7 +291,7 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
 }
 
 #[test]
-fn validates_and_renders_led_states_truth_table() {
+fn rejects_invalid_led_states_and_protected_pins() {
     let root = repo_root();
     let cfg: UserConfig = load_toml(&root.join("linuxbox.example.toml")).unwrap();
     let profiles = load_profiles(&root.join("profiles"), &cfg.profiles).unwrap();
@@ -387,9 +389,14 @@ fn validates_and_renders_led_states_truth_table() {
     board.led_states.push(dup);
     let err = validate_all(&cfg, &board, &profiles).unwrap_err();
     assert!(matches!(err, SchemaError::Validation(msg) if msg.contains("Duplicate LED state name")));
+}
 
-    // Render check with clean board (multi-group: power + net + all + PWM duty)
-    board = load_board(&root.join("boards"), "btv-e9-xt-mx5").unwrap();
+#[test]
+fn validates_and_renders_led_states_truth_table() {
+    let root = repo_root();
+    let cfg: UserConfig = load_toml(&root.join("linuxbox.example.toml")).unwrap();
+    let profiles = load_profiles(&root.join("profiles"), &cfg.profiles).unwrap();
+    let board = load_board(&root.join("boards"), "btv-e9-xt-mx5").unwrap();
     let plan = ResolvedPlan::resolve(&cfg, &board, &profiles);
     let leds_txt = plan.render_leds_conf();
     assert!(leds_txt.contains("gpiochip3:21=high@35"));

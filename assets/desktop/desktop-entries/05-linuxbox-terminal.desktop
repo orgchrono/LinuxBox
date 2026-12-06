@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Terminal
+Name[pt_BR]=Terminal
+Name[es]=Terminal
+Comment=Open Nura OS system shell
+Comment[pt_BR]=Abrir terminal do sistema Nura OS
+Comment[es]=Abrir terminal del sistema Nura OS
+Exec=/usr/local/bin/linuxbox-daemon desktop-ctl --open-terminal
+Icon=/usr/share/pixmaps/linuxbox_terminal.svg
+Terminal=false
+Categories=System;TerminalEmulator;

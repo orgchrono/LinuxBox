@@ -25,6 +25,10 @@ pub struct AppContext {
 }
 
 impl AppContext {
+    /// Loads and validates `linuxbox.toml`, `boards/`, `profiles/`, `editions/`, `remotes/`, and `sources.toml`.
+    ///
+    /// # Errors
+    /// Returns an error if any SSOT file is missing, unreadable, or fails schema validation.
     pub fn load(root_opt: Option<&Path>, config_opt: Option<&Path>) -> Result<Self> {
         let root = resolve_repo_root(root_opt)?;
         let config_path = resolve_config_path(&root, config_opt)?;
@@ -100,6 +104,10 @@ impl AppContext {
         })
     }
 
+    /// Persists `.linuxbox/state.json` atomically after creating parent directories.
+    ///
+    /// # Errors
+    /// Returns an error if serialization or filesystem writes fail.
     pub fn save_state(&self) -> Result<()> {
         if let Some(parent) = self.state_path.parent() {
             fs::create_dir_all(parent)?;
@@ -109,11 +117,16 @@ impl AppContext {
         Ok(())
     }
 
+    #[must_use]
     pub fn logs_dir(&self) -> PathBuf {
         self.root.join(&linuxbox_schema::DEFAULTS.paths.logs_relpath)
     }
 }
 
+/// Locates the `LinuxBox` workspace root from `root_opt`, `cwd`, or executable ancestors.
+///
+/// # Errors
+/// Returns an error if no matching directory containing `boards/`, `profiles/`, and `assets/` exists.
 pub fn resolve_repo_root(root_opt: Option<&Path>) -> Result<PathBuf> {
     if let Some(p) = root_opt {
         if is_repo_root(p) {
