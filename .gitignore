@@ -1,8 +1,8 @@
 /target
 .btv/
 .linuxbox/
-btv.toml
-linuxbox.toml
+/btv.toml
+/linuxbox.toml
 __pycache__/
 *.py[cod]
 .mypy_cache/

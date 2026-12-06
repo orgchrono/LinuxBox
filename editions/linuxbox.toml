@@ -1,0 +1,9 @@
+id = "linuxbox"
+name = "LinuxBox"
+description = "Dual-mode flagship edition: boots straight into LinuxTV (Kodi 21 GBM + VPU) and switches seamlessly to PCBox Desktop (E16 + Native Linux Tools + Browser + Web Hub)."
+default_mode = "linuxtv"
+rootfs_layers = ["minirootfs", "core-rootfs", "tv-rootfs", "pc-rootfs"]
+base_profiles = ["base-desktop", "hub-sala", "linuxtv"]
+supports_mode_switch = true
+builder_target = "linuxbox"
+estimated_ram_mb = 310
