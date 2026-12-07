@@ -189,9 +189,9 @@ window_phase_offset = 2.0
 [hardware]
 cma_mb = 128
 kodi_cache_mb = 24
-zram_mb = 256
+zram_mb = 512
 zram_algo = "lz4"
-swappiness = 30
+swappiness = 80
 audio_sample_rate = 48000
 audio_channels = 2
 alsa_hdmi_device = "ALSA:default|Default (HDMI 100c0000.i2s0-i2s-hifi i2s-hifi-0)"

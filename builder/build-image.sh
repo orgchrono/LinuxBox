@@ -320,7 +320,7 @@ is_tv_pkg() {
 
 is_pc_pkg() {
     case "$1" in
-        xorg*|xf86-*|e16|tint2|pcmanfm|feh|firefox*|gtk+*|mousepad|galculator|arandr|lxappearance|blueman|networkmanager-applet|nm-connection-editor|xterm|lxterminal|gvfs*|adwaita*|volumeicon|pavucontrol|pulseaudio*|conky|rofi) return 0 ;;
+        xorg*|xf86-*|e16|tint2|pcmanfm|feh|firefox*|gtk+*|mousepad|galculator|arandr|lxappearance|blueman|networkmanager-applet|nm-connection-editor|xterm|lxterminal|gvfs*|adwaita*|volumeicon|pavucontrol|pulseaudio*|rofi) return 0 ;;
         *) return 1 ;;
     esac
 }

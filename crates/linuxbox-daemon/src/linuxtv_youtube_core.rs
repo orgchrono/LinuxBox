@@ -1,0 +1,183 @@
+#![forbid(unsafe_code)]
+//! Pure patchers for `plugin.video.youtube` OAuth polling and localization catalogs.
+
+const YT_SLOWDOWN_MARKER: &str = "# linuxbox-yt-slowdown-fix";
+
+const YT_OLD_LOOP: &str = concat!(
+    "                for _ in range(steps):\n",
+    "                    progress_dialog.update()\n",
+    "                    json_data = client.request_access_token(\n",
+    "                        token_idx, device_code\n",
+    "                    )\n",
+    "                    if not json_data:\n",
+    "                        break\n\n",
+    "                    logging.debug('Requesting access token: {data!p}',\n",
+    "                                  data=json_data)\n\n",
+    "                    if 'error' not in json_data:\n",
+    "                        access_token = json_data.get('access_token', '')\n",
+    "                        refresh_token = json_data.get('refresh_token', '')\n",
+    "                        if not access_token and not refresh_token:\n",
+    "                            expiry = 0\n",
+    "                        else:\n",
+    "                            expiry = int(json_data.get('expires_in', 3600))\n",
+    "                        new_token = (access_token, expiry, refresh_token)\n",
+    "                        break\n\n",
+    "                    if json_data['error'] != 'authorization_pending':\n",
+    "                        message = json_data['error']\n",
+    "                        title = '%s: %s' % (context.get_name(), message)\n",
+    "                        ui.show_notification(message, title)\n",
+    "                        logging.error_trace('Access token request error - %s',\n",
+    "                                            message)\n",
+    "                        break\n\n",
+    "                    if progress_dialog.is_aborted():\n",
+    "                        break\n\n",
+    "                    context.sleep(interval)",
+);
+
+const YT_NEW_LOOP: &str = concat!(
+    "                for _ in range(steps):\n",
+    "                    # linuxbox-yt-slowdown-fix\n",
+    "                    waited = 0.0\n",
+    "                    while waited < float(interval) and not progress_dialog.is_aborted():\n",
+    "                        context.sleep(0.5)\n",
+    "                        waited += 0.5\n",
+    "                    if progress_dialog.is_aborted():\n",
+    "                        break\n",
+    "                    progress_dialog.update()\n",
+    "                    try:\n",
+    "                        json_data = client.request_access_token(\n",
+    "                            token_idx, device_code\n",
+    "                        )\n",
+    "                    except LoginException as exc:\n",
+    "                        err_txt = repr(exc).lower()\n",
+    "                        if 'slow_down' in err_txt:\n",
+    "                            interval = min(interval + 5, 15)\n",
+    "                            continue\n",
+    "                        if 'authorization_pending' in err_txt:\n",
+    "                            continue\n",
+    "                        raise\n",
+    "                    if not json_data:\n",
+    "                        break\n\n",
+    "                    logging.debug('Requesting access token: {data!p}',\n",
+    "                                  data=json_data)\n\n",
+    "                    if 'error' not in json_data:\n",
+    "                        access_token = json_data.get('access_token', '')\n",
+    "                        refresh_token = json_data.get('refresh_token', '')\n",
+    "                        if not access_token and not refresh_token:\n",
+    "                            expiry = 0\n",
+    "                        else:\n",
+    "                            expiry = int(json_data.get('expires_in', 3600))\n",
+    "                        new_token = (access_token, expiry, refresh_token)\n",
+    "                        break\n\n",
+    "                    if json_data['error'] == 'slow_down':\n",
+    "                        interval = min(interval + 5, 15)\n",
+    "                        continue\n",
+    "                    if json_data['error'] != 'authorization_pending':\n",
+    "                        message = json_data['error']\n",
+    "                        title = '%s: %s' % (context.get_name(), message)\n",
+    "                        ui.show_notification(message, title)\n",
+    "                        logging.error_trace('Access token request error - %s',\n",
+    "                                            message)\n",
+    "                        break",
+);
+
+/// Patches `plugin.video.youtube`'s `yt_login.py` to wait `interval` before polling and handle `slow_down`.
+#[must_use]
+pub fn patch_youtube_yt_login_py(src: &str) -> Option<String> {
+    if src.contains(YT_SLOWDOWN_MARKER) || !src.contains(YT_OLD_LOOP) {
+        return None;
+    }
+    Some(src.replacen(YT_OLD_LOOP, YT_NEW_LOOP, 1))
+}
+
+fn po_translations(lang: &str) -> Option<[(&'static str, &'static str); 3]> {
+    match lang {
+        "pt_br" => Some([
+            ("30546", "Faça login e conclua todas as solicitações de autorização"),
+            ("30547", "Você poderá ser solicitado a entrar e autorizar o acesso para que este add-on funcione corretamente."),
+            ("30548", "Falha no processo de autorização. Verifique o log para mais detalhes.[CR][CR]Instruções: [B]https://ytaddon.page.link/keys[/B]"),
+        ]),
+        "es_es" => Some([
+            ("30546", "Inicia sesión y completa todas las solicitudes de autorización"),
+            ("30547", "Es posible que se te pida iniciar sesión y autorizar el acceso para que este complemento funcione correctamente."),
+            ("30548", "Error en el proceso de autorización. Revisa el registro para más información.[CR][CR]Instrucciones: [B]https://ytaddon.page.link/keys[/B]"),
+        ]),
+        "en_us" => Some([
+            ("30546", "Please sign in and complete all access authorization prompts"),
+            ("30547", "You may be prompted to sign in and enable access to multiple applications so that this addon can function properly."),
+            ("30548", "Authorization process failed. Check the log for more information about this message.[CR][CR]Refer to the wiki for detailed setup instructions: [B]https://ytaddon.page.link/keys[/B]"),
+        ]),
+        _ => None,
+    }
+}
+
+/// Fills missing translations and fixes UK "authorisation" spelling in `YouTube` `strings.po`.
+#[must_use]
+pub fn patch_youtube_strings_po(src: &str, lang: &str) -> Option<String> {
+    let items = po_translations(lang)?;
+    let mut lines: Vec<String> = src.lines().map(ToString::to_string).collect();
+    let mut cur_id: Option<String> = None;
+    let mut changed = false;
+
+    for line in &mut lines {
+        let trim = line.trim();
+        if let Some(rest) = trim.strip_prefix("msgctxt \"#")
+            && let Some(id) = rest.strip_suffix('"')
+        {
+            cur_id = Some(id.to_string());
+        } else if trim == "msgstr \"\""
+            && let Some(ref cid) = cur_id
+            && let Some(&(_, want)) = items.iter().find(|&&(id, _)| id == cid)
+        {
+            *line = format!("msgstr \"{want}\"");
+            changed = true;
+            cur_id = None;
+        } else if trim.starts_with("msgstr ") {
+            cur_id = None;
+        }
+    }
+    if !changed {
+        return None;
+    }
+    let mut out = lines.join("\n");
+    if src.ends_with('\n') {
+        out.push('\n');
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn patches_yt_login_slow_down_idempotently() {
+        let src = format!("def f():\n    with ui.create_progress_dialog() as pd:\n{YT_OLD_LOOP}\n");
+        let p1 = patch_youtube_yt_login_py(&src).expect("should patch upstream loop");
+        assert!(p1.contains("# linuxbox-yt-slowdown-fix"));
+        assert!(p1.contains("interval = min(interval + 5, 15)"));
+        assert!(patch_youtube_yt_login_py(&p1).is_none());
+    }
+
+    #[test]
+    fn patches_po_catalogs_and_fixes_authorisation_spelling() {
+        let po = concat!(
+            "msgctxt \"#30546\"\n",
+            "msgid \"Please sign in and complete all access authorisation prompts\"\n",
+            "msgstr \"\"\n\n",
+            "msgctxt \"#30547\"\n",
+            "msgid \"You may be prompted...\"\n",
+            "msgstr \"\"\n\n",
+            "msgctxt \"#30548\"\n",
+            "msgid \"Authorisation process failed...\"\n",
+            "msgstr \"\"\n",
+        );
+        let pt = patch_youtube_strings_po(po, "pt_br").unwrap();
+        assert!(pt.contains("msgstr \"Faça login e conclua todas as solicitações de autorização\""));
+        assert!(patch_youtube_strings_po(&pt, "pt_br").is_none());
+
+        let en = patch_youtube_strings_po(po, "en_us").unwrap();
+        assert!(en.contains("msgstr \"Authorization process failed."));
+        assert!(patch_youtube_strings_po(&en, "en_us").is_none());
+    }
+}

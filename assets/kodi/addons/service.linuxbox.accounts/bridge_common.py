@@ -325,7 +325,7 @@ def run_root_json(cmd: list[str], timeout: float = 8.0) -> tuple[int, dict[str, 
 
 def clear_perf_props(win: Any) -> None:
     """Clear all LinuxBoxPerf.* Home window properties."""
-    for suffix in ("Visible", "CpuMeta", "Core0", "Core1", "Core2", "Core3", "Gpu", "Vpu", "Net", "Mem"):
+    for suffix in ("Visible", "CpuMeta", "Core0", "Core1", "Core2", "Core3", "Gpu", "Vpu", "Net", "Mem", "Uptime"):
         win.clearProperty(f"LinuxBoxPerf.{suffix}")
 
 def sync_perf_props(win: Any, pdata: dict[str, Any]) -> None:
@@ -336,6 +336,7 @@ def sync_perf_props(win: Any, pdata: dict[str, Any]) -> None:
     set_home_prop(win, "LinuxBoxPerf.Visible", "1")
     for prop, key in (("CpuMeta", "cpu_meta"), ("Gpu", "gpu"), ("Vpu", "vpu"), ("Net", "net"), ("Mem", "mem")):
         set_home_prop(win, f"LinuxBoxPerf.{prop}", pdata.get(key, ""))
+    set_home_prop(win, "LinuxBoxPerf.Uptime", pdata.get("uptime", ""))
     cores = pdata.get("cores") or []
     for idx in range(4):
         set_home_prop(win, f"LinuxBoxPerf.Core{idx}", cores[idx] if idx < len(cores) else "")

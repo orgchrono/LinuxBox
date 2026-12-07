@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
@@ -100,19 +100,6 @@ impl SelfTestSpec {
             expected_default_services: str_vec("expected_default_services"),
         })
     }
-}
-
-pub fn record_check(out: &mut Vec<CheckOutcome>, suite: &str, name: &str, spec: &SelfTestSpec, f: CheckFn) {
-    let t0 = Instant::now();
-    let (passed, detail) = f(spec);
-    let duration_ms = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
-    out.push(CheckOutcome {
-        suite: suite.to_string(),
-        name: name.to_string(),
-        passed,
-        detail,
-        duration_ms,
-    });
 }
 
 #[must_use]

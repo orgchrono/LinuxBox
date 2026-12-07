@@ -4,7 +4,9 @@ use std::fs;
 use serde_json::Value;
 
 use crate::common::{RuntimeConfig, kodi_jsonrpc, port_open, read_trimmed};
-use crate::perf_hud::{read_cpu_freq_khz, read_gpu_metrics, read_session_mode, read_soc_temp_mc};
+use crate::perf_hud::{
+    read_cpu_freq_khz, read_gpu_metrics, read_root_disk_bytes, read_session_mode, read_soc_temp_mc,
+};
 use crate::perf_hud_core::parse_meminfo_mb;
 
 pub fn collect_telemetry(cfg: &RuntimeConfig) -> Value {
@@ -98,24 +100,14 @@ pub fn collect_telemetry(cfg: &RuntimeConfig) -> Value {
 }
 
 fn read_root_disk_usage() -> (f64, f64, i64) {
-    #[cfg(target_os = "linux")]
-    // SAFETY: Stack-zeroed `statvfs` struct passed to POSIX `statvfs("/")`.
-    unsafe {
-        let mut st: libc::statvfs = std::mem::zeroed();
-        if libc::statvfs(c"/".as_ptr(), &raw mut st) == 0 && st.f_blocks > 0 {
-            let frsize = if st.f_frsize > 0 { u128::from(st.f_frsize) } else { u128::from(st.f_bsize) };
-            let blocks = u128::from(st.f_blocks);
-            let used_blocks = blocks.saturating_sub(u128::from(st.f_bfree));
-            let total_bytes = blocks.saturating_mul(frsize);
-            let used_bytes = used_blocks.saturating_mul(frsize);
-            let gib_bytes: u128 = 1024 * 1024 * 1024;
-            let total_cents = u32::try_from((total_bytes.saturating_mul(100) + gib_bytes / 2) / gib_bytes).unwrap_or(0);
-            let used_cents = u32::try_from((used_bytes.saturating_mul(100) + gib_bytes / 2) / gib_bytes).unwrap_or(0);
-            let pct = i64::try_from((used_blocks.saturating_mul(100) + blocks / 2) / blocks).unwrap_or(0);
-            return (f64::from(used_cents) / 100.0, f64::from(total_cents) / 100.0, pct);
-        }
+    let (used_bytes, total_bytes, pct) = read_root_disk_bytes();
+    if total_bytes == 0 {
+        return (0.0, 0.0, 0);
     }
-    (0.0, 0.0, 0)
+    let gib_bytes: u128 = 1024 * 1024 * 1024;
+    let total_cents = u32::try_from((total_bytes.saturating_mul(100) + gib_bytes / 2) / gib_bytes).unwrap_or(0);
+    let used_cents = u32::try_from((used_bytes.saturating_mul(100) + gib_bytes / 2) / gib_bytes).unwrap_or(0);
+    (f64::from(used_cents) / 100.0, f64::from(total_cents) / 100.0, i64::from(pct))
 }
 
 #[cfg(test)]

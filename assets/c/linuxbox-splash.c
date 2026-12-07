@@ -139,8 +139,8 @@ static int open_fb(FbCtx *ctx, const char *label) {
     if (ctx->bg_row32) {
         for (uint32_t x = 0; x < ctx->vi.xres; x++) ctx->bg_row32[x] = ctx->bg;
     }
-    fill_fb_bg(ctx);
     init_card(ctx, label);
+    fill_fb_bg(ctx);
     return 1;
 }
 
@@ -180,8 +180,9 @@ static void render_fb_frame(FbCtx *ctx, uint32_t frame, int kd_gfx) {
         uint32_t *row = &ctx->card[(BAR_Y + y) * CARD_W + bx0];
         for (int x = 0; x < BAR_W; x++) row[x] = (x >= pos && x < pos + 72) ? ctx->pill : ctx->trk;
     }
-    if (!kd_gfx && frame > 0 && (frame % 15u) == 0) fill_fb_bg(ctx);
-    if (frame == 0 || (!kd_gfx && (frame % 15u) == 0)) blit_rect(ctx, 0, 0, CARD_W, CARD_H);
+    int full_bg = (frame == 0u || frame == 2u || frame == 5u || frame == 10u || (!kd_gfx && (frame % 15u) == 0u));
+    if (full_bg) fill_fb_bg(ctx);
+    if (full_bg || frame <= 8u) blit_rect(ctx, 0, 0, CARD_W, CARD_H);
     else { blit_rect(ctx, sp_x0, SPIN_Y, SPIN_S, SPIN_S); blit_rect(ctx, bx0, BAR_Y, BAR_W, BAR_H); }
 }
 
@@ -218,8 +219,10 @@ int main(int argc, char **argv) {
     if (tty_fd < 0) tty_fd = open(tty_dev, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
     wr_str(tty_fd, "\033[?25l\033[2J\033[H", 13);
 
-    int use_fb = open_fb(&g_fb, label), kd_gfx = 0;
-    if (use_fb && is_linuxtv && tty_fd >= 0 && ioctl(tty_fd, KDSETMODE, KD_GRAPHICS) == 0) kd_gfx = 1;
+    int kd_gfx = 0;
+    if (is_linuxtv && tty_fd >= 0 && ioctl(tty_fd, KDSETMODE, KD_GRAPHICS) == 0) kd_gfx = 1;
+    int use_fb = open_fb(&g_fb, label);
+    if (!use_fb && kd_gfx && tty_fd >= 0) { ioctl(tty_fd, KDSETMODE, KD_TEXT); kd_gfx = 0; }
     long f_ns = use_fb ? FB_NS : TTY_NS;
     uint32_t poll_n = use_fb ? POLL_FB : POLL_TTY, min_f = use_fb ? MIN_FB : MIN_TTY, max_f = use_fb ? MAX_FB : MAX_TTY;
     uint16_t kodi_port = is_linuxtv ? load_kodi_rpc_port() : 0;

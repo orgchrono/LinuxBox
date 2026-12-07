@@ -88,7 +88,6 @@ fn render_static_assets(ctx: &AppContext, assets: &Path, rootfs: &Path) -> Resul
         copy_file_ensure_dir(&desk.join("netsurf-choices"), &home.join(".config/netsurf/Choices"))?;
         copy_file_ensure_dir(&desk.join("dunstrc"), &home.join(".config/dunst/dunstrc"))?;
         copy_file_ensure_dir(&desk.join("rofi.rasi"), &home.join(".config/rofi/config.rasi"))?;
-        copy_file_ensure_dir(&desk.join("conky.conf"), &home.join(".config/conky/conky.conf"))?;
         copy_file_ensure_dir(&desk.join("clipitrc"), &home.join(".config/clipit/clipitrc"))?;
     }
     copy_file_ensure_dir(

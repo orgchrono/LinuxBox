@@ -92,6 +92,7 @@ pub fn build_ota_tar_gz_delta(
                 run_pkgs: true,
                 restart_daemons: true,
                 reload_linuxtv: true,
+                reload_desktop: true,
             },
         )
     };
@@ -109,7 +110,7 @@ pub fn build_ota_tar_gz_delta(
 
     let apply_sh =
         build_apply_ota_script_with_delta(ctx, opts, delta_mode, &fx).replace("\r\n", "\n");
-    let encoder = GzEncoder::new(Vec::new(), Compression::default());
+    let encoder = GzEncoder::new(Vec::new(), Compression::fast());
     let mut tar = Builder::new(encoder);
 
     append_bytes_to_tar(&mut tar, "apply_ota.sh", apply_sh.as_bytes(), 0o755)?;

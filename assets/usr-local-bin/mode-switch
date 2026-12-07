@@ -188,6 +188,9 @@ case "$cmd" in
             fi
         fi
         if [ "$target" = "linuxtv" ]; then
+            if [ -x /usr/local/bin/linuxbox-daemon ]; then
+                /usr/local/bin/linuxbox-daemon perf-hud off --auto >/dev/null 2>&1 || true
+            fi
             xpid="$(find_xorg_pids)"
             xinit_pids="$(pgrep -x xinit 2>/dev/null | tr '\n' ' ' || true)"
             if [ -n "$xpid" ] || [ -n "$xinit_pids" ]; then

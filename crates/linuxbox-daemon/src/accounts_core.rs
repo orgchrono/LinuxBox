@@ -160,6 +160,7 @@ pub fn build_youtube_auth_state(
     let prefix: String = strip_google_client_suffix(client_id).chars().take(14).collect();
     json!({
         "status": status, "api_v3_ready": api_v3_ready, "keys_synced": keys_synced,
+        "oauth_ready": any_slot && missing.is_empty(),
         "has_api_key": !api_key.is_empty(), "has_client_id": !client_id.is_empty(), "has_client_secret": !client_secret.is_empty(),
         "client_id_prefix": prefix, "user_name": user_name,
         "slots": {"tv": slots_tv, "user": slots_user, "vr": slots_vr},

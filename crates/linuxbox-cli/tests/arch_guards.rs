@@ -117,9 +117,6 @@ fn source_files_respect_loc_cap_and_ratchet() {
         ("assets/c", "h"),
         ("assets/kodi", "py"),
         ("builder", "py"),
-        ("assets/web", "html"),
-        ("assets/web", "js"),
-        ("assets/web", "css"),
     ] {
         collect_files(&root.join(dir), ext, &mut asset_files);
     }
@@ -147,5 +144,52 @@ fn unit_tests_contain_no_wall_clock_sleeps() {
             "Anti-flaky guard: avoid thread::sleep inside unit tests of {}",
             path.display()
         );
+    }
+}
+
+#[test]
+fn zero_web_hub_html_js_css_remains() {
+    let root = repo_root();
+    assert!(!root.join("assets/web").exists(), "assets/web must be completely removed");
+    assert!(!root.join(".oxlintrc.json").exists(), ".oxlintrc.json must be removed");
+    assert!(!root.join(".uxlintrc.yml").exists(), ".uxlintrc.yml must be removed");
+    assert!(!root.join("assets/desktop/conky.conf").exists(), "assets/desktop/conky.conf must be removed");
+    for (rel, _, raw) in collect_crate_rs_sources(&root) {
+        if rel.contains("/tests/") {
+            continue;
+        }
+        assert!(
+            !raw.contains("assets/web/") && !raw.contains("render_dash_html") && !raw.contains("HTML_"),
+            "Legacy HTML/JS/CSS asset reference remains in {rel}"
+        );
+    }
+}
+
+#[test]
+fn every_unsafe_block_has_safety_comment() {
+    let root = repo_root();
+    for (rel, _, raw) in collect_crate_rs_sources(&root) {
+        if rel.contains("/tests/") {
+            continue;
+        }
+        let prod = raw.split("#[cfg(test)]").next().unwrap_or(&raw);
+        let lines: Vec<&str> = prod.lines().collect();
+        for (idx, line) in lines.iter().enumerate() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("//") {
+                continue;
+            }
+            if trimmed.contains("unsafe {") || trimmed.contains("unsafe{") {
+                let start = idx.saturating_sub(3);
+                let has_comment = lines[start..=idx]
+                    .iter()
+                    .any(|prev| prev.contains("// SAFETY:") || prev.contains("//# SAFETY:"));
+                assert!(
+                    has_comment,
+                    "Missing // SAFETY: invariant comment near {rel}:{}",
+                    idx + 1
+                );
+            }
+        }
     }
 }

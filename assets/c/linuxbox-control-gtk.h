@@ -37,6 +37,9 @@ typedef struct {
     void (*label_set_text)(void *, const char *);
     void (*label_set_markup)(void *, const char *);
     void (*label_set_line_wrap)(void *, int);
+    void (*label_set_line_wrap_mode)(void *, int);
+    void (*label_set_max_width_chars)(void *, int);
+    void (*label_set_xalign)(void *, float);
     void (*label_set_selectable)(void *, int);
     void *(*button_new_with_label)(const char *);
     void *(*check_button_new_with_label)(const char *);
@@ -101,7 +104,8 @@ static int lb_load_gtk(GtkApi *g) {
         {"gtk_scrolled_window_new", &g->scrolled_new}, {"gtk_frame_new", &g->frame_new},
         {"gtk_label_new", &g->label_new}, {"gtk_label_set_text", &g->label_set_text},
         {"gtk_label_set_markup", &g->label_set_markup}, {"gtk_label_set_line_wrap", &g->label_set_line_wrap},
-        {"gtk_label_set_selectable", &g->label_set_selectable}, {"gtk_button_new_with_label", &g->button_new_with_label},
+        {"gtk_label_set_line_wrap_mode", &g->label_set_line_wrap_mode}, {"gtk_label_set_max_width_chars", &g->label_set_max_width_chars},
+        {"gtk_label_set_xalign", &g->label_set_xalign}, {"gtk_label_set_selectable", &g->label_set_selectable}, {"gtk_button_new_with_label", &g->button_new_with_label},
         {"gtk_check_button_new_with_label", &g->check_button_new_with_label}, {"gtk_toggle_button_get_active", &g->toggle_get_active},
         {"gtk_toggle_button_set_active", &g->toggle_set_active}, {"gtk_entry_new", &g->entry_new},
         {"gtk_entry_set_text", &g->entry_set_text}, {"gtk_entry_get_text", &g->entry_get_text},
@@ -129,9 +133,9 @@ static void lb_connect(GtkApi *g, void *inst, const char *sig, uintptr_t fn_addr
 
 static void lb_apply_cyber_css(GtkApi *g, void *win) {
     static const char *kCss =
-        "window, scrolledwindow, viewport { background: #0b1120; color: #f8fafc; }\n"
+        "window, scrolledwindow, viewport { background: #0b1120; color: #f8fafc; font-size: 12pt; }\n"
         "notebook header { background: #090e1a; border-bottom: 1px solid #1e293b; }\n"
-        "notebook tab { padding: 7px 14px; color: #94a3b8; font-weight: bold; }\n"
+        "notebook tab { padding: 8px 16px; color: #94a3b8; font-weight: bold; }\n"
         "notebook tab:checked { color: #38bdf8; border-bottom: 2px solid #38bdf8; }\n"
         "frame { border: 1px solid #1e293b; border-radius: 8px; padding: 6px; background: #0f172a; }\n"
         "frame > label { color: #38bdf8; font-weight: bold; padding: 0 6px; }\n"
@@ -156,7 +160,10 @@ static void *lb_frame_box(GtkApi *g, void *parent_box, const char *title, int sp
 static void *lb_left_label(GtkApi *g, void *box, const char *txt) {
     void *l = g->label_new(txt);
     g->widget_set_halign(l, 1);
+    g->label_set_xalign(l, 0.0f);
     g->label_set_line_wrap(l, 1);
+    g->label_set_line_wrap_mode(l, 2);
+    g->label_set_max_width_chars(l, 44);
     g->box_pack_start(box, l, 0, 1, 0);
     return l;
 }

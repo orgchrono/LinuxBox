@@ -1,8 +1,8 @@
-/* Native C11 PCBox X11 Performance HUD with live E16 graph window & instant wake. */
+/* Native C11 PCBox X11 Performance HUD: single unified SSOT graph overlay, event-driven idle. */
+#define _DEFAULT_SOURCE
 #define _POSIX_C_SOURCE 200809L
 
-#include "linuxbox-perf-hud-json.h"
-#include "linuxbox-perf-hud-x11.h"
+#include "linuxbox-perf-hud-draw.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -10,30 +10,11 @@
 #include <sys/file.h>
 #include <sys/select.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
-
-#define HUD_HIST_MAX 48
 
 static volatile sig_atomic_t g_wakeup = 1;
 static volatile sig_atomic_t g_quit = 0;
 static void hud_sig_handler(int sig) { if (sig == SIGUSR1) g_wakeup = 1; else g_quit = 1; }
-
-typedef struct {
-    HudXApi x;
-    Display *dpy;
-    int scr, xft_ok, mapped, cur_window, hist_n;
-    Window root, win;
-    GC gc;
-    Colormap cmap;
-    Atom wm_delete;
-    unsigned long px_bg, px_bar, px_border, px_fg, px_muted, px_green, px_cyan, px_amber, px_red;
-    void *font, *font_bold;
-    HudXftColor xc_fg, xc_muted, xc_green, xc_cyan, xc_amber, xc_red;
-    unsigned int w, h;
-    unsigned char cpu_hist[HUD_HIST_MAX], ram_hist[HUD_HIST_MAX];
-    char pid_file[64];
-} HudApp;
 
 static void spawn_daemon_cmd(const char *arg1, const char *arg2) {
     if (fork() == 0) {
@@ -56,63 +37,36 @@ static unsigned long alloc_hex_color(HudApp *a, const char *hex, unsigned short 
     return 0;
 }
 
-static int measure_text(HudApp *a, void *font, const char *s) {
-    int len = (int)strlen(s);
-    if (a->xft_ok && font) {
-        HudGlyphInfo gi;
-        memset(&gi, 0, sizeof(gi));
-        a->x.xft_text_extents_utf8(a->dpy, font, (const unsigned char *)s, len, &gi);
-        return (int)gi.xOff;
-    }
-    return len * 7;
+static unsigned char scale_net_kbs(int kbs) {
+    int v = (kbs < 0) ? 0 : (kbs * 100) / 4096;
+    if (kbs > 0 && v < 8) v = 8;
+    return (unsigned char)(v > 100 ? 100 : v);
 }
 
-static void draw_txt(HudApp *a, Drawable target, void *xft_draw, void *font, const HudXftColor *xft_c, unsigned long px, int x, int y, const char *s) {
-    if (a->xft_ok && xft_draw && font) {
-        a->x.xft_draw_string_utf8(xft_draw, xft_c, font, x, y, (const unsigned char *)s, (int)strlen(s));
-    } else {
-        char safe[128];
-        hud_ascii_sanitize(s, safe, sizeof(safe));
-        a->x.set_foreground(a->dpy, a->gc, px);
-        a->x.draw_string(a->dpy, target, a->gc, x, y, safe, (int)strlen(safe));
-    }
+static void push_sample(unsigned char *buf, int n, int val) {
+    int c = (val < 0) ? 0 : (val > 100 ? 100 : val);
+    if (n < HUD_HIST_MAX) { buf[n] = (unsigned char)c; return; }
+    memmove(buf, buf + 1, HUD_HIST_MAX - 1);
+    buf[HUD_HIST_MAX - 1] = (unsigned char)c;
 }
 
-static void push_hist(HudApp *a, int cpu_pct, int ram_pct) {
-    unsigned char c = (unsigned char)(cpu_pct < 0 ? 0 : (cpu_pct > 100 ? 100 : cpu_pct));
-    unsigned char r = (unsigned char)(ram_pct < 0 ? 0 : (ram_pct > 100 ? 100 : ram_pct));
-    if (a->hist_n < HUD_HIST_MAX) {
-        a->cpu_hist[a->hist_n] = c;
-        a->ram_hist[a->hist_n] = r;
-        a->hist_n++;
-    } else {
-        memmove(a->cpu_hist, a->cpu_hist + 1, HUD_HIST_MAX - 1);
-        memmove(a->ram_hist, a->ram_hist + 1, HUD_HIST_MAX - 1);
-        a->cpu_hist[HUD_HIST_MAX - 1] = c;
-        a->ram_hist[HUD_HIST_MAX - 1] = r;
-    }
-}
-
-static void draw_graph_series(HudApp *a, Drawable target, const unsigned char *vals, unsigned long px, int gx, int gy, int gw, int gh) {
-    if (a->hist_n < 2) return;
-    a->x.set_foreground(a->dpy, a->gc, px);
-    for (int i = 1; i < a->hist_n; i++) {
-        int x0 = gx + ((i - 1) * gw) / (HUD_HIST_MAX - 1);
-        int x1 = gx + (i * gw) / (HUD_HIST_MAX - 1);
-        int y0 = gy + gh - (vals[i - 1] * gh) / 100;
-        int y1 = gy + gh - (vals[i] * gh) / 100;
-        a->x.draw_line(a->dpy, target, a->gc, x0, y0, x1, y1);
-        a->x.draw_line(a->dpy, target, a->gc, x0, y0 + 1, x1, y1 + 1);
-    }
+static void push_hist(HudApp *a, const HudTelemetry *t) {
+    push_sample(a->cpu_hist, a->hist_n, t->cpu_pct);
+    push_sample(a->ram_hist, a->hist_n, t->ram_pct);
+    push_sample(a->rx_hist, a->hist_n, scale_net_kbs(t->net_rx_kbs));
+    push_sample(a->tx_hist, a->hist_n, scale_net_kbs(t->net_tx_kbs));
+    if (a->hist_n < HUD_HIST_MAX) a->hist_n++;
 }
 
 static void setup_window(HudApp *a, int is_window) {
     if (a->win) { a->x.destroy_window(a->dpy, a->win); a->win = 0; }
     int sw = a->x.display_width(a->dpy, a->scr);
-    unsigned int w = is_window ? 460u : ((sw > 1280) ? 1232u : (unsigned int)((sw > 96) ? (sw - 32) : 640));
-    unsigned int h = is_window ? 210u : 62u;
-    int x = is_window ? (sw > 500 ? sw - 490 : 16) : (sw - (int)w) / 2;
-    int y = is_window ? 42 : 4;
+    int sh = a->x.display_height ? a->x.display_height(a->dpy, a->scr) : 720;
+    a->scale = (sw >= 1800 && sh >= 1000) ? 125 : 100;
+    unsigned int w = (unsigned int)hud_sc(a, 504);
+    unsigned int h = (unsigned int)hud_sc(a, 424);
+    int x = (sw > (int)w + 32) ? (sw - (int)w - 16) : 12;
+    int y = hud_sc(a, is_window ? 44 : 28);
     a->w = w; a->h = h; a->cur_window = is_window;
 
     a->win = a->x.create_simple_window(a->dpy, a->root, x, y, w, h, 0, a->px_border, a->px_bg);
@@ -123,85 +77,30 @@ static void setup_window(HudApp *a, int is_window) {
     a->wm_delete = a->x.intern_atom(a->dpy, "WM_DELETE_WINDOW", 0);
     a->x.set_wm_protocols(a->dpy, a->win, &a->wm_delete, 1);
 
-    HudSizeHints sh;
-    memset(&sh, 0, sizeof(sh));
-    sh.flags = (1L << 2) | (1L << 3);
-    sh.x = x; sh.y = y; sh.width = (int)w; sh.height = (int)h;
-    a->x.set_wm_normal_hints(a->dpy, a->win, &sh);
+    HudSizeHints shints;
+    memset(&shints, 0, sizeof(shints));
+    shints.flags = (1L << 2) | (1L << 3);
+    shints.x = x; shints.y = y; shints.width = (int)w; shints.height = (int)h;
+    a->x.set_wm_normal_hints(a->dpy, a->win, &shints);
 
     Atom a_type = a->x.intern_atom(a->dpy, "_NET_WM_WINDOW_TYPE", 0);
     Atom a_atom = a->x.intern_atom(a->dpy, "ATOM", 0);
-    Atom a_val = a->x.intern_atom(a->dpy, is_window ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_DOCK", 0);
+    Atom a_val = a->x.intern_atom(a->dpy, is_window ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_DESKTOP", 0);
     a->x.change_property(a->dpy, a->win, a_type, a_atom, 32, 0, (const unsigned char *)&a_val, 1);
 
     if (!is_window) {
-        Atom a_card = a->x.intern_atom(a->dpy, "CARDINAL", 0);
-        unsigned long strut[12] = {0, 0, 68, 0, 0, 0, 0, 0, (unsigned long)x, (unsigned long)(x + (int)w - 1), 0, 0};
-        a->x.change_property(a->dpy, a->win, a->x.intern_atom(a->dpy, "_NET_WM_STRUT_PARTIAL", 0), a_card, 32, 0, (const unsigned char *)strut, 12);
-        a->x.change_property(a->dpy, a->win, a->x.intern_atom(a->dpy, "_NET_WM_STRUT", 0), a_card, 32, 0, (const unsigned char *)strut, 4);
         Atom a_motif = a->x.intern_atom(a->dpy, "_MOTIF_WM_HINTS", 0);
         unsigned long motif[5] = {2UL, 0UL, 0UL, 0UL, 0UL};
         a->x.change_property(a->dpy, a->win, a_motif, a_motif, 32, 0, (const unsigned char *)motif, 5);
         Atom a_state = a->x.intern_atom(a->dpy, "_NET_WM_STATE", 0);
         Atom states[4] = {
-            a->x.intern_atom(a->dpy, "_NET_WM_STATE_STICKY", 0), a->x.intern_atom(a->dpy, "_NET_WM_STATE_ABOVE", 0),
+            a->x.intern_atom(a->dpy, "_NET_WM_STATE_STICKY", 0), a->x.intern_atom(a->dpy, "_NET_WM_STATE_BELOW", 0),
             a->x.intern_atom(a->dpy, "_NET_WM_STATE_SKIP_TASKBAR", 0), a->x.intern_atom(a->dpy, "_NET_WM_STATE_SKIP_PAGER", 0),
         };
         a->x.change_property(a->dpy, a->win, a_state, a_atom, 32, 0, (const unsigned char *)states, 4);
         HudWMHints *wm = a->x.alloc_wm_hints();
         if (wm) { wm->flags = 1L; wm->input = 0; a->x.set_wm_hints(a->dpy, a->win, wm); a->x.xfree(wm); }
     }
-}
-
-static void render_hud(HudApp *a, const HudTelemetry *t) {
-    if (!a->win || !a->mapped) return;
-    unsigned int depth = (unsigned int)a->x.default_depth(a->dpy, a->scr);
-    Pixmap buf = a->x.create_pixmap(a->dpy, a->win, a->w, a->h, depth);
-    Drawable target = buf ? buf : a->win;
-    void *xft_draw = a->xft_ok ? a->x.xft_draw_create(a->dpy, target, a->x.default_visual(a->dpy, a->scr), a->cmap) : NULL;
-
-    a->x.set_foreground(a->dpy, a->gc, a->px_bg);
-    a->x.fill_rectangle(a->dpy, target, a->gc, 0, 0, a->w, a->h);
-    a->x.set_foreground(a->dpy, a->gc, a->px_border);
-    a->x.draw_rectangle(a->dpy, target, a->gc, 0, 0, a->w - 1, a->h - 1);
-    a->x.set_foreground(a->dpy, a->gc, a->px_bar);
-    a->x.fill_rectangle(a->dpy, target, a->gc, 0, 0, a->w, 3);
-
-    const HudXftColor *cpu_xc = (t->temp_c >= 80) ? &a->xc_red : ((t->temp_c >= 70) ? &a->xc_amber : &a->xc_fg);
-    unsigned long cpu_px = (t->temp_c >= 80) ? a->px_red : ((t->temp_c >= 70) ? a->px_amber : a->px_fg);
-    int vpu_hot = strstr(t->vpu, "HW ACTIVE") != NULL;
-
-    if (a->cur_window) {
-        draw_txt(a, target, xft_draw, a->font_bold, &a->xc_green, a->px_green, 12, 22, "PCBOX GRAPH HUD  [LMB: Dock | RMB: Hide]");
-        draw_txt(a, target, xft_draw, a->font, cpu_xc, cpu_px, 12, 44, t->cpu_meta);
-        draw_txt(a, target, xft_draw, a->font, &a->xc_cyan, a->px_cyan, 12, 63, t->cores);
-        draw_txt(a, target, xft_draw, a->font, &a->xc_fg, a->px_fg, 12, 82, t->gpu);
-        draw_txt(a, target, xft_draw, a->font, vpu_hot ? &a->xc_amber : &a->xc_muted, vpu_hot ? a->px_amber : a->px_muted, 12, 101, t->mem);
-        int gx = 12, gy = 116, gw = (int)a->w - 24, gh = (int)a->h - 130;
-        if (gw > 60 && gh > 24) {
-            a->x.set_foreground(a->dpy, a->gc, a->px_border);
-            a->x.draw_rectangle(a->dpy, target, a->gc, gx, gy, (unsigned int)gw, (unsigned int)gh);
-            draw_graph_series(a, target, a->cpu_hist, a->px_cyan, gx + 1, gy + 1, gw - 2, gh - 2);
-            draw_graph_series(a, target, a->ram_hist, a->px_green, gx + 1, gy + 1, gw - 2, gh - 2);
-            draw_txt(a, target, xft_draw, a->font, &a->xc_cyan, a->px_cyan, gx + 6, gy + 15, "CPU%");
-            draw_txt(a, target, xft_draw, a->font, &a->xc_green, a->px_green, gx + 54, gy + 15, "RAM%");
-            draw_txt(a, target, xft_draw, a->font, &a->xc_muted, a->px_muted, gx + 108, gy + 15, t->net);
-        }
-    } else {
-        draw_txt(a, target, xft_draw, a->font_bold, &a->xc_green, a->px_green, 12, 23, "PCBOX HUD");
-        draw_txt(a, target, xft_draw, a->font, cpu_xc, cpu_px, 118, 23, t->cpu_meta);
-        draw_txt(a, target, xft_draw, a->font, &a->xc_cyan, a->px_cyan, (int)(a->w * 34 / 100), 23, t->cores);
-        int gw = measure_text(a, a->font, t->gpu);
-        draw_txt(a, target, xft_draw, a->font, &a->xc_fg, a->px_fg, (int)a->w - gw - 14, 23, t->gpu);
-        draw_txt(a, target, xft_draw, a->font, vpu_hot ? &a->xc_amber : &a->xc_cyan, vpu_hot ? a->px_amber : a->px_cyan, 12, 48, t->vpu);
-        draw_txt(a, target, xft_draw, a->font, &a->xc_green, a->px_green, (int)(a->w * 34 / 100), 48, t->net);
-        int mw = measure_text(a, a->font, t->mem);
-        draw_txt(a, target, xft_draw, a->font, &a->xc_muted, a->px_muted, (int)a->w - mw - 14, 48, t->mem);
-    }
-
-    if (xft_draw) a->x.xft_draw_destroy(xft_draw);
-    if (buf) { a->x.copy_area(a->dpy, buf, a->win, a->gc, 0, 0, a->w, a->h, 0, 0); a->x.free_pixmap(a->dpy, buf); }
-    a->x.flush(a->dpy);
 }
 
 static void arm_runtime(HudApp *a) {
@@ -238,12 +137,16 @@ int main(void) {
     app.root = app.x.root_window(app.dpy, app.scr);
     app.cmap = app.x.default_colormap(app.dpy, app.scr);
     app.gc = app.x.create_gc(app.dpy, app.root, 0, NULL);
+    int sw = app.x.display_width(app.dpy, app.scr);
+    app.scale = (sw >= 1800) ? 125 : 100;
     if (app.x.so_xft) {
-        app.font = app.x.xft_font_open_name(app.dpy, app.scr, "DejaVu Sans Mono-10");
-        app.font_bold = app.x.xft_font_open_name(app.dpy, app.scr, "DejaVu Sans Bold-10");
+        app.font = app.x.xft_font_open_name(app.dpy, app.scr, (sw >= 1800) ? "DejaVu Sans Mono-12" : "DejaVu Sans Mono-10");
+        app.font_bold = app.x.xft_font_open_name(app.dpy, app.scr, (sw >= 1800) ? "DejaVu Sans Mono:bold-12" : "DejaVu Sans Mono:bold-10");
         app.xft_ok = (app.font != NULL && app.font_bold != NULL);
     }
     app.px_bg = alloc_hex_color(&app, "#070A10", 1799, 2570, 4112, NULL);
+    app.px_panel = alloc_hex_color(&app, "#0D1320", 3341, 4883, 8224, NULL);
+    app.px_track = alloc_hex_color(&app, "#111A2C", 4369, 6682, 11308, NULL);
     app.px_bar = alloc_hex_color(&app, "#38BDF8", 14392, 48573, 63736, NULL);
     app.px_border = alloc_hex_color(&app, "#1E293B", 7710, 10537, 15163, NULL);
     app.px_fg = alloc_hex_color(&app, "#F8FAFC", 63736, 64250, 64764, &app.xc_fg);
@@ -256,23 +159,28 @@ int main(void) {
     HudTelemetry tel;
     memset(&tel, 0, sizeof(tel));
     int xfd = app.x.connection_number(app.dpy);
-    time_t last_mtime = 0; off_t last_size = -1;
+    time_t last_mtime = 0; off_t last_size = -1; int last_flag = -1;
 
     while (!g_quit) {
         while (waitpid(-1, NULL, WNOHANG) > 0) {}
         int dirty = (g_wakeup != 0);
         g_wakeup = 0;
-        struct stat jst;
+        struct stat fst, jst;
+        int cur_flag = (stat(HUD_FLAG_PATH, &fst) == 0);
+        if (cur_flag != last_flag) { last_flag = cur_flag; dirty = 1; }
         int json_changed = (stat(HUD_JSON_PATH, &jst) == 0 && (jst.st_mtime != last_mtime || jst.st_size != last_size));
         if (json_changed) { last_mtime = jst.st_mtime; last_size = jst.st_size; dirty = 1; }
-        hud_refresh_telemetry(&tel);
-        if (json_changed && tel.enabled) push_hist(&app, tel.cpu_pct, tel.ram_pct);
-        if (tel.enabled) {
-            if (!app.win || app.cur_window != tel.is_window) { setup_window(&app, tel.is_window); app.mapped = 0; dirty = 1; }
-            if (!app.mapped) { app.x.map_window(app.dpy, app.win); app.mapped = 1; dirty = 1; }
-            if (dirty) render_hud(&app, &tel);
-        } else if (app.mapped && app.win) {
-            app.x.unmap_window(app.dpy, app.win); app.x.flush(app.dpy); app.mapped = 0;
+
+        if (dirty) {
+            hud_refresh_telemetry(&tel);
+            if (json_changed && tel.enabled) push_hist(&app, &tel);
+            if (tel.enabled) {
+                if (!app.win || app.cur_window != tel.is_window) { setup_window(&app, tel.is_window); app.mapped = 0; }
+                if (!app.mapped) { app.x.map_window(app.dpy, app.win); app.mapped = 1; }
+                render_hud(&app, &tel);
+            } else if (app.mapped && app.win) {
+                app.x.unmap_window(app.dpy, app.win); app.x.flush(app.dpy); app.mapped = 0;
+            }
         }
         while (app.x.pending(app.dpy) > 0) {
             HudXEvent ev;
@@ -288,7 +196,7 @@ int main(void) {
             }
         }
         fd_set fds; FD_ZERO(&fds); FD_SET(xfd, &fds);
-        struct timeval tv = {0, 100000L};
+        struct timeval tv = {1, 0L};
         if (select(xfd + 1, &fds, NULL, NULL, &tv) < 0 && errno != EINTR) break;
     }
     if (app.pid_file[0]) remove(app.pid_file);

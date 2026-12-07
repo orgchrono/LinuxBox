@@ -3,18 +3,8 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-use crate::common::RuntimeConfig;
-use crate::led_cli::build_live_status_json;
 use crate::web_core::HttpRequest;
-use crate::web_dash::render_screen;
 use crate::web_proxy::send_bytes;
-
-const HTML_LEDS: &str = include_str!("../../../assets/web/leds.html");
-
-#[must_use]
-pub fn render_leds_html(cfg: &RuntimeConfig, csrf_token: &str) -> String {
-    render_screen(cfg, HTML_LEDS, csrf_token, "__INITIAL_STATE_JSON__", &build_live_status_json(cfg))
-}
 
 pub fn handle_get_api_leds(stream: &mut TcpStream, led_ctl_bin: &str) {
     match run_led_ctl(led_ctl_bin, &["--status-json"]) {

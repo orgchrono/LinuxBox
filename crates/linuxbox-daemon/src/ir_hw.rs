@@ -55,8 +55,10 @@ pub fn load_ir_keymap_to_kernel(keymap_path: &str) -> usize {
         let mut total_applied = 0usize;
         for ev_path in find_rc_event_devices() {
             let Ok(c_path) = std::ffi::CString::new(ev_path.as_str()) else { continue };
+            // SAFETY: `c_path` is a valid NUL-terminated evdev device path opened for keymap ioctl.
             let mut fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDWR) };
             if fd < 0 {
+                // SAFETY: Fallback read-only open when write permission is unavailable.
                 fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY) };
             }
             if fd < 0 {
@@ -79,6 +81,7 @@ pub fn load_ir_keymap_to_kernel(keymap_path: &str) -> usize {
                     }
                     #[allow(clippy::cast_possible_wrap)] // Linux uapi ioctl constants pass bit-preserved to libc::ioctl
                     let req = EVIOCSKEYCODE_V2 as libc::Ioctl;
+                    // SAFETY: `fd` is an open evdev descriptor and `&mut entry` points to initialized `InputKeymapEntry`.
                     if unsafe { libc::ioctl(fd, req, &mut entry) } == 0 {
                         ok = true;
                         break;
@@ -88,6 +91,7 @@ pub fn load_ir_keymap_to_kernel(keymap_path: &str) -> usize {
                     total_applied += 1;
                 }
             }
+            // SAFETY: `fd` is owned locally and closed immediately after applying keymap entries.
             unsafe { libc::close(fd) };
         }
         if total_applied > 0 {
@@ -122,6 +126,7 @@ pub fn open_lirc_devices() -> Vec<i32> {
     let mut fds = Vec::new();
     for path in sorted_dev_paths("/dev", "lirc") {
         let Ok(c_path) = std::ffi::CString::new(path.to_string_lossy().as_bytes()) else { continue };
+        // SAFETY: `c_path` is a valid NUL-terminated `/dev/lirc*` path opened nonblocking read-only.
         let fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK) };
         if fd < 0 {
             continue;
@@ -129,9 +134,11 @@ pub fn open_lirc_devices() -> Vec<i32> {
         let mut mode: u32 = LIRC_MODE_SCANCODE;
         #[allow(clippy::cast_possible_wrap)] // Linux uapi ioctl constants pass bit-preserved to libc::ioctl
         let req = LIRC_SET_REC_MODE as libc::Ioctl;
+        // SAFETY: `fd` is a valid LIRC device fd and `&mut mode` points to an initialized `u32`.
         if unsafe { libc::ioctl(fd, req, &mut mode) } == 0 {
             fds.push(fd);
         } else {
+            // SAFETY: Close unused descriptor cleanly when ioctl rejects scancode mode.
             unsafe { libc::close(fd) };
         }
     }
@@ -152,6 +159,7 @@ pub fn open_input_devices(skip_rc: bool) -> Vec<i32> {
             continue;
         }
         let Ok(c_path) = std::ffi::CString::new(p_str.as_bytes()) else { continue };
+        // SAFETY: `c_path` is a valid NUL-terminated `/dev/input/event*` path opened nonblocking.
         let fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK) };
         if fd >= 0 {
             fds.push(fd);
@@ -290,5 +298,6 @@ pub fn set_fd_grab(_fd: i32, _enable: bool) -> bool {
 pub fn set_fd_grab(fd: i32, enable: bool) -> bool {
     #[allow(clippy::cast_possible_wrap)] // Linux uapi EVIOCGRAB constant passes bit-preserved to libc::ioctl
     let req = EVIOCGRAB as libc::Ioctl;
+    // SAFETY: Caller passes an active evdev fd with scalar integer `enable` for `EVIOCGRAB`.
     unsafe { libc::ioctl(fd, req, libc::c_int::from(enable)) == 0 }
 }

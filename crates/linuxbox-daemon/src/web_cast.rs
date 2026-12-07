@@ -1,4 +1,4 @@
-//! HTTP handlers and view renderer for Web Hub `/cast` (Mirroring + Zero-WebView Input).
+//! Headless JSON API handlers for `/api/cast` & `/api/input` (Mirroring + Zero-WebView Input).
 
 use std::net::TcpStream;
 
@@ -10,11 +10,8 @@ use crate::cast_ctl::{
 };
 use crate::input_bridge_core::parse_json_command;
 use crate::web_core::{HttpRequest, status_reason};
-use crate::web_dash::render_screen;
 use crate::web_hub::HubShared;
 use crate::web_proxy::{parse_json_csrf_or_reply, send_bytes};
-
-const HTML_CAST: &str = include_str!("../../../assets/web/cast.html");
 
 fn send_json(stream: &mut TcpStream, code: u16, body: &Value) {
     let raw = serde_json::to_vec(body).unwrap_or_else(|_| b"{}".to_vec());
@@ -26,17 +23,6 @@ fn send_json(stream: &mut TcpStream, code: u16, body: &Value) {
         Some(&raw),
         &[("Cache-Control", "no-store")],
     );
-}
-
-pub(crate) fn render_cast_html(shared: &HubShared) -> String {
-    let st = build_cast_status(&shared.cfg, &shared.input_bridge.token());
-    render_screen(
-        &shared.cfg,
-        HTML_CAST,
-        &shared.csrf_token,
-        "__INITIAL_CAST_JSON__",
-        &st,
-    )
 }
 
 pub(crate) fn handle_get_api_cast(stream: &mut TcpStream, shared: &HubShared) {

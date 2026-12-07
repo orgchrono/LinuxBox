@@ -5,6 +5,8 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export LANG="${LINUXBOX_LOCALE:-pt_BR.UTF-8}"
 export NO_AT_BRIDGE=1
 export GTK_A11Y=none
+export GDK_DPI_SCALE=1.15
+export QT_SCALE_FACTOR=1.15
 export MOZ_DISABLE_RDD_SANDBOX=1
 UID_NOW=$(id -u)
 export XDG_RUNTIME_DIR="/tmp/linuxbox-runtime-$UID_NOW"
@@ -46,6 +48,9 @@ else
     sudo -n /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
 fi
 xset s off -dpms >/dev/null 2>&1 || true
+if command -v xrdb >/dev/null 2>&1; then
+    printf 'Xft.dpi: 112\nXft.antialias: 1\nXft.hinting: 1\nXft.hintstyle: hintslight\nXcursor.size: 28\n' | xrdb -merge >/dev/null 2>&1 || true
+fi
 
 E16_CFG="$HOME/.e16/e_config--0.0.cfg"
 if [ -f "$E16_CFG" ]; then
@@ -56,7 +61,7 @@ if [ -f "$E16_CFG" ]; then
         kv["desktops.areas_nx"] = "1"
         kv["desktops.edge_flip_mode"] = "0"
         kv["misc.place.screen_struts.top"] = "24"
-        kv["misc.place.screen_struts.bottom"] = "42"
+        kv["misc.place.screen_struts.bottom"] = "48"
         kv["pagers.enable"] = "0"
     }
     {
@@ -103,7 +108,7 @@ fi
         timeout 2 eesh >/dev/null 2>&1 << 'EOF_EESH' || true
 set desktops.dragbar_width 18
 set misc.place.screen_struts.top 24
-set misc.place.screen_struts.bottom 42
+set misc.place.screen_struts.bottom 48
 set desktops.num 1
 set desktops.areas_nx 1
 set desktops.edge_flip_mode 0
@@ -122,8 +127,10 @@ EOF_EESH
         nohup pcmanfm --desktop --profile default </dev/null >/tmp/linuxbox-pcmanfm.log 2>&1 &
     fi
     killall conky >/dev/null 2>&1 || true
-    if command -v conky >/dev/null 2>&1 && [ -f "$HOME/.config/conky/conky.conf" ]; then
-        nohup conky -c "$HOME/.config/conky/conky.conf" </dev/null >/tmp/linuxbox-conky.log 2>&1 &
+    if [ "$UID_NOW" -eq 0 ]; then
+        /usr/local/bin/linuxbox-daemon perf-hud on --auto >/dev/null 2>&1 || true
+    else
+        sudo -n /usr/local/bin/linuxbox-daemon perf-hud on --auto >/dev/null 2>&1 || true
     fi
     if command -v pulseaudio >/dev/null 2>&1; then
         pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true

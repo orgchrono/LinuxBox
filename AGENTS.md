@@ -45,7 +45,7 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
 
 ## 3. LinuxTV, PCBox, Streaming Sessions & Audio Invariants
 
-- **Dual-Mode Invariant (`LinuxBox`)**: `LinuxTV` (`kodi-gbm`) is the default foreground session (`DEFAULT LinuxTV_Kodi`); `PCBox` (`E16 + Web Hub :8080`) opens on demand via Kodi Home/Power menu, Web Hub, IR (`KEY_F6`), or `mode-switch pcbox`, and returns to `LinuxTV` via IR (`KEY_TV`/`KEY_VIDEO`) or `mode-switch linuxtv`.
+- **Dual-Mode Invariant (`LinuxBox`)**: `LinuxTV` (`kodi-gbm`) is the default foreground session (`DEFAULT LinuxTV_Kodi`); `PCBox` (`E16 + Native C11 Control/HUD + Headless API :8080`) opens on demand via Kodi Home/Power menu, headless API, IR (`KEY_F6`), or `mode-switch pcbox`, and returns to `LinuxTV` via IR (`KEY_TV`/`KEY_VIDEO`) or `mode-switch linuxtv`.
 - **Never wipe user streaming logins**: `linuxtv-init`, `ota.rs`, and deploy scripts must **never** delete or reset Disney+ (`script.module.slyguy/settings.db` `userdata_*`), Netflix (`plugin.video.netflix/database/nf_*.sqlite3`), or YouTube (`access_manager.json` / `api_keys.json`) tokens/sessions.
 - **Preserve OBS 48 kHz ALSA HDMI Audio**: LinuxTV mode stops `pulseaudio`, launches `kodi-gbm --audio-backend=alsa`, and enforces `48000 Hz`, `channels=1` (2.0), `config=1` (Fixed), `passthrough=false`, `streamsilence=1`.
 - **Governor Safety**: never force `performance` unconditionally on Mali-400 GPU; keep `simple_ondemand` with fast `LINUXBOX_GPU_POLLING_MS=50` scaling to `500 MHz` under load.
@@ -64,7 +64,7 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
 
 ## 5. Line Endings, Windows Build Env & Verification Gates
 
-- **Pure LF (`\n`)**: every tracked text file under `.agents/`, `.github/`, `assets/`, `boards/`, `builder/`, `catalog/`, `crates/`, `docs/`, `editions/`, `i18n/`, `profiles/`, `remotes/`, `schemas/`, `scripts/`, `tests/`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `ABOUT.md`, `RELEASE.md`, `WHATSNEXT.md`, `sources.toml`, `.oxlintrc.json`, `.uxlintrc.yml`, `pyproject.toml`, and `linuxbox.example.toml` **must** use `\n`.
+- **Pure LF (`\n`)**: every tracked text file under `.agents/`, `.github/`, `assets/`, `boards/`, `builder/`, `catalog/`, `crates/`, `docs/`, `editions/`, `i18n/`, `profiles/`, `remotes/`, `schemas/`, `scripts/`, `tests/`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `ABOUT.md`, `RELEASE.md`, `WHATSNEXT.md`, `sources.toml`, `pyproject.toml`, and `linuxbox.example.toml` **must** use `\n`. Zero browser HTML/JS/CSS assets (`assets/web/`) are permitted (`arch_guards` enforces this).
 - **Windows Cargo**: keep `%USERPROFILE%\.cargo\bin` in `PATH` or invoke `cargo.exe` directly; set `PYTHONDONTWRITEBYTECODE=1` (`python -B`) for Python runs. Clear `LINUXBOX_ASKPASS_*` / `BTV_ASKPASS_*` environment variables before invoking `linuxbox` SSH subcommands.
 - **Mandatory Pre-Commit Checks** (automated cross-platform via `.\scripts\lint.ps1` on Windows or `sh scripts/lint.sh` on Linux/macOS):
   1. `cargo run -p linuxbox-cli -- --config linuxbox.example.toml schema export --out schemas` (`git diff --exit-code schemas/`)
@@ -72,16 +72,16 @@ This repository is managed as a **Single Source of Truth (SSOT)**. Keep these ru
   3. `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings` (plus `--target armv7-unknown-linux-musleabihf -p linuxbox-daemon`)
   4. `python -B -m unittest discover -s tests/python -v`, `ruff check .`, `mypy`, and `ty check` across Python sources & tests
   5. `bash -n` and `shellcheck -S warning` on `scripts/*.sh`, `builder/*.sh`, `crates/linuxbox-cli/src/ota/apply_ota.sh`, `assets/init.d/*`, and POSIX scripts under `assets/usr-local-bin/`
-  6. `oxlint -c .oxlintrc.json assets/web`, `html-validate assets/web/*.html`, `jscpd --threshold 0`, and Web Hub accessibility audit (`scripts/lint.ps1 -UxLint` / `scripts/lint.sh --uxlint`)
+  6. `gcc -std=c11 -O2 -Wall -Wextra -Werror` on `assets/c/*.c` (Linux/CI) and `jscpd --threshold 0` across all Rust/C11/Python/shell sources & tests
   7. `cargo run -p linuxbox-cli -- build-daemon --arch <armv7|aarch64|x86_64>` must cross-build cleanly (static musl, no WSL/Docker)
-  8. Remove `__pycache__/`, `.mypy_cache/`, `.ruff_cache/`, `.uxlint/`, `.pyc`, and temporary files in `.linuxbox/` (`target/`, `.linuxbox/`, and local `linuxbox.toml` are never committed).
+  8. Remove `__pycache__/`, `.mypy_cache/`, `.ruff_cache/`, `.pyc`, and temporary files in `.linuxbox/` (`target/`, `.linuxbox/`, and local `linuxbox.toml` are never committed).
 
 ---
 
 ## 6. Language, Architecture & Native-Runtime Invariants
 
 - **English only**: all source code, comments, docstrings, identifiers, logs, error strings, tests, CI scripts, `.agents/skills/`, and root `docs/` are written in English. Localized end-user text lives **only** in `i18n/{en-US,pt-BR,es-ES}.toml` and `docs/i18n/`.
-- **FCIS + SRP**: pure domain logic (`linuxbox-i18n`, `linuxbox-schema`, pure core modules) keeps `#![forbid(unsafe_code)]` and performs no filesystem/network/process I/O. Imperative shells (`/dev/gpiochip*`, `/dev/lirc*`, `/dev/uinput`, HTTP, SSH, subprocesses) stay thin and delegate decisions to pure functions. UI layers (Web Hub, Ratatui TUI) separate View / ViewModel(state) / Service (MVVM/MVU); headless daemons use FCIS + explicit state machines instead.
+- **FCIS + SRP**: pure domain logic (`linuxbox-i18n`, `linuxbox-schema`, pure core modules) keeps `#![forbid(unsafe_code)]` and performs no filesystem/network/process I/O. Imperative shells (`/dev/gpiochip*`, `/dev/lirc*`, `/dev/uinput`, HTTP, SSH, subprocesses) stay thin and delegate decisions to pure functions. Native UI layers (GTK3 `linuxbox-control`, E16 menus, X11 `linuxbox-perf-hud`, Ratatui TUI) separate View / ViewModel(state) / Service (MVVM/MVU); headless daemons (`web-hub` JSON/QR/UDP/ADB API, `led-daemon`, `ir-daemon`) use FCIS + explicit state machines with zero HTML/JS/CSS. Every `unsafe` block must carry an adjacent `// SAFETY:` invariant comment.
 - **No god-modules**: new production files target `<= 350` LOC (hard cap `400`). Existing hotspots may only shrink (ratchet) until decomposed. Keep the crate DAG acyclic and small (prefer cohesive modules over many crates).
 - **Dual host parity**: every host workflow works identically in Windows `pwsh` and Linux `bash`, without WSL or Docker for Rust target builds (`rustup` + `rust-lld`, static musl for `armv7`, `aarch64`, `x86_64`, `riscv64`).
 - **Rust/C over Python**: target services and CLIs are static-musl Rust; C11 is reserved for direct-ABI shims and micro-helpers. Do not add new Python outside Kodi's embedded add-on bridge (keep that bridge thin and delegate to native binaries).

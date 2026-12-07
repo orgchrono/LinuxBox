@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -91,9 +92,13 @@ def _wait_youtube_signed_out(home_dir: Any, timeout_sec: float = 6.0) -> None:
 
 
 def _run_youtube_connect(home_dir: Any, svc: dict[str, Any]) -> None:
-    """Launch YouTube OAuth directly when slots are missing or offer native recovery choices."""
+    """Launch YouTube OAuth when tokens are missing, or open YouTube Home idempotently."""
     raw_yt = svc.get("youtube_state")
     yt = raw_yt if isinstance(raw_yt, dict) else {}
+    if bool(svc.get("connected")) or bool(yt.get("oauth_ready")):
+        open_cmd = str(svc.get("open_builtin", "")).strip() or 'ActivateWindow(10025,"plugin://plugin.video.youtube/",return)'
+        xbmc.executebuiltin(open_cmd)
+        return
     missing = yt.get("missing_slots") if isinstance(yt.get("missing_slots"), list) else []
     api_ready = bool(yt.get("api_v3_ready"))
     if missing:
@@ -266,3 +271,28 @@ def run_status(home_dir: Any, on_remote_mapper: Any, on_dev_mode: Any) -> None:
         on_dev_mode(home_dir)
     elif kind == "connect":
         run_connect(home_dir, target)
+
+
+def sync_auth_props(home_win: Any, home_dir: Any, client: dict[str, Any], last_sig: Any) -> Any:
+    """Sync LinuxBoxAuth.{YouTube,Disney,Netflix} Home properties when credential files change."""
+    ad = Path(home_dir) / ".kodi/userdata/addon_data"
+    probes = (
+        ad / "plugin.video.youtube/access_manager.json",
+        ad / "script.module.slyguy/settings.db",
+        ad / "plugin.video.netflix/database/nf_local.sqlite3",
+    )
+    sig_parts: list[Any] = []
+    for p in probes:
+        try:
+            st = os.stat(p)
+            sig_parts.append((getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9)), st.st_size))
+        except OSError:
+            sig_parts.append(None)
+    sig = tuple(sig_parts)
+    if sig == last_sig:
+        return last_sig
+    st_json = fetch_status(client, home_dir)
+    for sid, prop in (("youtube", "YouTube"), ("disney", "Disney"), ("netflix", "Netflix")):
+        svc = _find_service(st_json, sid)
+        set_home_prop(home_win, f"LinuxBoxAuth.{prop}", "1" if (svc and svc.get("connected")) else "")
+    return sig

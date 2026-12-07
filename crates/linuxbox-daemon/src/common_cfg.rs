@@ -275,24 +275,6 @@ impl RuntimeConfig {
             .unwrap_or("en-US")
     }
 
-    /// Merges `en-US` fallback keys with the active locale overrides for one i18n section.
-    pub fn i18n_section(&self, section: &str) -> Value {
-        let msgs = self.i18n.get("messages").unwrap_or(&Value::Null);
-        let mut merged = serde_json::Map::new();
-        for lang in ["en-US", self.locale_tag()] {
-            if let Some(obj) = msgs.get(lang).and_then(|l| l.get(section)).and_then(Value::as_object) {
-                for (k, v) in obj {
-                    if let Some(s) = v.as_str()
-                        && !s.is_empty()
-                    {
-                        merged.insert(k.clone(), Value::String(s.to_string()));
-                    }
-                }
-            }
-        }
-        Value::Object(merged)
-    }
-
     /// Looks up `messages.<locale>.<section>.<key>` in `/etc/linuxbox/i18n.json` with `en-US` fallback.
     pub fn i18n_msg(&self, section: &str, key: &str, default_text: &str) -> String {
         let tag = self.locale_tag();

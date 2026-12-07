@@ -16,6 +16,7 @@ DELTA_MODE="__DELTA_MODE__"
 DELTA_RUN_PKGS="__DELTA_RUN_PKGS__"
 DELTA_RESTART_DAEMONS="__DELTA_RESTART_DAEMONS__"
 DELTA_RELOAD_LINUXTV="__DELTA_RELOAD_LINUXTV__"
+DELTA_RELOAD_DESKTOP="__DELTA_RELOAD_DESKTOP__"
 LINUXBOX_CMA_MB="__CMA_MB__"
 
 cleanup_ota() {
@@ -180,7 +181,7 @@ if [ -d /usr/local/lib/btv-ffmpeg-v4l2request ] && [ ! -e /usr/local/lib/linuxbo
 fi
 rm -f /usr/local/bin/btv-* /usr/local/bin/settings-gui /usr/local/bin/app-menu 2>/dev/null || true
 
-if [ -x /usr/local/bin/expand-rootfs ]; then
+if { [ "$DELTA_MODE" -eq 0 ] || [ -f "$STAGE/usr/local/bin/expand-rootfs" ]; } && [ -x /usr/local/bin/expand-rootfs ]; then
     /usr/local/bin/expand-rootfs 2>/dev/null || true
 fi
 
@@ -194,7 +195,7 @@ cp -R -f "$STAGE/etc/rc_keymaps/." /etc/rc_keymaps/ 2>/dev/null || true
 cp -R -f "$STAGE/etc/modprobe.d/." /etc/modprobe.d/ 2>/dev/null || true
 cp -R -f "$STAGE/etc/modules-load.d/." /etc/modules-load.d/ 2>/dev/null || true
 cp -R -f "$STAGE/etc/udev/." /etc/udev/ 2>/dev/null || true
-if command -v udevadm >/dev/null 2>&1; then
+if { [ "$DELTA_MODE" -eq 0 ] || [ -d "$STAGE/etc/udev" ]; } && command -v udevadm >/dev/null 2>&1; then
     udevadm control --reload-rules >/dev/null 2>&1 || true
     udevadm trigger --subsystem-match=input >/dev/null 2>&1 || true
 fi
@@ -308,30 +309,40 @@ if [ "$WAS_LINUXTV" -eq 0 ]; then
         NEED_X_RESTART=1
     fi
 fi
-find "/home/$LINUXBOX_USER" -maxdepth 3 \( ! -user "$USER_UID" -o ! -group "$USER_GID" \) -exec chown "${USER_UID}:${USER_GID}" {} + 2>/dev/null || true
+if [ "$DELTA_MODE" -eq 0 ] || [ -d "$STAGE/home/$LINUXBOX_USER" ]; then
+    find "/home/$LINUXBOX_USER" -maxdepth 3 \( ! -user "$USER_UID" -o ! -group "$USER_GID" \) -exec chown "${USER_UID}:${USER_GID}" {} + 2>/dev/null || true
+fi
 [ -d "/home/$LINUXBOX_USER/.ssh" ] && chmod 700 "/home/$LINUXBOX_USER/.ssh" && chmod 600 "/home/$LINUXBOX_USER/.ssh/authorized_keys" 2>/dev/null || true
 [ -d "/root/.ssh" ] && chmod 700 "/root/.ssh" && chmod 600 "/root/.ssh/authorized_keys" 2>/dev/null || true
 
 # Lock direct root password login cleanly and harden sshd when SSH keys are enrolled.
-command -v passwd >/dev/null 2>&1 && passwd -l root >/dev/null 2>&1 || true
-if [ -d /etc/ssh ] && [ -x /usr/sbin/sshd ]; then
-    mkdir -p /etc/ssh/sshd_config.d
-    SSHD_HARDEN="/etc/ssh/sshd_config.d/50-linuxbox-hardening.conf"
-    {
-        echo "PermitRootLogin prohibit-password"
-        echo "PubkeyAuthentication yes"
-        echo "MaxAuthTries 3"
-        echo "X11Forwarding no"
-        if [ -s "/home/$LINUXBOX_USER/.ssh/authorized_keys" ] || [ -s "/root/.ssh/authorized_keys" ]; then
-            echo "PasswordAuthentication no"
-            echo "KbdInteractiveAuthentication no"
+if [ "$DELTA_MODE" -eq 0 ] || [ ! -s /etc/ssh/sshd_config.d/50-linuxbox-hardening.conf ] || [ -d "$STAGE/home/$LINUXBOX_USER/.ssh" ] || [ -d "$STAGE/root/.ssh" ]; then
+    command -v passwd >/dev/null 2>&1 && passwd -l root >/dev/null 2>&1 || true
+    if [ -d /etc/ssh ] && [ -x /usr/sbin/sshd ]; then
+        mkdir -p /etc/ssh/sshd_config.d
+        SSHD_HARDEN="/etc/ssh/sshd_config.d/50-linuxbox-hardening.conf"
+        SSHD_TMP="/tmp/lb_sshd_harden.tmp"
+        {
+            echo "PermitRootLogin prohibit-password"
+            echo "PubkeyAuthentication yes"
+            echo "MaxAuthTries 3"
+            echo "X11Forwarding no"
+            if [ -s "/home/$LINUXBOX_USER/.ssh/authorized_keys" ] || [ -s "/root/.ssh/authorized_keys" ]; then
+                echo "PasswordAuthentication no"
+                echo "KbdInteractiveAuthentication no"
+            fi
+        } > "$SSHD_TMP"
+        if [ ! -f "$SSHD_HARDEN" ] || ! cmp -s "$SSHD_TMP" "$SSHD_HARDEN"; then
+            mv -f "$SSHD_TMP" "$SSHD_HARDEN"
+            chmod 600 "$SSHD_HARDEN"
+            if /usr/sbin/sshd -t 2>/dev/null; then
+                rc-service sshd reload >/dev/null 2>&1 || { [ -r /run/sshd.pid ] && kill -HUP "$(cat /run/sshd.pid 2>/dev/null)" 2>/dev/null; } || true
+            else
+                rm -f "$SSHD_HARDEN"
+            fi
+        else
+            rm -f "$SSHD_TMP"
         fi
-    } > "$SSHD_HARDEN"
-    chmod 600 "$SSHD_HARDEN"
-    if /usr/sbin/sshd -t 2>/dev/null; then
-        rc-service sshd reload >/dev/null 2>&1 || { [ -r /run/sshd.pid ] && kill -HUP "$(cat /run/sshd.pid 2>/dev/null)" 2>/dev/null; } || true
-    else
-        rm -f "$SSHD_HARDEN"
     fi
 fi
 
@@ -508,8 +519,13 @@ if command -v apk >/dev/null 2>&1; then
         C_SHA="${_c_rest#*:}"
         [ -f "$C_SRC" ] || continue
         C_HDRS=""
-        [ -f /usr/local/src/linuxbox/linuxbox-json-util.h ] && C_HDRS="/usr/local/src/linuxbox/linuxbox-json-util.h"
         for _h in "${C_SRC%.c}"-*.h; do [ -f "$_h" ] && C_HDRS="$C_HDRS $_h"; done
+        if [ -f /usr/local/src/linuxbox/linuxbox-json-util.h ]; then
+            # shellcheck disable=SC2086
+            if grep -q 'linuxbox-json-util\.h' "$C_SRC" $C_HDRS 2>/dev/null; then
+                C_HDRS="$C_HDRS /usr/local/src/linuxbox/linuxbox-json-util.h"
+            fi
+        fi
         # shellcheck disable=SC2086
         SRC_SHA=$(cat "$C_SRC" $C_HDRS 2>/dev/null | sha256sum | cut -d' ' -f1)
         SAVED_SHA=$(cat "$C_SHA" 2>/dev/null || true)
@@ -541,7 +557,7 @@ if command -v apk >/dev/null 2>&1; then
             esac
             c_err="/tmp/lb_c_err_$(basename "$c_bin").log"
             # shellcheck disable=SC2086
-            if command -v gcc >/dev/null 2>&1 && gcc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread -I/usr/local/src/linuxbox "$c_src" $c_extra -o "${c_bin}.new" 2>"$c_err"; then
+            if command -v gcc >/dev/null 2>&1 && nice -n 15 gcc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread -I/usr/local/src/linuxbox "$c_src" $c_extra -o "${c_bin}.new" 2>"$c_err"; then
                 rm -f "$c_err" 2>/dev/null || true
                 chmod 755 "${c_bin}.new" 2>/dev/null || true
                 chown root:root "${c_bin}.new" 2>/dev/null || true
@@ -578,7 +594,10 @@ EOF_C_SPECS
     fi
     ensure_cyber_wallpaper
     if [ "$ADDED_C_BUILD" -eq 1 ]; then
-        apk del .lb-c-build >/dev/null 2>&1 || true
+        ROOT_FREE_MB=$(df -Pm / 2>/dev/null | awk 'NR==2{print $4}')
+        if [ "${ROOT_FREE_MB:-0}" -lt 512 ]; then
+            apk del .lb-c-build >/dev/null 2>&1 || true
+        fi
     fi
     rm -rf /var/cache/apk/* 2>/dev/null || true
     if [ "$INSTALLED_ANY_PKG" -eq 1 ] && command -v python3 >/dev/null 2>&1; then
@@ -640,25 +659,33 @@ EOF_BASHRC
 fi
 
 echo ">>> [5/6] Applying HDMI, sysctl, theme, and services..."
-sysctl -p /etc/sysctl.conf >/dev/null 2>&1 || true
-/usr/local/bin/hdmi-init --force 2>/dev/null || true
+if [ "$DELTA_MODE" -eq 0 ] || [ -f "$STAGE/etc/sysctl.conf" ]; then
+    sysctl -p /etc/sysctl.conf >/dev/null 2>&1 || true
+fi
+if [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RESTART_DAEMONS" -eq 1 ] || [ -f "$STAGE/usr/local/bin/hdmi-init" ]; then
+    /usr/local/bin/hdmi-init --force 2>/dev/null || true
+fi
+NEED_ZRAM_RECONF=0
 if [ -r /sys/block/zram0/disksize ] && grep -q "/dev/zram0" /proc/swaps 2>/dev/null; then
     TARGET_ZRAM_MB=""
     [ -f /etc/linuxbox/runtime.env ] && TARGET_ZRAM_MB=$(awk -F= '$1=="LINUXBOX_ZRAM_SIZE_MB"{gsub(/"/,"",$2); print $2; exit}' /etc/linuxbox/runtime.env 2>/dev/null || true)
-    TARGET_ZRAM_BYTES=$(( ${TARGET_ZRAM_MB:-256} * 1024 * 1024 ))
+    TARGET_ZRAM_BYTES=$(( ${TARGET_ZRAM_MB:-512} * 1024 * 1024 ))
     CUR_ZRAM_BYTES=$(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
     if [ "${CUR_ZRAM_BYTES:-0}" -ne "$TARGET_ZRAM_BYTES" ]; then
         MEM_AVAIL_KB=$(awk '/^MemAvailable:/{print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)
         SWAP_USED_KB=$(awk '($1=="/dev/zram0"){print $4; exit}' /proc/swaps 2>/dev/null || echo 0)
         if [ "${SWAP_USED_KB:-0}" -lt 32768 ] && [ "${MEM_AVAIL_KB:-0}" -gt 131072 ] && [ "${MEM_AVAIL_KB:-0}" -gt $(( ${SWAP_USED_KB:-0} + 131072 )) ]; then
             swapoff /dev/zram0 2>/dev/null || true
+            NEED_ZRAM_RECONF=1
         fi
     fi
 fi
-if [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RESTART_DAEMONS" -eq 1 ]; then
+if [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RESTART_DAEMONS" -eq 1 ] || [ "$NEED_ZRAM_RECONF" -eq 1 ]; then
     if [ -x /etc/init.d/box-performance ]; then
         /etc/init.d/box-performance restart 2>/dev/null || true
     fi
+fi
+if [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RESTART_DAEMONS" -eq 1 ]; then
     if [ -x /etc/init.d/ir-remote ]; then
         /etc/init.d/ir-remote restart 2>/dev/null || true
     fi
@@ -666,26 +693,30 @@ fi
 if [ -x /etc/init.d/elogind ]; then
     rc-service elogind reload >/dev/null 2>&1 || true
 fi
-if [ -x /etc/init.d/chronyd ]; then
+if [ -x /etc/init.d/chronyd ] && { [ "$DELTA_MODE" -eq 0 ] || [ -f "$STAGE/etc/chrony/chrony.conf" ] || ! rc-service chronyd status >/dev/null 2>&1; }; then
     rc-service chronyd restart >/dev/null 2>&1 || rc-service chronyd start >/dev/null 2>&1 || true
 fi
-if { [ -e /etc/runlevels/default/nftables ] || [ -e /etc/runlevels/boot/nftables ]; } && [ -x /etc/init.d/nftables ] && command -v nft >/dev/null 2>&1; then
+if { [ "$DELTA_MODE" -eq 0 ] || [ -d "$STAGE/etc/nftables.d" ]; } && { [ -e /etc/runlevels/default/nftables ] || [ -e /etc/runlevels/boot/nftables ]; } && [ -x /etc/init.d/nftables ] && command -v nft >/dev/null 2>&1; then
     if nft -c -f /etc/nftables.nft >/dev/null 2>&1; then
         rc-service nftables reload >/dev/null 2>&1 || true
     fi
 fi
-for nmf in /etc/NetworkManager/system-connections/*.nmconnection; do
-    [ -f "$nmf" ] || continue
-    if grep -q '^psk-flags=1$' "$nmf" 2>/dev/null && ! grep -q '^psk=' "$nmf" 2>/dev/null; then
-        rm -f "$nmf" 2>/dev/null || true
+if [ "$DELTA_MODE" -eq 0 ] || [ -d "$STAGE/etc/NetworkManager" ]; then
+    for nmf in /etc/NetworkManager/system-connections/*.nmconnection; do
+        [ -f "$nmf" ] || continue
+        if grep -q '^psk-flags=1$' "$nmf" 2>/dev/null && ! grep -q '^psk=' "$nmf" 2>/dev/null; then
+            rm -f "$nmf" 2>/dev/null || true
+        fi
+    done
+    if command -v nmcli >/dev/null 2>&1 && pidof NetworkManager >/dev/null 2>&1; then
+        nmcli general reload conf >/dev/null 2>&1 || true
+        nmcli connection reload >/dev/null 2>&1 || true
+        [ -e /sys/class/net/wlan0 ] && nmcli device set wlan0 managed yes >/dev/null 2>&1 || true
     fi
-done
-if command -v nmcli >/dev/null 2>&1 && pidof NetworkManager >/dev/null 2>&1; then
-    nmcli general reload conf >/dev/null 2>&1 || true
-    nmcli connection reload >/dev/null 2>&1 || true
-    [ -e /sys/class/net/wlan0 ] && nmcli device set wlan0 managed yes >/dev/null 2>&1 || true
 fi
-killall -HUP dbus-daemon 2>/dev/null || true
+if [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RESTART_DAEMONS" -eq 1 ]; then
+    killall -HUP dbus-daemon 2>/dev/null || true
+fi
 if [ "$WAS_LINUXTV" -eq 1 ] && ! pgrep -x Xorg >/dev/null 2>&1; then
     pkill -u "$LINUXBOX_USER" -f 'at-spi-bus-launcher|at-spi2/accessibility\.conf|gnome-keyring-daemon|dbus-daemon.*--session' 2>/dev/null || true
 fi
@@ -695,7 +726,9 @@ for s in __SVC_DEFAULT__; do
         sshd|networkmanager|bluetooth|ir-remote|chronyd) continue ;;
     esac
     if [ "$s" = "boot-ready" ] && [ -x "/etc/init.d/$s" ]; then
-        /etc/init.d/boot-ready restart >/dev/null 2>&1 || true
+        if [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RESTART_DAEMONS" -eq 1 ]; then
+            /etc/init.d/boot-ready restart >/dev/null 2>&1 || true
+        fi
     elif [ -x "/etc/init.d/$s" ] && ! rc-service "$s" status >/dev/null 2>&1; then
         rc-service "$s" start >/dev/null 2>&1 || true
     fi
@@ -719,7 +752,7 @@ if [ "$NEED_X_RESTART" -eq 1 ] && [ "$WAS_LINUXTV" -eq 0 ]; then
     fi
     mkdir -p /run && printf 'pcbox\n' > /run/linuxbox-session-mode 2>/dev/null || true
     kill -HUP 1 2>/dev/null || true
-elif [ "$WAS_LINUXTV" -eq 0 ] && (pidof Xorg >/dev/null 2>&1 || pidof X >/dev/null 2>&1); then
+elif [ "$WAS_LINUXTV" -eq 0 ] && (pidof Xorg >/dev/null 2>&1 || pidof X >/dev/null 2>&1) && { [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RELOAD_DESKTOP" -eq 1 ]; }; then
     export DISPLAY=:0
     E16_PID=$(pidof e16 2>/dev/null | awk '{print $1}')
     DBUS_ADDR=""
@@ -768,12 +801,11 @@ elif [ "$WAS_LINUXTV" -eq 0 ] && (pidof Xorg >/dev/null 2>&1 || pidof X >/dev/nu
             XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup udiskie --tray --automount --no-notify </dev/null >/dev/null 2>&1 &
         fi
         if [ -x /usr/local/bin/linuxbox-perf-hud ]; then
+            XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" /usr/local/bin/linuxbox-daemon perf-hud on --auto >/dev/null 2>&1 || true
             XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup /usr/local/bin/linuxbox-perf-hud </dev/null >/dev/null 2>&1 &
         fi
         killall conky 2>/dev/null || true
-        if command -v conky >/dev/null 2>&1 && [ -f "/home/$LINUXBOX_USER/.config/conky/conky.conf" ]; then
-            XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup conky -c "/home/$LINUXBOX_USER/.config/conky/conky.conf" </dev/null >/tmp/linuxbox-conky.log 2>&1 &
-        fi
+        rm -f "/home/$LINUXBOX_USER/.config/conky/conky.conf" 2>/dev/null || true
         if [ -x /usr/local/bin/linuxbox-cursor ]; then
             XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup /usr/local/bin/linuxbox-cursor </dev/null >/dev/null 2>&1 &
         fi
@@ -786,7 +818,7 @@ if [ "$WAS_LINUXTV" -eq 1 ] && [ "$NEED_X_RESTART" -eq 0 ] && { [ "$DELTA_MODE" 
     stop_kodi_gracefully 10
 fi
 
-if [ -x /usr/local/bin/linuxbox-daemon ]; then
+if { [ "$DELTA_MODE" -eq 0 ] || [ "$DELTA_RELOAD_LINUXTV" -eq 1 ] || [ -f "$STAGE/etc/linuxbox/runtime.env" ]; } && [ -x /usr/local/bin/linuxbox-daemon ]; then
     if [ "$HAS_LINUXTV" -eq 1 ]; then
         /usr/local/bin/linuxbox-daemon extlinux-sync --cma-mb "$LINUXBOX_CMA_MB" --include-linuxtv || true
     else

@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 
 use crate::common::{RuntimeConfig, find_in_path, spawn_detached};
-use crate::desktop_core::{DesktopAction, build_menu_catalog, resolve_desktop_action, terminal_cmd};
+use crate::desktop_core::{DesktopAction, build_menu_catalog, resolve_desktop_action};
 use crate::perf_hud::{is_perf_hud_enabled, toggle_perf_hud, toggle_perf_hud_mode};
 use crate::web_leds::run_led_ctl;
 use crate::web_settings::build_settings_status;
@@ -64,27 +64,6 @@ fn execute_desktop_action(act: &DesktopAction) -> i32 {
     }
 }
 
-fn toggle_conky(cfg: &RuntimeConfig) -> i32 {
-    let killed = Command::new("killall")
-        .args(["-q", "conky"])
-        .status()
-        .is_ok_and(|s| s.success());
-    if killed {
-        return 0;
-    }
-    if find_in_path("conky").is_some() {
-        let conf = format!("/home/{}/.config/conky/conky.conf", cfg.user);
-        let ok = if PathBuf::from(&conf).is_file() {
-            spawn_detached("conky", &["-c", &conf])
-        } else {
-            spawn_detached("conky", &[])
-        };
-        return i32::from(!ok);
-    }
-    let fb = terminal_cmd(&["htop"], &|b| find_in_path(b).is_some());
-    execute_desktop_action(&fb)
-}
-
 /// CLI entrypoint for `linuxbox-daemon desktop-ctl`.
 pub fn run(cfg: &RuntimeConfig, args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--print-state") {
@@ -105,14 +84,11 @@ pub fn run(cfg: &RuntimeConfig, args: &[String]) -> i32 {
         println!("{}", json!({"ok": true, "enabled": is_perf_hud_enabled(), "mode": mode}));
         return 0;
     }
-    if args.iter().any(|a| a == "--open-conky") {
-        return toggle_conky(cfg);
-    }
     if let Some(act) = resolve_desktop_action(cfg.web_hub_port, args, &|b| find_in_path(b).is_some()) {
         return execute_desktop_action(&act);
     }
     eprintln!(
-        "Usage: linuxbox-daemon desktop-ctl [--print-state|--dump-menu|--toggle-perf-hud|--perf-hud-mode|--open-launcher|--open-monitor|--open-editor|--open-music|--open-pdf|--open-images|--open-screenshot|--open-disk-usage|--open-conky|--open-network|--open-audio|--open-bluetooth|--open-display|--open-appearance|--open-terminal|--open-files|--open-htop|--open-loader|--open-leds|--open-cast|--open-qr|--open-dev|--open-hub|--open-settings [--tab <name>]]"
+        "Usage: linuxbox-daemon desktop-ctl [--print-state|--dump-menu|--toggle-perf-hud|--perf-hud-mode|--open-launcher|--open-monitor|--open-editor|--open-music|--open-pdf|--open-images|--open-screenshot|--open-disk-usage|--open-network|--open-audio|--open-bluetooth|--open-display|--open-appearance|--open-terminal|--open-files|--open-htop|--open-loader|--open-leds|--open-cast|--open-qr|--open-dev|--open-hub|--open-settings [--tab <name>]]"
     );
     1
 }

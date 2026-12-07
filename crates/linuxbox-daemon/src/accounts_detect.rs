@@ -79,7 +79,8 @@ pub fn detect_streaming_services_with_cfg(cfg: &RuntimeConfig, home_dir: &Path) 
         if installed {
             if svc.id == "youtube" {
                 status = yt_state.get("status").and_then(Value::as_str).unwrap_or("api_missing");
-                connected = status == "connected";
+                connected = status == "connected"
+                    || yt_state.get("oauth_ready").and_then(Value::as_bool).unwrap_or(false);
                 account_label = yt_state.get("user_name").and_then(Value::as_str).unwrap_or("").into();
                 detail = yt_state.get("summary").and_then(Value::as_str).unwrap_or("").into();
             } else if svc.auth_kind == "free" {

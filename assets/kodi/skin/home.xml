@@ -1143,6 +1143,20 @@
 						</focusedlayout>
 						<content>
 							<item>
+								<label>$LOCALIZE[32062]</label>
+								<onclick>NotifyAll(linuxbox,cmd:open:youtube)</onclick>
+								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
+								<property name="sub">$LOCALIZE[32063]</property>
+								<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxAuth.YouTube))</visible>
+							</item>
+							<item>
+								<label>$LOCALIZE[32064]</label>
+								<onclick>ActivateWindow(10025,&quot;plugin://plugin.video.youtube/kodion/search/list/&quot;,return)</onclick>
+								<thumb>icons/search.png</thumb>
+								<property name="sub">$LOCALIZE[32065]</property>
+								<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxAuth.YouTube))</visible>
+							</item>
+							<item>
 								<label>$LOCALIZE[32090]</label>
 								<onclick>ActivateWindow(10025,&quot;plugin://plugin.video.linuxbox.ytfree/&quot;,return)</onclick>
 								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
@@ -1153,12 +1167,14 @@
 								<onclick>NotifyAll(linuxbox,cmd:open:youtube)</onclick>
 								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
 								<property name="sub">$LOCALIZE[32063]</property>
+								<visible>String.IsEmpty(Window(Home).Property(LinuxBoxAuth.YouTube))</visible>
 							</item>
 							<item>
 								<label>$LOCALIZE[32093]</label>
 								<onclick>NotifyAll(linuxbox,cmd:connect:youtube)</onclick>
 								<thumb>icons/settings.png</thumb>
 								<property name="sub">$LOCALIZE[32094]</property>
+								<visible>String.IsEmpty(Window(Home).Property(LinuxBoxAuth.YouTube))</visible>
 							</item>
 							<item>
 								<label>$LOCALIZE[32013]</label>
@@ -1401,6 +1417,7 @@
 								<thumb>special://home/addons/plugin.video.youtube/resources/media/icon.png</thumb>
 								<property name="brand">youtube</property>
 								<property name="sub">$LOCALIZE[32080]</property>
+								<visible>String.IsEmpty(Window(Home).Property(LinuxBoxAuth.YouTube))</visible>
 							</item>
 							<item>
 								<label>$LOCALIZE[32081]</label>
@@ -1408,6 +1425,7 @@
 								<thumb>special://home/addons/slyguy.disney.plus/icon.png</thumb>
 								<property name="brand">disney</property>
 								<property name="sub">$LOCALIZE[32082]</property>
+								<visible>String.IsEmpty(Window(Home).Property(LinuxBoxAuth.Disney))</visible>
 							</item>
 							<item>
 								<label>$LOCALIZE[32083]</label>
@@ -1415,6 +1433,7 @@
 								<thumb>special://home/addons/plugin.video.netflix/resources/media/icon.png</thumb>
 								<property name="brand">netflix</property>
 								<property name="sub">$LOCALIZE[32084]</property>
+								<visible>String.IsEmpty(Window(Home).Property(LinuxBoxAuth.Netflix))</visible>
 							</item>
 							<item>
 								<label>$LOCALIZE[32085]</label>

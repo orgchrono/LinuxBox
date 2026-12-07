@@ -130,6 +130,7 @@ typedef struct {
     int (*close_display)(Display *);
     int (*default_screen)(Display *);
     int (*display_width)(Display *, int);
+    int (*display_height)(Display *, int);
     Window (*root_window)(Display *, int);
     Visual *(*default_visual)(Display *, int);
     int (*default_depth)(Display *, int);
@@ -203,6 +204,7 @@ static int hud_load_xapi(HudXApi *x) {
         {"XCloseDisplay", &x->close_display},
         {"XDefaultScreen", &x->default_screen},
         {"XDisplayWidth", &x->display_width},
+        {"XDisplayHeight", &x->display_height},
         {"XRootWindow", &x->root_window},
         {"XDefaultVisual", &x->default_visual},
         {"XDefaultDepth", &x->default_depth},

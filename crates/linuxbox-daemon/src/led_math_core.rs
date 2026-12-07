@@ -125,4 +125,26 @@ mod tests {
         assert_eq!(interpolate_phase_index(3.25, 4), (3, 0, 0.25));
         assert_eq!(step_cycle_index(0.5, 2.0, 1, 2.0, 5), 3);
     }
+
+    #[test]
+    fn property_sweep_verifies_wave_and_gamma_invariants_over_1200_samples() {
+        let mut prev_dim = 0;
+        for pct in 5..=100 {
+            let d = gamma_scale_duty(100, pct, 5, 100, 2.0);
+            assert!((0..=100).contains(&d) && d >= prev_dim);
+            prev_dim = d;
+        }
+        for step in 0..1200 {
+            let t = f64::from(step) * 0.037;
+            let b = breathe_wave_scale(t);
+            let h = heartbeat_wave_scale(t);
+            let c = candle_flame_sample(t);
+            assert!((0.04..=1.0).contains(&b) && (0.05..=1.0).contains(&h) && (0.0..=1.0).contains(&c));
+            let dw0 = dual_wave_weight(t, 0);
+            let dw1 = dual_wave_weight(t, 1);
+            assert!((0.30..=1.0).contains(&dw0) && (0.30..=1.0).contains(&dw1));
+            assert!(((dw0 + dw1) - 1.30).abs() < 1e-9);
+            assert_eq!(round_duty(f64::from(step) - 500.0), (step - 500).clamp(0, 100));
+        }
+    }
 }

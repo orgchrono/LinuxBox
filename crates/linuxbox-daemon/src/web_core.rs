@@ -1,4 +1,4 @@
-//! Pure FCIS HTTP, CSRF, routing, URL form decoding, and MVVM view constants for Web Hub.
+//! Pure FCIS HTTP, CSRF, routing, URL form decoding, and API helpers for headless `web-hub`.
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -129,22 +129,13 @@ pub fn map_kodi_remote_action(act: &str) -> Option<(&'static str, Option<Value>)
 pub fn head_content_type(path: &str) -> &'static str {
     if matches!(
         path,
-        "/api/leds" | "/api/settings" | "/api/accounts" | "/api/dev" | "/api/telemetry" | "/api/cast"
-    ) {
-        "application/json; charset=utf-8"
-    } else if matches!(
-        path,
         "/api/dev/board.toml" | "/api/dev/remote.toml" | "/api/dev/logs"
     ) {
         "text/plain; charset=utf-8"
     } else if path == "/api/qr.png" {
         "image/png"
-    } else if std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("css")) {
-        "text/css; charset=utf-8"
-    } else if std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("js")) {
-        "application/javascript; charset=utf-8"
     } else {
-        "text/html; charset=utf-8"
+        "application/json; charset=utf-8"
     }
 }
 
@@ -248,5 +239,25 @@ mod tests {
         assert_eq!(map_kodi_remote_action("bookmark").unwrap().0, "GUI.ActivateWindow");
         assert_eq!(map_kodi_remote_action("favourites").unwrap().0, "GUI.ActivateWindow");
         assert!(map_kodi_remote_action("bogus").is_none());
+    }
+
+    #[test]
+    fn rejects_oversized_body_malformed_http_and_invalid_json_csrf_attempts() {
+        assert_eq!(parse_http_head(b"\r\n"), Err((400, "Bad Request")));
+        let too_big = format!("POST /api/leds HTTP/1.1\r\nContent-Length: {}", MAX_HTTP_BODY_BYTES + 1);
+        assert_eq!(parse_http_head(too_big.as_bytes()), Err((413, "Payload Too Large")));
+
+        for bad_body in [b"{not-json".as_slice(), b"[1,2,3]"] {
+            let req = HttpRequest {
+                method: "POST".into(),
+                target: "/api/leds".into(),
+                path: "/api/leds".into(),
+                headers: vec![("x-csrf-token".into(), "tok".into())],
+                body: bad_body.to_vec(),
+            };
+            assert_eq!(precheck_json_csrf(&req, "tok").unwrap_err().0, 400);
+        }
+        assert_eq!(head_content_type("/health"), "application/json; charset=utf-8");
+        assert_eq!(head_content_type("/api/qr.png"), "image/png");
     }
 }

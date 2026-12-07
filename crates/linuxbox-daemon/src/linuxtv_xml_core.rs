@@ -55,7 +55,7 @@ pub fn build_advanced_settings_xml(cache_mb: u32) -> String {
          \x20\x20</video>\n\
          \x20\x20<gui>\n\
          \x20\x20\x20\x20<algorithmdirtyregions>3</algorithmdirtyregions>\n\
-         \x20\x20\x20\x20<smartredraw>false</smartredraw>\n\
+         \x20\x20\x20\x20<smartredraw>true</smartredraw>\n\
          \x20\x20</gui>\n\
          \x20\x20<splash>false</splash>\n\
          </advancedsettings>\n"
@@ -125,8 +125,8 @@ pub fn should_upgrade_existing(key: &str, txt: &str, has_disney_icon: bool) -> b
                 || !txt.contains("<ignoresecondsatstart>15</ignoresecondsatstart>")
                 || txt.contains("<imageres>720</imageres>")
                 || txt.contains("<fanartres>1080</fanartres>")
-                || txt.contains("<smartredraw>true</smartredraw>")
-                || !txt.contains("<smartredraw>false</smartredraw>")
+                || txt.contains("<smartredraw>false</smartredraw>")
+                || !txt.contains("<smartredraw>true</smartredraw>")
                 || txt.contains("<splash>true</splash>")
                 || txt.contains("<algorithmdirtyregions>1</algorithmdirtyregions>")
                 || txt.contains("<algorithmdirtyregions>2</algorithmdirtyregions>")
@@ -190,9 +190,9 @@ mod tests {
         let adv = build_advanced_settings_xml(24);
         assert!(adv.contains("<memorysize>25165824</memorysize>"));
         assert!(adv.contains("<algorithmdirtyregions>3</algorithmdirtyregions>"));
-        assert!(adv.contains("<smartredraw>false</smartredraw>"));
-        assert!(!adv.contains("<smartredraw>true</smartredraw>") && !adv.contains("<nofliptimeout>"));
-        assert!(should_upgrade_existing("advancedsettings.xml", "<advancedsettings><gui><smartredraw>true</smartredraw></gui></advancedsettings>", false));
+        assert!(adv.contains("<smartredraw>true</smartredraw>"));
+        assert!(!adv.contains("<smartredraw>false</smartredraw>") && !adv.contains("<nofliptimeout>"));
+        assert!(should_upgrade_existing("advancedsettings.xml", "<advancedsettings><gui><smartredraw>false</smartredraw></gui></advancedsettings>", false));
         assert!(should_upgrade_existing("advancedsettings.xml", "<advancedsettings><cache><memorysize>41943040</memorysize></cache></advancedsettings>", false));
         assert!(!should_upgrade_existing("advancedsettings.xml", &adv, false));
 

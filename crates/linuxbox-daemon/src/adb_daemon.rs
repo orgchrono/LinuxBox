@@ -59,7 +59,7 @@ pub fn run_cli(cfg: &RuntimeConfig, args: &[String]) -> i32 {
     let bridge = Arc::new(SharedInputBridge::new(&cfg.input_token_file));
     while !STOP_REQUESTED.load(Ordering::Relaxed) {
         if !accept_once(&listener, cfg, &bridge, &active_clients) {
-            thread::sleep(Duration::from_millis(80));
+            crate::common::wait_listener_or_sleep(&listener, 500);
         }
     }
     0
@@ -99,7 +99,7 @@ pub fn spawn_managed_controller(cfg: RuntimeConfig, bridge: Arc<SharedInputBridg
             if let Some(ref l) = listener
                 && !accept_once(l, &cfg, &bridge, &active_clients)
             {
-                thread::sleep(Duration::from_millis(60));
+                crate::common::wait_listener_or_sleep(l, 500);
             }
         }
     });

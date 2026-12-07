@@ -15,21 +15,7 @@ use crate::accounts_store::{
 use crate::common::{RuntimeConfig, kodi_jsonrpc, port_open};
 use crate::qr_core::render_qr_png;
 use crate::web_core::HttpRequest;
-use crate::web_dash::render_screen;
 use crate::web_proxy::{handle_csrf_json_post, send_bytes};
-
-const HTML_ACCOUNTS: &str = include_str!("../../../assets/web/accounts.html");
-
-#[must_use]
-pub fn render_accounts_html(cfg: &RuntimeConfig, csrf_token: &str) -> String {
-    render_screen(
-        cfg,
-        HTML_ACCOUNTS,
-        csrf_token,
-        "__INITIAL_ACCOUNTS_JSON__",
-        &build_accounts_status(cfg, None),
-    )
-}
 
 pub fn build_accounts_status(cfg: &RuntimeConfig, home_override: Option<&Path>) -> Value {
     let home = home_override.map_or_else(|| resolve_accounts_home(cfg, None), PathBuf::from);
@@ -45,7 +31,7 @@ pub fn build_accounts_status(cfg: &RuntimeConfig, home_override: Option<&Path>) 
         "youtube_state": youtube_auth_state_with_cfg(cfg, &home),
         "netflix_authkey_present": has_netflix_authkey(&home),
         "kodi_alive": kodi_alive,
-        "hub_url": format!("http://{lan_ip}:{}/accounts", cfg.web_hub_port),
+        "hub_url": format!("http://{lan_ip}:{}/api/accounts", cfg.web_hub_port),
     })
 }
 

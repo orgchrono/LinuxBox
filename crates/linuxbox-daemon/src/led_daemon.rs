@@ -68,7 +68,8 @@ pub fn run(cfg: &RuntimeConfig) -> i32 {
     let mut blink_phase = true;
     let start_instant = Instant::now();
     let mut last_blink = start_instant;
-    let mut loop_count = 0u64;
+    let mut last_net_poll = start_instant;
+    let mut net_poll_count = 0u64;
     let mut booting_since: Option<Instant> = None;
     let mut last_snap_sig: Option<String> = None;
 
@@ -79,6 +80,7 @@ pub fn run(cfg: &RuntimeConfig) -> i32 {
     let mut health = evaluate_net_health(&ifaces, ipv4_ifaces.as_ref(), route_ifaces.as_deref());
     let mut last_active_iface = health.active_iface.clone();
     let mut last_active_bytes = health.active_bytes;
+    let mut txrx_active = false;
     let mut temp_mc = read_soc_temp_mc();
     let mut thermal_warn = temp_mc.is_some_and(|t| t >= cfg.thermal_warn_high_mc);
 
@@ -94,29 +96,31 @@ pub fn run(cfg: &RuntimeConfig) -> i32 {
             last_snap_sig = None;
         }
 
-        ifaces = read_net_ifaces();
-        let cur_iface_sig = iface_sig(&ifaces);
-        if cur_iface_sig != prev_iface_sig || loop_count.is_multiple_of(20) {
-            ipv4_ifaces = read_ifaces_with_ipv4();
-            route_ifaces = read_default_route_ifaces();
-            prev_iface_sig = cur_iface_sig;
-            temp_mc = read_soc_temp_mc();
-            if let Some(t) = temp_mc {
-                if t >= cfg.thermal_warn_high_mc {
-                    thermal_warn = true;
-                } else if t <= cfg.thermal_warn_clear_mc {
-                    thermal_warn = false;
+        if last_net_poll.elapsed() >= Duration::from_millis(450) {
+            ifaces = read_net_ifaces();
+            let cur_iface_sig = iface_sig(&ifaces);
+            if cur_iface_sig != prev_iface_sig || net_poll_count.is_multiple_of(8) {
+                ipv4_ifaces = read_ifaces_with_ipv4();
+                route_ifaces = read_default_route_ifaces();
+                prev_iface_sig = cur_iface_sig;
+                temp_mc = read_soc_temp_mc();
+                if let Some(t) = temp_mc {
+                    if t >= cfg.thermal_warn_high_mc {
+                        thermal_warn = true;
+                    } else if t <= cfg.thermal_warn_clear_mc {
+                        thermal_warn = false;
+                    }
                 }
             }
+            net_poll_count += 1;
+            health = evaluate_net_health(&ifaces, ipv4_ifaces.as_ref(), route_ifaces.as_deref());
+            txrx_active = !health.active_iface.is_empty()
+                && health.active_iface == last_active_iface
+                && health.active_bytes.abs_diff(last_active_bytes) > 1024;
+            last_active_iface.clone_from(&health.active_iface);
+            last_active_bytes = health.active_bytes;
+            last_net_poll = Instant::now();
         }
-        loop_count += 1;
-
-        health = evaluate_net_health(&ifaces, ipv4_ifaces.as_ref(), route_ifaces.as_deref());
-        let txrx_active = !health.active_iface.is_empty()
-            && health.active_iface == last_active_iface
-            && health.active_bytes.abs_diff(last_active_bytes) > 1024;
-        last_active_iface.clone_from(&health.active_iface);
-        last_active_bytes = health.active_bytes;
 
         let cur_mode = resolve_power_mode(cfg, &mut booting_since);
         let (wait_ms, txrx_eff) = apply_led_step(

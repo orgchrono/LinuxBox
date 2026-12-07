@@ -51,10 +51,13 @@ impl Default for OtaOptions {
 }
 
 #[derive(Debug, Clone, Default)]
+// Boolean delta action flags for target apply steps.
+#[allow(clippy::struct_excessive_bools)]
 pub struct DeltaEffects {
     pub run_pkgs: bool,
     pub restart_daemons: bool,
     pub reload_linuxtv: bool,
+    pub reload_desktop: bool,
 }
 
 #[must_use]
@@ -88,6 +91,23 @@ pub fn classify_delta_effects(diff: &ManifestDiff) -> DeltaEffects {
             || path.starts_with("/etc/linuxbox/")
         {
             fx.reload_linuxtv = true;
+        }
+        if path.ends_with("/.xinitrc")
+            || path.ends_with(".desktop")
+            || path.contains("/.config/tint2/")
+            || path.contains("/.config/pcmanfm/")
+            || path.contains("/.config/gtk-3.0/")
+            || path.contains("/.e16/")
+            || path.ends_with("/theme-switcher")
+            || path.ends_with("/linuxbox-perf-hud.c")
+            || path.ends_with("/linuxbox-perf-hud-draw.h")
+            || path.ends_with("/linuxbox-perf-hud-json.h")
+            || path.ends_with("/linuxbox-perf-hud-x11.h")
+            || path.ends_with("/linuxbox-cursor.c")
+            || path.ends_with("/linuxbox-wallpaper.c")
+            || path.starts_with("/usr/local/src/linuxbox/linuxbox-control")
+        {
+            fx.reload_desktop = true;
         }
     }
     fx

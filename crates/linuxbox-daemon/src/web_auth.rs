@@ -8,19 +8,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::auth_ctl::{build_auth_status, rotate_user_password, verify_user_password};
-use crate::common::{RuntimeConfig, atomic_write_file, kodi_jsonrpc, random_hex_16_bytes};
-use crate::web_dash::render_screen;
-
-const HTML_LOGIN: &str = include_str!("../../../assets/web/login.html");
-
-#[must_use]
-pub fn render_login_html(cfg: &RuntimeConfig, csrf_token: &str) -> String {
-    let sec = build_auth_status(&cfg.user);
-    render_screen(cfg, HTML_LOGIN, csrf_token, "__INITIAL_AUTH_JSON__", &sec)
-}
+use crate::common::{atomic_write_file, kodi_jsonrpc, random_hex_16_bytes};
 use crate::web_auth_core::{
     PIN_TTL_SECS, SESSION_TTL_SECS, extract_cookie_value, format_six_digit_pin,
-    is_loopback_peer_str, is_public_path, login_redirect_location, pin_response_payload,
+    is_loopback_peer_str, is_public_path, pin_response_payload,
 };
 
 fn is_loopback_peer(peer: IpAddr) -> bool {
@@ -99,24 +90,12 @@ pub(crate) fn enforce_lan_auth(
     if is_public_path(&req.method, &req.path) || is_authenticated(req, peer, shared) {
         return true;
     }
-    if req.path.starts_with("/api/") || req.method == "POST" {
-        let body = json!({
-            "ok": false,
-            "error": "Authentication required",
-            "login_url": "/login",
-        });
-        send_json(stream, 401, &body, &[("Cache-Control", "no-store")]);
-    } else {
-        let loc = login_redirect_location(&req.path);
-        send_bytes(
-            stream,
-            303,
-            "See Other",
-            "text/plain; charset=utf-8",
-            None,
-            &[("Location", loc.as_str()), ("Cache-Control", "no-store")],
-        );
-    }
+    let body = json!({
+        "ok": false,
+        "error": "Authentication required",
+        "auth_endpoint": "/api/auth/request-pin",
+    });
+    send_json(stream, 401, &body, &[("Cache-Control", "no-store")]);
     false
 }
 

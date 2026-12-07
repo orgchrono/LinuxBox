@@ -216,11 +216,6 @@ fn apply_power_flag_cmd(cfg: &RuntimeConfig, led_cfg: &LedConfig, raw_arg: &str)
     0
 }
 
-pub(crate) fn build_live_status_json(cfg: &RuntimeConfig) -> Value {
-    let (_raw_ini, led_cfg, preset) = load_led_cfg_and_preset(cfg);
-    build_status_json(cfg, &led_cfg, &preset)
-}
-
 fn apply_patch_and_print(
     cfg: &RuntimeConfig,
     led_cfg: &LedConfig,
@@ -255,6 +250,7 @@ fn apply_patch_and_print(
 fn notify_or_spawn_daemon(led_cfg: &LedConfig, state: &str) {
     #[cfg(target_os = "linux")]
     if let Some(pid) = crate::led_hw_cmd::running_led_daemon_pid() {
+        // SAFETY: `pid` comes from `/run/linuxbox-led.pid`; `kill(..., SIGHUP)` is a standard signal send.
         unsafe {
             libc::kill(pid, libc::SIGHUP);
         }

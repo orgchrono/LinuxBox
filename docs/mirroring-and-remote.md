@@ -14,11 +14,11 @@ All transports feed the shared kernel virtual devices managed by [`input_uinput.
 | **In-Process ADB Fast-Path** | `tcp://127.0.0.1:5555` (always-on loopback) or `tcp://<BOX_IP>:5555` (opt-in Wi-Fi Dev Mode) | `< 1 ms` | Persistent `linuxbox:input` stream or zero-fork `adb shell input keyevent\|text\|mouse\|click\|gamepad` |
 | **SSH / Local CLI Wrapper** | `/usr/local/bin/input` -> `linuxbox-daemon input-bridge --send` | `< 3 ms` | Direct SSH scripts and terminal shortcuts (`input keyevent DPAD_UP`, `input gamepad a 1`) |
 | **Kodi Native Remote** | `tcp://<BOX_IP>:8085` + EventServer `udp://<BOX_IP>:9777` | `< 5 ms` | Official **Kore** (Android) and **Official Kodi Remote** (iOS), discovered via Avahi mDNS |
-| **Browser Touchpad Fallback** | `http://<BOX_IP>:8080/cast` -> `POST /api/input` | `~10 ms` | Immediate zero-install phone fallback protected by LAN PIN auth + CSRF |
+| **Headless JSON API** | `POST http://<BOX_IP>:8080/api/input` | `~5 ms` | Authenticated automation / companion JSON endpoint (`linuxbox://pair` QR in `linuxbox-control` & Kodi) |
 
 ### Wire Line Format (UDP `:8086` & ADB `linuxbox:input`)
 
-For UDP `:8086`, each datagram prefixes the pairing token from `/run/linuxbox-input-bridge.token` (rotated on `/cast` or via `rotate_input_token`):
+For UDP `:8086`, each datagram prefixes the pairing token from `/run/linuxbox-input-bridge.token` (rotated in `linuxbox-control` -> Cast tab or `POST /api/cast` `rotate_input_token`):
 
 ```text
 <token> PING                 -> replies "PONG\n"
@@ -41,7 +41,7 @@ linuxbox remote --host 127.0.0.1 --transport adb --gamepad a:1
 
 ### Native Pairing QR URI (`linuxbox://pair?...`)
 
-Displayed at `/cast` (`btnRotateToken` rotates the UDP secret):
+Displayed natively in **GTK3 `linuxbox-control` (`--tab qr` / `--tab cast`)** and Kodi Home (`cast-ctl qr-png --pair`, zero browser):
 
 ```text
 linuxbox://pair?host=<LAN_IP>&http=8080&udp=8086&adb=5555&vnc=5900&kodi=8085&token=<TOKEN>
@@ -64,7 +64,7 @@ linuxbox://pair?host=<LAN_IP>&http=8080&udp=8086&adb=5555&vnc=5900&kodi=8085&tok
 
 `cast_ctl::ensure_avahi_services` publishes `/etc/avahi/services/linuxbox-remote.service` at `web-hub` startup:
 
-- `_http._tcp` (`8080`): Web Hub & Phone QR config
+- `_http._tcp` (`8080`): Headless LinuxBox JSON API & native QR metadata
 - `_xbmc-jsonrpc-h._tcp` (`8085`): Kore / Official Kodi Remote
 - `_linuxbox-input._udp` (`8086`): Companion `/dev/uinput` mouse/keyboard/gamepad bridge
 - `_rfb._tcp` (`5900`, written while VNC is active): PCBox desktop screen share

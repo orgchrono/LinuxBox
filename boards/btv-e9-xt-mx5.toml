@@ -69,9 +69,9 @@ sdio_disable_highspeed = true
 sdio_pwrseq_delay_ms = 200
 
 [memory]
-default_zram_mb = 256
+default_zram_mb = 512
 zram_algo = "lz4"
-swappiness = 30
+swappiness = 80
 disable_emmc_swap = true
 
 [buttons]

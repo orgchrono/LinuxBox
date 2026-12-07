@@ -1,10 +1,7 @@
 #!/usr/bin/env pwsh
 [CmdletBinding()]
 param(
-    [switch]$UxLint,
-    [switch]$UxLintOnly,
-    [switch]$SkipSchemaCheck,
-    [string]$BaseUrl = ""
+    [switch]$SkipSchemaCheck
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,109 +23,6 @@ function Invoke-Step {
     if ($LASTEXITCODE -ne 0) {
         throw "Step '$Title' failed with exit code $LASTEXITCODE"
     }
-}
-
-function Invoke-UxLintAudit {
-    param([string]$Url)
-    $work = Join-Path $RepoRoot ".linuxbox\uxlint-work"
-    if (Test-Path $work) { Remove-Item $work -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path $work | Out-Null
-
-    $cfgText = (Get-Content -Raw (Join-Path $RepoRoot ".uxlintrc.yml")) -replace "http://127\.0\.0\.1:8080", $Url.TrimEnd("/")
-    $browserCandidates = @(
-        "C:\Program Files\Google\Chrome\Application\chrome.exe",
-        "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
-        "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
-    )
-    $browser = $browserCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($browser) {
-        $normBrowser = $browser.Replace("\", "/")
-        $cfgText += "`nbrowser:`n  executablePath: `"$normBrowser`"`n"
-    }
-    [System.IO.File]::WriteAllText((Join-Path $work ".uxlintrc.yml"), $cfgText.Replace("`r`n", "`n"))
-
-    $proc = $null
-    try {
-        if (-not $BaseUrl) {
-            Invoke-Step "BUILD HOST WEB-HUB (uxlint)" { & $CargoCmd build -p linuxbox-daemon }
-            $daemonExe = Join-Path $RepoRoot "target\debug\linuxbox-daemon.exe"
-            $proc = Start-Process -FilePath $daemonExe -ArgumentList @("web-hub", "--port", "18080") -PassThru -WindowStyle Hidden
-            $ready = $false
-            for ($i = 0; $i -lt 40; $i++) {
-                try {
-                    $res = Invoke-WebRequest -Uri "$Url/api/auth/status" -UseBasicParsing -TimeoutSec 2
-                    if ($res.StatusCode -eq 200) { $ready = $true; break }
-                } catch {}
-                Start-Sleep -Milliseconds 200
-            }
-            if (-not $ready) { throw "Ephemeral web-hub did not become ready at $Url" }
-        }
-
-        Push-Location $work
-        $prevEap = $ErrorActionPreference
-        $ErrorActionPreference = "Continue"
-        try {
-            for ($attempt = 1; $attempt -le 2; $attempt++) {
-                $capRaw = & npx --yes @gyeonghokim/uxlint delegate capture 2>&1 | Out-String
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Host $capRaw
-                    throw "uxlint delegate capture failed with exit code $LASTEXITCODE"
-                }
-                $jsonStart = $capRaw.IndexOf("{")
-                if ($jsonStart -lt 0) { throw "Unexpected uxlint capture output: $capRaw" }
-                $capJson = $capRaw.Substring($jsonStart) | ConvertFrom-Json
-                $runId = $capJson.run
-                $evRaw = & npx --yes @gyeonghokim/uxlint delegate evidence --run $runId 2>&1 | Out-String
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Host $evRaw
-                    throw "uxlint delegate evidence failed with exit code $LASTEXITCODE"
-                }
-                $evJson = $evRaw.Substring($evRaw.IndexOf("{")) | ConvertFrom-Json
-                & npx --yes @gyeonghokim/uxlint delegate discard --run $runId 2>&1 | Out-Null
-
-                $failures = @()
-                $timeoutOnly = $true
-                foreach ($p in $evJson.pages) {
-                    $digest = [string]$p.measurementDigest
-                    $reason = [string]$p.captureFailureReason
-                    Write-Host "[uxlint] $($p.pageUrl)"
-                    if ($digest -match '(Accessibility score:\s*\d+/100)') { Write-Host "         $($matches[1])" }
-                    $hasFailRule = ($digest -match 'These accessibility rules were verified as failing')
-                    if (($digest -notmatch 'Accessibility score:\s*\d+/100') -and [string]::IsNullOrWhiteSpace($digest)) {
-                        $detail = if (-not [string]::IsNullOrWhiteSpace($reason)) { $reason } else { "empty measurementDigest (timeout)" }
-                        $failures += "$($p.pageUrl): $detail"
-                    } elseif (($digest -notmatch 'Accessibility score:\s*100/100') -or $hasFailRule) {
-                        $timeoutOnly = $false
-                        $failures += "$($p.pageUrl): $reason`n$digest".Trim()
-                    }
-                }
-                if ($failures.Count -eq 0) {
-                    break
-                }
-                if ($timeoutOnly -and ($attempt -lt 2)) {
-                    Write-Warning "[uxlint] Transient empty measurementDigest timeout on attempt $attempt; retrying once..."
-                    continue
-                }
-                throw "uxlint accessibility check must score 100/100 with zero failing rules:`n$($failures -join "`n")"
-            }
-        } finally {
-            $ErrorActionPreference = $prevEap
-            Pop-Location
-        }
-    } finally {
-        if ($proc -and -not $proc.HasExited) {
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        }
-        if (Test-Path $work) { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
-    }
-}
-
-$targetUrl = if ($BaseUrl) { $BaseUrl } else { "http://127.0.0.1:18080" }
-if ($UxLintOnly) {
-    Invoke-Step "UXLINT WEB HUB AUDIT" { Invoke-UxLintAudit -Url $targetUrl }
-    exit 0
 }
 
 foreach ($lang in @("en-US", "pt-BR", "es-ES")) {
@@ -198,14 +92,12 @@ Invoke-Step "POWERSHELL AST SYNTAX" {
     Write-Host "PowerShell AST syntax: OK"
 }
 Invoke-Step "SHELLCHECK (-S warning)" { & $shellcheck -S warning ($shFiles | ForEach-Object { $_.FullName }) }
-Invoke-Step "OXLINT (.oxlintrc.json)" { & npx --yes oxlint -c .oxlintrc.json assets/web }
-Invoke-Step "HTML-VALIDATE" { & npx --yes html-validate assets/web/*.html }
 Invoke-Step "JSCPD ZERO-CLONE" { & npx --yes jscpd --threshold 0 --ignore "target/**,.linuxbox/**,schemas/**,docs/**,i18n/**,boards/**,**/*.json,**/*.toml,**/*.md,**/*.xml" crates assets builder scripts tests }
 Invoke-Step "LF & HYGIENE CHECK" {
     & python -B -c "
 import pathlib
 dirs = ['.agents', '.github', 'assets', 'boards', 'builder', 'catalog', 'crates', 'docs', 'editions', 'i18n', 'profiles', 'remotes', 'schemas', 'scripts', 'tests']
-root = ['README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'ABOUT.md', 'RELEASE.md', 'WHATSNEXT.md', 'sources.toml', 'linuxbox.example.toml', '.oxlintrc.json', '.uxlintrc.yml', 'pyproject.toml']
+root = ['README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'ABOUT.md', 'RELEASE.md', 'WHATSNEXT.md', 'sources.toml', 'linuxbox.example.toml', 'pyproject.toml']
 bad = [str(p) for d in dirs if pathlib.Path(d).exists() for p in pathlib.Path(d).rglob('*') if p.is_file() and p.suffix.lower() not in ('.png','.jpg','.jpeg','.ico','.bin','.so','.img','.ttf','.webp') and b'\r\n' in p.read_bytes()]
 bad += [f for f in root if pathlib.Path(f).is_file() and b'\r\n' in pathlib.Path(f).read_bytes()]
 assert not bad, f'CRLF found: {bad}'
@@ -215,7 +107,4 @@ print('LF + __pycache__ hygiene: OK')
 "
 }
 
-if ($UxLint) {
-    Invoke-Step "UXLINT WEB HUB AUDIT" { Invoke-UxLintAudit -Url $targetUrl }
-}
 Write-Host "[lint.ps1] ALL CHECKS PASSED"

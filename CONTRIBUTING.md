@@ -45,7 +45,7 @@ Thank you for helping grow **LinuxBox** across more ARM TV Boxes, remotes, and w
 
 ## 3. Mapping a New IR Remote (`remotes/<remote>.toml`)
 
-1. Point your remote at the running Box and capture raw NEC scancodes over SSH, or use the interactive **Kodi Dynamic 1-to-1 IR Mapper** (**Quick Menu -> IR Remote Mapping** / Web Hub `http://<BOX_IP>:8080/dev`) and export the merged result:
+1. Point your remote at the running Box and capture raw NEC scancodes over SSH, or use the interactive **Kodi Dynamic 1-to-1 IR Mapper** (**Quick Menu -> IR Remote Mapping** / native `linuxbox-control --tab dev` / `POST /api/dev/ir-map`) and export the merged result:
    ```sh
    cargo run -p linuxbox-cli -- --config linuxbox.toml ir capture --host <BOX_IP> --duration 30 --remote-id <remote-id> --out remotes/<remote-id>.toml
    cargo run -p linuxbox-cli -- --config linuxbox.toml dev enable --host <BOX_IP> --kodi-osd
@@ -103,4 +103,4 @@ cargo run -p linuxbox-cli -- build-daemon --arch aarch64
 python -B -m unittest discover -s tests/python -v
 bash -n builder/build-image.sh builder/check-image.sh assets/init.d/*
 ```
-Keep all non-test modules `<= 350` LOC (empty `ratchet` in `arch_guards.rs`), `0%` clone duplication (`jscpd --threshold 0`), clean `oxlint` on `assets/web/`, and pure LF line endings.
+Keep all non-test modules `<= 350` LOC (empty `ratchet` in `arch_guards.rs`), `0%` clone duplication (`jscpd --threshold 0`), `0` HTML/JS/CSS assets (`assets/web/`), `-Werror` clean `assets/c/*.c`, and pure LF line endings.

@@ -1,78 +1,47 @@
-//! HTTP route dispatch (with closure factories for HTML/API views) and action handlers.
+//! Pure headless HTTP JSON API & QR route dispatch and action handlers.
 
 use std::net::{IpAddr, TcpStream};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::accounts_cmd::{handle_get_api_accounts, handle_post_api_accounts, render_accounts_html};
-use crate::common::{RuntimeConfig, ct_eq, kodi_jsonrpc, spawn_as_user, spawn_detached};
+use crate::accounts_cmd::{handle_get_api_accounts, handle_post_api_accounts};
+use crate::common::{ct_eq, kodi_jsonrpc, spawn_as_user, spawn_detached};
 use crate::web_auth::{
     enforce_lan_auth, handle_get_api_auth_status, handle_post_auth_login,
     handle_post_auth_logout, handle_post_auth_password, handle_post_auth_request_pin,
-    render_login_html,
 };
-use crate::web_cast::{
-    handle_get_api_cast, handle_post_api_cast, handle_post_api_input, render_cast_html,
-};
+use crate::web_cast::{handle_get_api_cast, handle_post_api_cast, handle_post_api_input};
 use crate::web_core::{
     HttpRequest, head_content_type, map_kodi_remote_action, parse_form_urlencoded, status_reason,
 };
-use crate::web_dash::{render_clock_html, render_dash_html};
 use crate::web_dev::{
     handle_get_api_dev, handle_get_api_dev_board_toml, handle_get_api_dev_logs,
-    handle_get_api_dev_remote_toml, handle_post_api_dev, handle_post_leds_apply, render_dev_html,
+    handle_get_api_dev_remote_toml, handle_post_api_dev, handle_post_leds_apply,
 };
 use crate::web_hub::HubShared;
-use crate::web_leds::{handle_get_api_leds, handle_post_api_leds, render_leds_html};
+use crate::web_leds::{handle_get_api_leds, handle_post_api_leds};
 use crate::web_proxy::{send_bytes, send_text};
 use crate::web_qr_core::build_qr_png_response;
 use crate::web_settings::{
     handle_get_api_settings, handle_post_api_settings, handle_post_settings_apply,
-    render_settings_html,
 };
 use crate::web_telemetry::collect_telemetry;
 use crate::web_wifi::{handle_get_api_wifi, handle_post_api_wifi};
 
-type HtmlRenderer = fn(&RuntimeConfig, &str) -> String;
-
-const STATIC_ASSETS: &[(&str, &str, &str)] = &[
-    ("/static/common.css", "text/css; charset=utf-8", include_str!("../../../assets/web/common.css")),
-    ("/static/fp-core.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/fp-core.js")),
-    ("/static/qr.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/qr.js")),
-    ("/static/common.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/common.js")),
-    ("/static/clock.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/clock.js")),
-    ("/static/login.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/login.js")),
-    ("/static/dash.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/dash.js")),
-    ("/static/accounts.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/accounts.js")),
-    ("/static/leds.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/leds.js")),
-    ("/static/settings.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/settings.js")),
-    ("/static/settings-wifi.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/settings-wifi.js")),
-    ("/static/cast.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/cast.js")),
-    ("/static/dev.js", "application/javascript; charset=utf-8", include_str!("../../../assets/web/dev.js")),
-];
-
-fn send_rendered_html(stream: &mut TcpStream, html: &str, no_store: bool) {
-    let headers: &[(&str, &str)] = if no_store {
-        &[("Cache-Control", "no-store")]
-    } else {
-        &[]
-    };
+fn send_json_ok(stream: &mut TcpStream, body: &Value) {
+    let raw = serde_json::to_vec(body).unwrap_or_else(|_| b"{}".to_vec());
     send_bytes(
         stream,
         200,
         "OK",
-        "text/html; charset=utf-8",
-        Some(html.as_bytes()),
-        headers,
+        "application/json; charset=utf-8",
+        Some(&raw),
+        &[("Cache-Control", "no-store")],
     );
 }
 
-fn send_html_page(stream: &mut TcpStream, shared: &HubShared, render: HtmlRenderer, no_store: bool) {
-    send_rendered_html(stream, &render(&shared.cfg, &shared.csrf_token), no_store);
-}
-
 fn send_json_error(stream: &mut TcpStream, code: u16, msg: &str) {
-    let body = serde_json::json!({"ok": false, "error": msg}).to_string();
+    let body = json!({"ok": false, "error": msg}).to_string();
     send_bytes(
         stream,
         code,
@@ -81,6 +50,36 @@ fn send_json_error(stream: &mut TcpStream, code: u16, msg: &str) {
         Some(body.as_bytes()),
         &[],
     );
+}
+
+fn send_service_index(stream: &mut TcpStream, shared: &HubShared) {
+    let body = json!({
+        "ok": true,
+        "service": "linuxbox-api",
+        "version": env!("CARGO_PKG_VERSION"),
+        "mode": "headless-native",
+        "endpoints": [
+            "/health",
+            "/api/auth/status",
+            "/api/telemetry",
+            "/api/perf-hud",
+            "/api/leds",
+            "/api/settings",
+            "/api/wifi",
+            "/api/accounts",
+            "/api/cast",
+            "/api/dev",
+            "/api/qr.png",
+        ],
+        "ports": {
+            "http": shared.cfg.web_hub_port,
+            "input_udp": shared.cfg.input_udp_port,
+            "vnc": shared.cfg.vnc_port,
+            "kodi_rpc": shared.cfg.kodi_rpc_port,
+            "adb": shared.cfg.adb_tcp_port,
+        },
+    });
+    send_json_ok(stream, &body);
 }
 
 pub(crate) fn dispatch_request(stream: &mut TcpStream, peer: IpAddr, req: &HttpRequest, shared: &HubShared) {
@@ -92,42 +91,28 @@ pub(crate) fn dispatch_request(stream: &mut TcpStream, peer: IpAddr, req: &HttpR
             let ctype = head_content_type(&req.path);
             send_bytes(stream, 200, "OK", ctype, None, &[]);
         }
-        "GET" => match STATIC_ASSETS.iter().find(|&&(p, _, _)| p == req.path.as_str()) {
-            Some(&(_, ctype, body)) => {
-                send_bytes(stream, 200, "OK", ctype, Some(body.as_bytes()), &[("Cache-Control", "public, max-age=300")]);
+        "GET" => match req.path.as_str() {
+            "/" | "/health" => send_service_index(stream, shared),
+            "/api/auth/status" => handle_get_api_auth_status(stream, peer, req, shared),
+            "/api/telemetry" => send_json_ok(stream, &collect_telemetry(&shared.cfg)),
+            "/api/perf-hud" => {
+                let body = crate::perf_hud::read_or_sample_snapshot();
+                send_bytes(stream, 200, "OK", "application/json; charset=utf-8", Some(body.as_bytes()), &[("Cache-Control", "no-store")]);
             }
-            None => match req.path.as_str() {
-                "/login" => send_html_page(stream, shared, render_login_html, true),
-                "/leds" => send_html_page(stream, shared, render_leds_html, true),
-                "/dev" => send_html_page(stream, shared, render_dev_html, true),
-                "/settings" => send_html_page(stream, shared, render_settings_html, true),
-                "/accounts" => send_html_page(stream, shared, render_accounts_html, true),
-                "/cast" => send_rendered_html(stream, &render_cast_html(shared), true),
-                "/clock" => send_html_page(stream, shared, render_clock_html, false),
-                "/api/auth/status" => handle_get_api_auth_status(stream, peer, req, shared),
-                "/api/telemetry" => {
-                    let body = serde_json::to_vec(&collect_telemetry(&shared.cfg)).unwrap_or_else(|_| b"{}".to_vec());
-                    send_bytes(stream, 200, "OK", "application/json; charset=utf-8", Some(&body), &[("Cache-Control", "no-store")]);
-                }
-                "/api/perf-hud" => {
-                    let body = crate::perf_hud::read_or_sample_snapshot();
-                    send_bytes(stream, 200, "OK", "application/json; charset=utf-8", Some(body.as_bytes()), &[("Cache-Control", "no-store")]);
-                }
-                "/api/leds" => handle_get_api_leds(stream, &shared.cfg.led_ctl_bin),
-                "/api/settings" => handle_get_api_settings(stream, &shared.cfg, &req.target),
-                "/api/wifi" => handle_get_api_wifi(stream, &shared.cfg, &req.target),
-                "/api/accounts" => handle_get_api_accounts(stream, &shared.cfg),
-                "/api/cast" => handle_get_api_cast(stream, shared),
-                "/api/dev" => handle_get_api_dev(stream, &shared.cfg, &req.target),
-                "/api/dev/board.toml" => handle_get_api_dev_board_toml(stream, &shared.cfg),
-                "/api/dev/remote.toml" => handle_get_api_dev_remote_toml(stream, &shared.cfg),
-                "/api/dev/logs" => handle_get_api_dev_logs(stream, &shared.cfg, &req.target),
-                "/api/qr.png" => match build_qr_png_response(&req.target) {
-                    Ok(png) => send_bytes(stream, 200, "OK", "image/png", Some(&png), &[("Cache-Control", "no-store")]),
-                    Err((code, err)) => send_bytes(stream, code, status_reason(code), "application/json; charset=utf-8", Some(err.as_bytes()), &[]),
-                },
-                _ => send_html_page(stream, shared, render_dash_html, false),
+            "/api/leds" => handle_get_api_leds(stream, &shared.cfg.led_ctl_bin),
+            "/api/settings" => handle_get_api_settings(stream, &shared.cfg, &req.target),
+            "/api/wifi" => handle_get_api_wifi(stream, &shared.cfg, &req.target),
+            "/api/accounts" => handle_get_api_accounts(stream, &shared.cfg),
+            "/api/cast" => handle_get_api_cast(stream, shared),
+            "/api/dev" => handle_get_api_dev(stream, &shared.cfg, &req.target),
+            "/api/dev/board.toml" => handle_get_api_dev_board_toml(stream, &shared.cfg),
+            "/api/dev/remote.toml" => handle_get_api_dev_remote_toml(stream, &shared.cfg),
+            "/api/dev/logs" => handle_get_api_dev_logs(stream, &shared.cfg, &req.target),
+            "/api/qr.png" => match build_qr_png_response(&req.target) {
+                Ok(png) => send_bytes(stream, 200, "OK", "image/png", Some(&png), &[("Cache-Control", "no-store")]),
+                Err((code, err)) => send_bytes(stream, code, status_reason(code), "application/json; charset=utf-8", Some(err.as_bytes()), &[]),
             },
+            _ => send_json_error(stream, 404, "Not Found"),
         },
         "POST" => match req.path.as_str() {
             "/api/auth/request-pin" => handle_post_auth_request_pin(stream, peer, req, shared),
@@ -233,7 +218,7 @@ fn handle_post_action(stream: &mut TcpStream, req: &HttpRequest, shared: &HubSha
         }
         _ => {}
     }
-    send_bytes(stream, 303, "See Other", "text/plain; charset=utf-8", None, &[("Location", "/")]);
+    send_json_ok(stream, &json!({"ok": true, "op": op}));
 }
 
 fn is_root_uid() -> bool {

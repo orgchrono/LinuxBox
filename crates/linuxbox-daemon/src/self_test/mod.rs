@@ -10,9 +10,12 @@ mod linuxtv;
 mod services;
 mod system;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+
 use serde_json::Value;
 
-use helpers::{CheckFn, CheckOutcome, SelfTestSpec, record_check};
+use helpers::{CheckFn, CheckOutcome, SelfTestSpec};
 
 fn suite_checks(suite: &str) -> &'static [(&'static str, CheckFn)] {
     match suite {
@@ -120,7 +123,6 @@ pub fn run_cli(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let mut results: Vec<CheckOutcome> = Vec::new();
     let suites_list: Vec<&str> = if spec.suite == "all" {
         let mode = helpers::read_text("/run/linuxbox-session-mode");
         let ps_rows = helpers::get_ps_lines();
@@ -134,12 +136,62 @@ pub fn run_cli(args: &[String]) -> i32 {
     } else {
         vec![spec.suite.as_str()]
     };
+
+    let mut plan: Vec<(&str, &'static str, CheckFn)> = Vec::new();
     for sname in suites_list {
         for &(cname, check_fn) in suite_checks(sname) {
-            record_check(&mut results, sname, cname, &spec, check_fn);
+            plan.push((sname, cname, check_fn));
         }
     }
-    let json_arr: Vec<Value> = results.iter().map(CheckOutcome::to_json).collect();
+
+    let (mut par_idx, mut seq_idx) = (Vec::new(), Vec::new());
+    for (i, &(_, cname, _)) in plan.iter().enumerate() {
+        if matches!(cname, "electrical_readback" | "browser_launch") {
+            seq_idx.push(i);
+        } else {
+            par_idx.push(i);
+        }
+    }
+
+    let mut slots: Vec<Option<CheckOutcome>> = (0..plan.len()).map(|_| None).collect();
+    let run_one = |&(sname, cname, check_fn): &(&str, &'static str, CheckFn)| {
+        let t0 = Instant::now();
+        let (passed, detail) = check_fn(&spec);
+        let duration_ms = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
+        CheckOutcome {
+            suite: sname.to_string(),
+            name: cname.to_string(),
+            passed,
+            duration_ms,
+            detail,
+        }
+    };
+
+    let n_workers = par_idx.len().clamp(1, 4);
+    let cursor = AtomicUsize::new(0);
+    let par_results = std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(n_workers);
+        for _ in 0..n_workers {
+            handles.push(scope.spawn(|| {
+                let mut local = Vec::new();
+                loop {
+                    let pos = cursor.fetch_add(1, Ordering::Relaxed);
+                    let Some(&idx) = par_idx.get(pos) else { break };
+                    local.push((idx, run_one(&plan[idx])));
+                }
+                local
+            }));
+        }
+        handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect::<Vec<_>>()
+    });
+    for (idx, out) in par_results {
+        slots[idx] = Some(out);
+    }
+    for idx in seq_idx {
+        slots[idx] = Some(run_one(&plan[idx]));
+    }
+
+    let json_arr: Vec<Value> = slots.into_iter().flatten().map(|c| c.to_json()).collect();
     println!("LINUXBOX_TEST_REPORT_JSON:{}", Value::Array(json_arr));
     0
 }

@@ -35,6 +35,7 @@ pub fn build_apply_ota_script(ctx: &AppContext, opts: &OtaOptions) -> String {
             run_pkgs: true,
             restart_daemons: true,
             reload_linuxtv: true,
+            reload_desktop: true,
         },
     )
 }
@@ -88,6 +89,7 @@ pub fn build_apply_ota_script_with_delta(
         ("__DELTA_RUN_PKGS__", bflag(fx.run_pkgs)),
         ("__DELTA_RESTART_DAEMONS__", bflag(fx.restart_daemons)),
         ("__DELTA_RELOAD_LINUXTV__", bflag(fx.reload_linuxtv)),
+        ("__DELTA_RELOAD_DESKTOP__", bflag(fx.reload_desktop)),
         ("__CMA_MB__", &cma_mb),
         ("__BACKUP_ITEMS__", BACKUP_SNAPSHOT_ITEMS),
         ("__KODI_HOST__", linuxbox_schema::DEFAULTS.network.kodi_jsonrpc_host.as_str()),

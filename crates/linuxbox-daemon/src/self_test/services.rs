@@ -14,14 +14,14 @@ pub fn check_web_hub_head_get(spec: &SelfTestSpec) -> CheckResult {
     for (method, path) in [
         ("HEAD", "/"),
         ("GET", "/"),
-        ("GET", "/clock"),
-        ("GET", "/leds"),
-        ("GET", "/api/leds"),
-        ("GET", "/settings"),
-        ("GET", "/api/settings"),
+        ("GET", "/health"),
         ("GET", "/api/auth/status"),
-        ("GET", "/accounts"),
+        ("GET", "/api/leds"),
+        ("GET", "/api/settings"),
         ("GET", "/api/accounts"),
+        ("GET", "/api/cast"),
+        ("GET", "/api/perf-hud"),
+        ("GET", "/api/telemetry"),
     ] {
         match http_request("127.0.0.1", spec.web_hub_port, method, path, &[], "", 4000) {
             Ok((code, _)) => statuses.push((method, path, code)),
@@ -40,10 +40,12 @@ pub fn check_web_hub_head_get(spec: &SelfTestSpec) -> CheckResult {
 pub fn check_web_hub_csrf(spec: &SelfTestSpec) -> CheckResult {
     let mut results = Vec::new();
     for (path, body, ctype) in [
-        ("/action", "op=theme_next", "application/x-www-form-urlencoded"),
         ("/api/leds", "{}", "application/json"),
         ("/api/settings", "{}", "application/json"),
         ("/api/accounts", "{}", "application/json"),
+        ("/api/cast", "{}", "application/json"),
+        ("/api/dev", "{}", "application/json"),
+        ("/api/wifi", "{}", "application/json"),
     ] {
         match http_request(
             "127.0.0.1",

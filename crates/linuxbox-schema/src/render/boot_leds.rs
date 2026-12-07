@@ -189,7 +189,7 @@ ctl.!default {{\n\
     #[must_use]
     pub fn render_sysctl_conf(&self) -> String {
         format!(
-            "vm.swappiness={}\nvm.page-cluster=0\nvm.vfs_cache_pressure=100\nvm.dirty_background_ratio=5\nvm.dirty_ratio=10\nvm.min_free_kbytes=12288\nvm.oom_kill_allocating_task=0\n",
+            "vm.swappiness={}\nvm.page-cluster=0\nvm.vfs_cache_pressure=65\nvm.dirty_background_ratio=5\nvm.dirty_ratio=15\nvm.min_free_kbytes=12288\nvm.oom_kill_allocating_task=0\n",
             self.swappiness
         )
     }

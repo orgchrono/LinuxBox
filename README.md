@@ -20,7 +20,7 @@ It boots directly from internal **eMMC** via USB Maskrom (`rkdeveloptool` — ze
 | **`core`** | `headless` | `minirootfs`, `core-rootfs` | ~75 MB | Ultra-lean headless OpenRC appliance (`<80 MiB` RAM) for NAS, IoT, Print/AirPlay, or servers |
 | **`libreelec`** | `libreelec` | `libreelec` | ~300 MB | Upstream LibreELEC RK322x image patched with board DTB, IR keymap, and `led-ctl` |
 
-In **`LinuxBox`**, **LinuxTV (`Kodi 21 Omega GBM + V4L2-Request VPU + Mali-400`)** is the primary foreground session (`DEFAULT LinuxTV_Kodi`), and **PCBox (`Nura OS E16 Desktop + Native Linux Tools + Appliance Web Hub :8080`)** opens on demand via the Kodi Home bar (`Open PCBox`), Kodi Power menu (`PCBox (Desktop)`), Web Hub (`http://box.local:8080`), IR button (`KEY_F6`, the remote's Mouse button), or `sudo mode-switch pcbox`. Pressing `KEY_TV` / `KEY_VIDEO` or running `sudo mode-switch linuxtv` switches straight back to LinuxTV.
+In **`LinuxBox`**, **LinuxTV (`Kodi 21 Omega GBM + V4L2-Request VPU + Mali-400`)** is the primary foreground session (`DEFAULT LinuxTV_Kodi`), and **PCBox (`Nura OS E16 Desktop + Native GTK3 Control + C11 SSOT HUD + Headless JSON/QR API :8080`)** opens on demand via the Kodi Home bar (`Open PCBox`), Kodi Power menu (`PCBox (Desktop)`), JSON API (`http://box.local:8080/action`), IR button (`KEY_F6`, the remote's Mouse button), or `sudo mode-switch pcbox`. Pressing `KEY_TV` / `KEY_VIDEO` or running `sudo mode-switch linuxtv` switches straight back to LinuxTV. Zero browser HTML/JS/CSS is shipped by LinuxBox.
 
 ---
 
@@ -64,7 +64,7 @@ LinuxBox/
 ├── remotes/                    # IR definitions with dual-mode [actions.linuxtv] & [actions.pcbox]
 ├── profiles/                   # OpenRC & package bundles (base-desktop, hub-sala, linuxtv, nas-cloud, etc.)
 ├── schemas/                    # Auto-exported 8 JSON Schemas (board, config, defaults, edition, i18n, profile, remote, sources)
-├── assets/                     # Thin POSIX shims + C11 helpers (`linuxbox-kodi-db`, `linuxbox-led-pwm`, `linuxbox-splash`, `linuxbox-cursor`) + skin/Kodi/Web assets
+├── assets/                     # Thin POSIX shims + C11 helpers (`linuxbox-kodi-db`, `linuxbox-led-pwm`, `linuxbox-splash`, `linuxbox-cursor`, `linuxbox-perf-hud`, `linuxbox-control`) + Kodi/E16 assets
 ├── builder/                    # 3-layer image builder (`build-image.sh`, FFmpeg V4L2-Request, `check-image.sh`)
 ├── crates/
 │   ├── linuxbox-i18n/          # Native localized dictionary compiler + i18n.json / Kodi .po exporter
@@ -146,7 +146,7 @@ linuxbox uart --port COM3                    # Cross-platform serial console (CO
 
 On the device itself:
 - Switch modes at any time: `sudo mode-switch pcbox` / `sudo mode-switch linuxtv` (or `sudo mode-switch --default linuxtv`). In LinuxBox on BTV E9, measured idle RAM stays `207–239 MiB` in LinuxTV (`kodi-gbm` `141–175 MiB` PSS) and `~218 MiB` in PCBox.
-- Map any IR button deterministically 1-to-1 inside **Kodi Quick Menu -> Mapear Controle IR** (blocking D-Pad/OK/Back/Backspace navigation keys, hot-reloaded from `/etc/linuxbox/ir-overrides.json`) or via Web Hub `http://<BOX_IP>:8080/dev` (including Live IR Monitor, opt-in `:5555` ADB toggle, sanitized logs, and TOML exports).
+- Map any IR button deterministically 1-to-1 inside **Kodi Quick Menu -> Mapear Controle IR** (blocking D-Pad/OK/Back/Backspace navigation keys, hot-reloaded from `/etc/linuxbox/ir-overrides.json`), via `linuxbox ir capture` / `POST /api/dev`, or via **E16 Desktop Menus** / `linuxbox-control` (QR pairing, Wi-Fi, LEDs, Cast, ADB toggle, mouse sensitivity, and TV-scaled C11 SSOT Performance HUD).
 - Capture raw IR remote scancodes locally: `sudo /usr/local/bin/ir-mouse-daemon --capture` (`linuxbox-daemon ir-daemon`).
 - Run local intra-box Multi-ARM probe: `/usr/local/bin/hw-probe --json` (`linuxbox-daemon hw-probe`).
 - Silence cold-boot bright green `NET` LED in U-Boot FIT `fdt-1`: `linuxbox patch-dtb --uboot-fdt` (see [**Hardware Guide**](docs/hardware-btv-e9.md)).

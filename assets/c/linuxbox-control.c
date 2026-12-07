@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
 
     void *win = gtk.window_new(0);
     gtk.window_set_title(win, "LinuxBox Control Center");
-    gtk.window_set_default_size(win, 760, 520);
+    gtk.window_set_default_size(win, 840, 540);
     gtk.window_set_position(win, 1);
     lb_apply_cyber_css(&gtk, win);
     lb_connect(&gtk, win, "destroy", (uintptr_t)on_win_destroy, NULL);

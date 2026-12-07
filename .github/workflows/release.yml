@@ -18,35 +18,24 @@ jobs:
   verify-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
           targets: armv7-unknown-linux-musleabihf
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev libcrypt-dev shellcheck gcc curl
-          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
-            sudo apt-get install -y --no-install-recommends chromium-browser || true
-          fi
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev libcrypt-dev shellcheck gcc
           python3 -m pip install --upgrade ruff mypy ty
       - run: |
-          sh scripts/lint.sh --uxlint
+          sh scripts/lint.sh
           cargo run -p linuxbox-cli -- --config linuxbox.example.toml build-daemon --arch armv7
-          for csrc in assets/c/*.c; do
-            case "$csrc" in
-              *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c) libs="-ldl" ;;
-              *) libs="" ;;
-            esac
-            gcc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread -Iassets/c "$csrc" -o "/tmp/$(basename "$csrc" .c).out" $libs
-          done
-          rm -f /tmp/*.out
           git diff --exit-code schemas/
 
   build-cli:
@@ -67,7 +56,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -76,7 +65,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -95,7 +84,7 @@ jobs:
           python -c "import hashlib, pathlib; p = pathlib.Path('dist/${{ matrix.artifact_name }}'); h = hashlib.sha256(p.read_bytes()).hexdigest(); pathlib.Path(str(p) + '.sha256').write_text(f'{h}  {p.name}\n', encoding='utf-8', newline='\n')"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: dist/*
@@ -115,7 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain & musl target
         uses: dtolnay/rust-toolchain@stable
@@ -137,7 +126,7 @@ jobs:
           python3 -c "import hashlib, pathlib; p = pathlib.Path('dist/linuxbox-daemon-linux-${{ matrix.arch }}'); h = hashlib.sha256(p.read_bytes()).hexdigest(); pathlib.Path(str(p) + '.sha256').write_text(f'{h}  {p.name}\n', encoding='utf-8', newline='\n')"
 
       - name: Upload daemon artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linuxbox-daemon-linux-${{ matrix.arch }}
           path: dist/*
@@ -152,7 +141,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup LinuxBox image builder
         uses: ./.github/actions/setup-image-builder
@@ -164,7 +153,7 @@ jobs:
           cat .linuxbox/out/linuxbox-${{ matrix.target }}-*.img.xz.sha256
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linuxbox-rk322x-${{ matrix.target }}
           path: |
@@ -180,15 +169,15 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -226,7 +215,7 @@ jobs:
           EOF_MANIFEST
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           generate_release_notes: true

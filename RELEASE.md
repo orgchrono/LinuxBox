@@ -103,8 +103,8 @@ Three coordinated GitHub Actions workflows enforce CI/CD rigor:
 
 - [ ] `git diff --exit-code schemas/` clean after `schema export --out schemas`
 - [ ] Pure LF (`\n`) across all tracked files; zero `__pycache__/` or `.pyc` artifacts
-- [ ] `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings`, `python -B -m unittest discover -s tests/python -v`, `armv7` cross-build, `uxlint` (`100/100` across all 8 Web Hub pages), and `jscpd` clone check (`--threshold 0`) all pass
-- [ ] Live E2E SSH suite passes (`linuxbox test --host <BOX_IP> --suite all`: `33/33 PASS`) with live OBS confirmation (LinuxTV & PCBox `linuxbox-perf-hud` `dock`/`window` shared telemetry HUD + native PCBox desktop suite), `/dev/uinput` (`linuxbox remote` UDP + localhost ADB) verification, and `UxPlay` / `x11vnc` / `/cast` checks
+- [ ] `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings`, `python -B -m unittest discover -s tests/python -v`, `armv7`/`aarch64`/`x86_64` cross-builds, `gcc -std=c11 -O2 -Wall -Wextra -Werror` on `assets/c/*.c`, `shellcheck`, and `jscpd` clone check (`--threshold 0`) all pass
+- [ ] Live E2E SSH suite passes (`linuxbox test --host <BOX_IP> --suite all`: `100% PASS`) with live OBS confirmation (unified `linuxbox-perf-hud` C11 TV-scaled overlay + Kodi top/bottom HUD + native PCBox desktop/GTK3 QR suite), `/dev/uinput` (`linuxbox remote` UDP + localhost ADB) verification, and `UxPlay` / `x11vnc` / `/cast` checks
 
 > [!TIP]
 > **`SSV6051P` Onboard SDIO Wi-Fi (`BTV E9`, kernel `6.18.55`)**: Fixed declaratively via `sdio_max_freq_hz = 25000000`, `sdio_disable_highspeed = true`, and `sdio_pwrseq_delay_ms = 200` in [`boards/btv-e9-xt-mx5.toml`](boards/btv-e9-xt-mx5.toml) (applied by `linuxbox patch-dtb`). Both `eth0` and `wlan0` operate concurrently.

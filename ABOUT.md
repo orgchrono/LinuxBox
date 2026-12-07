@@ -18,7 +18,7 @@
    - **Thin C11 Helpers (`assets/c/`)**: Direct-ABI system micro-helpers for early framebuffer splash (`linuxbox-splash`), framebuffer capture (`linuxbox-fbgrab`), LED PWM test/helper (`linuxbox-led-pwm`), desktop wallpaper (`linuxbox-wallpaper`), and Widevine L3 verification (`linuxbox-wvcheck`).
 
 3. **3 Editions & 3-Layer Rootfs**
-   - **`linuxbox` (default)**: Dual-mode OS booting directly into **LinuxTV** (`kodi-gbm` with hardware VPU, Widevine L3, and fixed `48 kHz` 2.0 ALSA HDMI audio), with fast on-demand switching to **PCBox** (`E16` desktop + local Web Hub on `:8080`) via Kodi menu, Web Hub, IR (`KEY_F6`), or `mode-switch`.
+   - **`linuxbox` (default)**: Dual-mode OS booting directly into **LinuxTV** (`kodi-gbm` with hardware VPU, Widevine L3, and fixed `48 kHz` 2.0 ALSA HDMI audio), with fast on-demand switching to **PCBox** (`E16` desktop + GTK3 `linuxbox-control` + headless `:8080` JSON API) via Kodi menu, E16 menus, IR (`KEY_F6`), or `mode-switch`.
    - **`core`** and **`libreelec`**: Headless base (`core`) and upstream LibreELEC (`libreelec`) builds composed cleanly alongside the 3-layer cached rootfs pipeline (`minirootfs` -> `core-rootfs` -> `tv-rootfs` + `pc-rootfs`).
 
 ---
@@ -39,5 +39,5 @@
 
 - **Key-Based Administration**: Remote operations rely on Ed25519 SSH keys rather than hardcoded runtime passwords.
 - **Least-Privilege Sudoers (`LINUXBOX_APPLIANCE`)**: Non-root session user `box` holds a restricted sudoers allowlist covering only approved appliance subcommands (`hw-probe`, `ir-daemon`, `perf-hud`, `display-ctl`, etc.) without `NOPASSWD: ALL`.
-- **Opt-In ADB TCP (`:5555`)**: Disabled by default and strictly gated on `/etc/linuxbox/dev-mode.json` (`enabled && adb_enabled`), toggleable via `linuxbox dev enable --host <IP> --adb`, Kodi Quick Menu (`Developer Mode`), or Web Hub `/dev`.
+- **Opt-In ADB TCP (`:5555`)**: Disabled by default and strictly gated on `/etc/linuxbox/dev-mode.json` (`enabled && adb_enabled`), toggleable via `linuxbox dev enable --host <IP> --adb`, Kodi Quick Menu (`Developer Mode`), native GTK3 `linuxbox-control --tab dev`, or headless API (`POST /api/dev`).
 - **More Details**: See [`docs/ABOUT.md`](docs/ABOUT.md) for deep technical internals, [`RELEASE.md`](RELEASE.md) for build/flash/OTA/CI procedures, and [`WHATSNEXT.md`](WHATSNEXT.md) for the post-release roadmap.

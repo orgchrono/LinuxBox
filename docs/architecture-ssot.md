@@ -40,7 +40,7 @@ Every board file under `boards/` supports uniform defaults (`#[serde(default)]`)
   - `cpu_governor`: `"schedutil"` with safe `"ondemand"` kernel fallback.
   - `gpu_governor` / `gpu_polling_ms`: Mali-400 `"simple_ondemand"` with fast `50 ms` polling ramping smoothly to `500 MHz` without locking idle thermal rails.
   - `kodi_cache_mb`: `24` MiB streaming read-ahead (`25165824` bytes, `readfactor=4.0`, `chunksize=131072`).
-  - `zram`: `256 MiB` `lz4` compressed RAM swap (`swappiness=30`) with `disable_emmc_swap = true` (thermal warning `>= 92°C`, clear `<= 85°C`).
+  - `zram`: `512 MiB` `lz4` compressed RAM swap (`swappiness=80`, `vfs_cache_pressure=65`, `page-cluster=0`, MGLRU `lru_gen=7`) with `disable_emmc_swap = true` (thermal warning `>= 92°C`, clear `<= 85°C`).
 
 ### `[ir]`, `remotes/*.toml` & `[[protected_gpios]]` / `[[leds]]`
 - `remotes/*.toml` decouples physical scancodes from foreground mode behavior via `[actions.linuxtv]` and `[actions.pcbox]` (compiled to `/etc/linuxbox/ir-actions.json` + `/etc/rc_keymaps/*.toml`). Inspect with `linuxbox ir map`.
@@ -96,7 +96,7 @@ cargo test --workspace
    cargo run -p linuxbox-cli -- --config linuxbox.toml board probe --host <BOX_IP> --out boards/my-arm-box.toml
    ```
 2. Refine `id`, `name`, `soc`, `arch`, `ram_mb`, `[storage]` LBAs, `[boot]` DTBs, `[wifi]`, and keep every pin listed in `[[protected_gpios]]` (`validate_gpio_pin` allows `gpiochip0..=7` lines `< 256` on non-RK322x ARM SoCs while keeping RK322x `gpiochip0..=3` bounds intact).
-3. Enable Developer Mode (`linuxbox dev enable --host <BOX_IP>` or Web Hub `:8080/dev`), map buttons deterministically inside Kodi or capture raw scancodes over SSH, then export & validate:
+3. Enable Developer Mode (`linuxbox dev enable --host <BOX_IP>` or `linuxbox-control` / headless `:8080/api/dev`), map buttons deterministically inside Kodi or capture raw scancodes over SSH, then export & validate:
    ```sh
    cargo run -p linuxbox-cli -- --config linuxbox.toml ir capture --host <BOX_IP> --out remotes/my-remote.toml
    cargo run -p linuxbox-cli -- --config linuxbox.toml dev export-remote --host <BOX_IP> --remote-id my-remote --out remotes/my-remote.toml

@@ -10,21 +10,8 @@ use serde_json::{Value, json};
 use crate::common::{RuntimeConfig, atomic_write_file, ct_eq, parse_env_file, read_trimmed};
 use crate::ir_mouse_cfg_core::{IrMouseSettings, ir_mouse_settings_json, parse_ir_mouse_settings};
 use crate::web_core::{HttpRequest, parse_form_urlencoded};
-use crate::web_dash::render_screen;
 use crate::web_proxy::{handle_csrf_json_post, send_bytes};
 
-const HTML_SETTINGS: &str = include_str!("../../../assets/web/settings.html");
-
-#[must_use]
-pub fn render_settings_html(cfg: &RuntimeConfig, csrf_token: &str) -> String {
-    render_screen(
-        cfg,
-        HTML_SETTINGS,
-        csrf_token,
-        "__INITIAL_SETTINGS_JSON__",
-        &build_settings_status(cfg),
-    )
-}
 pub use crate::web_settings_apply::apply_settings_patch;
 use crate::web_settings_core::{
     ALLOWED_KEYMAPS, ALLOWED_LOCALES, ALLOWED_TIMEZONES, find_keymap, parse_settings_form,
@@ -172,7 +159,14 @@ pub fn handle_post_settings_apply(
     if !patch.is_empty() {
         let _ = apply_settings_patch(cfg, &patch);
     }
-    send_bytes(stream, 303, "See Other", "text/plain; charset=utf-8", None, &[("Location", "/settings")]);
+    send_bytes(
+        stream,
+        200,
+        "OK",
+        "application/json; charset=utf-8",
+        Some(br#"{"ok":true}"#),
+        &[("Cache-Control", "no-store")],
+    );
 }
 
 pub fn run_settings_status_json(cfg: &RuntimeConfig) -> i32 {

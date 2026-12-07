@@ -44,14 +44,14 @@ Because LinuxBox boots on Armbian `rk322x-box` U-Boot + Linux `6.18.x` kernel/ov
 
 ### Minimum Hardware Requirements & Notes
 - **SoC**: Rockchip RK3228A, RK3228B, or RK3229 (ARMv7 Cortex-A7 + Mali-400). Boxes sold under the same shell name (e.g., MXQ Pro 4K, X96 Mini) often ship with Amlogic `S905W`/`S905X` or Allwinner `H3`/`H6`/`H313` instead — inspect PCB markings or `/proc/device-tree/compatible` (`rockchip,rk3229` / `rockchip,rk3228`) before flashing to eMMC.
-- **Memory & Storage**: `1024 MB`+ RAM (`256 MB` zram `lz4` + `cma=128M` tuned out of the box), `4 GB`–`16 GB` internal eMMC (or microSD). Boxes using raw NAND flash without eMMC controller support require microSD boot (`[storage].kind = "sd"`).
+- **Memory & Storage**: `1024 MB`+ RAM (`512 MiB` `lz4` zram + `cma=128M` tuned out of the box), `4 GB`–`16 GB` internal eMMC (or microSD). Boxes using raw NAND flash without eMMC controller support require microSD boot (`[storage].kind = "sd"`).
 - **USB Maskrom Flash**: OTG USB-A port + reset switch (typically inside the AV jack) exposing Rockchip VID `2207` / PID `320b` for `linuxbox flash`.
 
 ---
 
 ## Bring-Up Workflow, Intra-Box Detection & Developer Mode
 
-LinuxBox includes an on-device **Developer Mode**, multi-ARM probe (`hw-probe`), and **Kodi Dynamic IR Mapper** (`DialogButtonMenu` / Engrenagem / Web Hub `/dev`) so new ARMv7 and ARM64 devices can be adapted without writing boilerplate by hand:
+LinuxBox includes an on-device **Developer Mode**, multi-ARM probe (`hw-probe`), and **Kodi Dynamic IR Mapper** (`DialogButtonMenu` / Engrenagem / `linuxbox-control --tab dev`) so new ARMv7 and ARM64 devices can be adapted without writing boilerplate by hand:
 
 1. **Intra-box auto-detection & board matching over SSH**:
    ```sh
@@ -59,13 +59,13 @@ LinuxBox includes an on-device **Developer Mode**, multi-ARM probe (`hw-probe`),
    cargo run -p linuxbox-cli -- --config linuxbox.toml board probe --host <BOX_IP> --out boards/<new-board>.toml
    ```
    `hw-probe` classifies Rockchip (`RK322x`, `RK3318`/`RK3328`, `RK3399`, `RK356x`, `RK3588`), Allwinner (`H3`/`H5`/`H6`/`H616`/`H618`/`H313`), Amlogic (`S905*`/`S912`/`S922X`), and Broadcom BCM platforms cleanly, detecting MAC OUIs, SDIO Wi-Fi VID:PIDs, `/dev/lirc*`, GPU/VPU nodes, and `[[protected_gpios]]`.
-2. **Developer Mode (`linuxbox dev`, Kodi & Web Hub `:8080/dev`)**:
+2. **Developer Mode (`linuxbox dev`, Kodi & `linuxbox-control --tab dev`)**:
    ```sh
    cargo run -p linuxbox-cli -- --config linuxbox.toml dev status --host <BOX_IP>
    cargo run -p linuxbox-cli -- --config linuxbox.toml dev enable --host <BOX_IP> --kodi-osd
    ```
-3. **Deterministic Dynamic IR Assignment inside Kodi or Web Hub `/dev`**:
-   - Open Quick Menu (**3 Listras** / **ShutdownMenu** / **Accounts -> IR Remote Mapping**) or `http://<BOX_IP>:8080/dev`.
+3. **Deterministic Dynamic IR Assignment inside Kodi, GTK3, or API**:
+   - Open Quick Menu (**3 Listras** / **ShutdownMenu** / **Accounts -> IR Remote Mapping**), **`linuxbox-control --tab dev`**, or `POST /api/dev/ir-map` (`:8080`).
    - Select any semantic function (Power, PCBox/LinuxTV, TV, YouTube Livre, Disney+, Netflix, Accounts, Context Menu) and press **1 button** on any physical NEC/RC5/RC6 remote — `ir-mouse-daemon` enforces strict 1-to-1 binding (blocking protected D-Pad/OK/Back/Backspace navigation keys) and hot-reloads `/etc/linuxbox/ir-overrides.json` with zero restarts.
    - Export the live merged remote definition cleanly back to SSOT:
      ```sh

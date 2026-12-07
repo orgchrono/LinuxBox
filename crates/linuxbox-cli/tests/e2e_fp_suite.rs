@@ -69,23 +69,33 @@ fn e2e_staging_renders_ssot_leds_wifi_cast_and_zero_netsurf() {
 
     for rel in [
         "home/box/Desktop/07-linuxbox-cast.desktop",
-        "home/box/.config/conky/conky.conf",
         "home/box/.e16/menus/linuxbox-leds.menu",
         "home/box/.e16/menus/linuxbox-cast.menu",
         "home/box/.e16/menus/linuxbox-wifi.menu",
         "home/box/.e16/menus/linuxbox-settings.menu",
         "home/box/.e16/menus/linuxbox-dev.menu",
         "usr/local/src/linuxbox/linuxbox-control.c",
+        "usr/local/src/linuxbox/linuxbox-perf-hud.c",
+        "usr/local/src/linuxbox/linuxbox-perf-hud-draw.h",
         "usr/local/src/linuxbox/linuxbox-json-util.h",
     ] {
         assert!(rfs.join(rel).is_file(), "staged rootfs missing '{rel}'");
     }
+    assert!(!rfs.join("home/box/.config/conky/conky.conf").exists());
+
+    let rt_env = fs::read_to_string(rfs.join("etc/linuxbox/runtime.env")).unwrap();
+    assert!(rt_env.contains("LINUXBOX_ZRAM_SIZE_MB=\"512\""));
+    assert!(rt_env.contains("LINUXBOX_SWAPPINESS=\"80\""));
+
+    let sysctl = fs::read_to_string(rfs.join("etc/sysctl.conf")).unwrap();
+    assert!(sysctl.contains("vm.swappiness=80") && sysctl.contains("vm.vfs_cache_pressure=65"));
 
     let open_url = fs::read_to_string(rfs.join("usr/local/bin/open-url")).unwrap();
     assert!(!open_url.to_ascii_lowercase().contains("netsurf"));
 
     let desk_prof = fs::read_to_string(root.join("profiles/base-desktop.toml")).unwrap();
     assert!(!desk_prof.to_ascii_lowercase().contains("netsurf"));
+    assert!(!desk_prof.to_ascii_lowercase().contains("conky"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

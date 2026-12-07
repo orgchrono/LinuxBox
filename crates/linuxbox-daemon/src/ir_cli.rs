@@ -147,6 +147,7 @@ mod linux_capture {
     impl Drop for FdList {
         fn drop(&mut self) {
             for &fd in &self.0 {
+                // SAFETY: `FdList` owns every opened descriptor exclusively until `Drop`.
                 unsafe { libc::close(fd); }
             }
         }
@@ -160,6 +161,7 @@ mod linux_capture {
         let mut evs = Vec::new();
         for path in find_rc_event_devices() {
             if let Ok(cp) = std::ffi::CString::new(path.as_str()) {
+                // SAFETY: `cp` is a valid NUL-terminated `/dev/input/event*` path opened nonblocking.
                 let fd = unsafe { libc::open(cp.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK) };
                 if fd >= 0 {
                     evs.push(fd);
@@ -188,6 +190,7 @@ mod linux_capture {
         let mut buf = [0u8; 512];
         for &fd in fds {
             for _ in 0..8 {
+                // SAFETY: `fd` is a valid open nonblocking fd and `buf` is a 512-byte stack buffer.
                 let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
                 if n <= 0 { break; }
             }
@@ -201,6 +204,7 @@ mod linux_capture {
         mut on_slice: impl FnMut(usize, &[u8]) -> bool,
     ) -> bool {
         let nfds = libc::nfds_t::try_from(pfds.len()).unwrap_or(libc::nfds_t::MAX);
+        // SAFETY: `pfds` is a valid initialized `libc::pollfd` slice of length `nfds`.
         if unsafe { libc::poll(pfds.as_mut_ptr(), nfds, 200) } <= 0 {
             return false;
         }
@@ -209,6 +213,7 @@ mod linux_capture {
                 continue;
             }
             let n = if use_lirc { read_len_for(LIRC_PACKET_BYTES, read_buf.len()) } else { read_buf.len() };
+            // SAFETY: `pfd.fd` signaled `POLLIN` and `n <= read_buf.len()`.
             let got = unsafe { libc::read(pfd.fd, read_buf.as_mut_ptr().cast(), n) };
             if let Ok(got_usize) = usize::try_from(got)
                 && got_usize > 0

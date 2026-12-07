@@ -91,7 +91,7 @@ pub fn check_browser_launch(spec: &SelfTestSpec) -> CheckResult {
     let log_path = Path::new("/tmp/linuxbox-browser.log");
     let pre_len = fs::metadata(log_path).map_or(0, |m| m.len());
     let pre_pids = find_browser_pids();
-    let url = format!("http://127.0.0.1:{}/clock", spec.web_hub_port);
+    let url = format!("http://127.0.0.1:{}/health", spec.web_hub_port);
     let xauth = format!("XAUTHORITY={}/.Xauthority", pw.home);
     let xdg = format!("XDG_RUNTIME_DIR=/tmp/linuxbox-runtime-{}", pw.uid);
     let home_env = format!("HOME={}", pw.home);
@@ -100,23 +100,28 @@ pub fn check_browser_launch(spec: &SelfTestSpec) -> CheckResult {
         "su-exec",
         &[&spec.user, "env", "DISPLAY=:0", &xauth, &xdg, &home_env, "/usr/local/bin/open-url", &url],
     );
-    thread::sleep(Duration::from_secs(3));
+    let mut new_log = String::new();
+    for _ in 0..20 {
+        new_log.clear();
+        if let Ok(mut f) = File::open(log_path) {
+            if fs::metadata(log_path).map_or(0, |m| m.len()) >= pre_len {
+                let _ = f.seek(SeekFrom::Start(pre_len));
+            }
+            let _ = f.read_to_string(&mut new_log);
+        }
+        if new_log.contains("started successfully") || new_log.contains("exited with code") || new_log.contains("FAIL:") {
+            break;
+        }
+        thread::sleep(Duration::from_millis(150));
+    }
     let post_pids = find_browser_pids();
     let new_pids: Vec<String> = post_pids.difference(&pre_pids).cloned().collect();
-
-    let mut new_log = String::new();
-    if let Ok(mut f) = File::open(log_path) {
-        if fs::metadata(log_path).map_or(0, |m| m.len()) >= pre_len {
-            let _ = f.seek(SeekFrom::Start(pre_len));
-        }
-        let _ = f.read_to_string(&mut new_log);
-    }
 
     for npid in &new_pids {
         send_sigterm(npid);
     }
     if !new_pids.is_empty() {
-        thread::sleep(Duration::from_millis(500));
+        thread::sleep(Duration::from_millis(250));
     }
 
     let ok = rc == 0
@@ -159,6 +164,12 @@ pub fn check_tray_and_wallpaper(spec: &SelfTestSpec) -> CheckResult {
     if !running_for_user.contains("pcmanfm") {
         errors.push(format!("pcmanfm not running as {}", spec.user));
     }
+    if !running_for_user.contains("linuxbox-perf-hud") {
+        errors.push(format!("linuxbox-perf-hud not running as {}", spec.user));
+    }
+    if running_for_user.contains("conky") {
+        errors.push("legacy duplicate conky HUD must not run".to_string());
+    }
     for tray in ["volumeicon", "nm-applet"] {
         if which_bin(tray).is_some() && !running_for_user.contains(tray) {
             errors.push(format!("{tray} installed but not running as {}", spec.user));
@@ -167,7 +178,7 @@ pub fn check_tray_and_wallpaper(spec: &SelfTestSpec) -> CheckResult {
 
     let ok = errors.is_empty();
     let detail = if ok {
-        format!("wallpaper={wall_bytes}B pcmanfm running user={}", spec.user)
+        format!("wallpaper={wall_bytes}B pcmanfm+perf-hud running user={} (conky=off)", spec.user)
     } else {
         errors.join("; ")
     };
@@ -272,13 +283,12 @@ pub fn check_e16_menu_paths_valid(spec: &SelfTestSpec) -> CheckResult {
         }
     }
 
-    let ok = errors.is_empty();
-    let detail = if ok {
+    let detail = if errors.is_empty() {
         format!("{} E16 menu exec paths resolved", execs.len())
     } else {
         errors.join("; ")
     };
-    (ok, detail)
+    (errors.is_empty(), detail)
 }
 
 pub fn check_native_linux_tools_ready(_spec: &SelfTestSpec) -> CheckResult {
@@ -319,7 +329,7 @@ pub fn check_native_linux_tools_ready(_spec: &SelfTestSpec) -> CheckResult {
         ("media", &["mpv"]),
         ("monitor", &["htop"]),
         ("control_ui", &["/usr/local/bin/linuxbox-control"]),
-        ("desktop_hud", &["conky"]),
+        ("desktop_hud", &["/usr/local/bin/linuxbox-perf-hud"]),
         ("loader", &["/usr/local/bin/enter-loader"]),
         ("mode_switch", &["/usr/local/bin/mode-switch"]),
         ("open_url", &["/usr/local/bin/open-url"]),
@@ -330,11 +340,10 @@ pub fn check_native_linux_tools_ready(_spec: &SelfTestSpec) -> CheckResult {
         }
     }
 
-    let ok = errors.is_empty();
-    let detail = if ok {
+    let detail = if errors.is_empty() {
         format!("desktop-ctl catalog + {} native tool groups ready", tool_groups.len())
     } else {
         errors.join("; ")
     };
-    (ok, detail)
+    (errors.is_empty(), detail)
 }

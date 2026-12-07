@@ -13,6 +13,7 @@ use crate::linuxtv_xml_core::{
     patch_netflix_credentials_py, patch_slyguy_player_py, patch_slyguy_plugin_py,
     patch_slyguy_proxy_py, patch_youtube_settings_xml,
 };
+use crate::linuxtv_youtube_core::{patch_youtube_strings_po, patch_youtube_yt_login_py};
 
 const KODI_DB_BIN: &str = "/usr/local/bin/linuxbox-kodi-db";
 
@@ -65,13 +66,25 @@ pub(crate) fn sync_netflix_all(home_dir: &Path) -> &'static str {
 
 pub(crate) fn sync_youtube_all(home_dir: &Path) -> &'static str {
     let settings_p = home_dir.join(".kodi/userdata/addon_data/plugin.video.youtube/settings.xml");
-    let Ok(raw) = fs::read_to_string(&settings_p) else { return "absent" };
-    let (patched, changed) = patch_youtube_settings_xml(&raw);
-    if changed {
-        if atomic_write_file(&settings_p, patched.as_bytes(), 0o644).is_ok() { "patched" } else { "err" }
-    } else {
-        "kept"
+    let mut res = "absent";
+    if let Ok(raw) = fs::read_to_string(&settings_p) {
+        let (patched, changed) = patch_youtube_settings_xml(&raw);
+        res = if !changed { "kept" } else if atomic_write_file(&settings_p, patched.as_bytes(), 0o644).is_ok() { "patched" } else { "err" };
     }
+    let yt_addon = home_dir.join(".kodi/addons/plugin.video.youtube/resources");
+    let login_p = yt_addon.join("lib/youtube_plugin/youtube/helper/yt_login.py");
+    if let Ok(raw) = fs::read_to_string(&login_p) && let Some(next) = patch_youtube_yt_login_py(&raw)
+        && atomic_write_file(&login_p, next.as_bytes(), 0o644).is_ok() && res != "err"
+    {
+        res = "patched";
+    }
+    for lang in ["pt_br", "es_es", "en_us"] {
+        let po_p = yt_addon.join(format!("language/resource.language.{lang}/strings.po"));
+        if let Ok(raw) = fs::read_to_string(&po_p) && let Some(next) = patch_youtube_strings_po(&raw, lang) {
+            let _ = atomic_write_file(&po_p, next.as_bytes(), 0o644);
+        }
+    }
+    res
 }
 
 pub(crate) fn sync_amazon_all(home_dir: &Path) -> &'static str {
@@ -204,11 +217,12 @@ fn is_youtube_api_configured(home_dir: &Path) -> bool {
     if xml_has_youtube_key(home_dir) {
         return true;
     }
-    let p = home_dir.join(".kodi/userdata/addon_data/plugin.video.youtube/api_keys.json");
-    fs::read_to_string(p)
-        .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .is_some_and(|v| json_has_api_key(&v))
+    let yt_dir = home_dir.join(".kodi/userdata/addon_data/plugin.video.youtube");
+    if fs::read_to_string(yt_dir.join("api_keys.json")).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).is_some_and(|v| json_has_api_key(&v)) {
+        return true;
+    }
+    let Ok(raw) = fs::read_to_string(yt_dir.join("access_manager.json")) else { return false };
+    raw.split("\"access_token\"").nth(1).and_then(|s| s.split('"').nth(1)).is_some_and(|tok| tok.split('|').any(|p| !p.trim().is_empty()))
 }
 
 fn is_iptvsimple_configured(home_dir: &Path) -> bool {

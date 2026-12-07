@@ -186,6 +186,7 @@ pub fn read_ifaces_with_ipv4() -> Option<BTreeSet<String>> {
         let Ok(entries) = fs::read_dir("/sys/class/net") else {
             return None;
         };
+        // SAFETY: Opening an AF_INET DGRAM socket requires no pointers and returns a valid fd or -1.
         let sock = unsafe { libc::socket(libc::AF_INET, libc::SOCK_DGRAM, 0) };
         if sock < 0 {
             return None;
@@ -198,14 +199,17 @@ pub fn read_ifaces_with_ipv4() -> Option<BTreeSet<String>> {
             if ifname == "lo" || VIRTUAL_NET_PREFIXES.iter().any(|p| ifname.starts_with(p)) {
                 continue;
             }
+            // SAFETY: `libc::ifreq` is plain-old-data and zero-initialization is valid before setting `ifr_name`.
             let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
             let bytes = ifname.as_bytes();
             let copy_len = bytes.len().min(ifr.ifr_name.len().saturating_sub(1));
             for i in 0..copy_len {
                 ifr.ifr_name[i] = libc::c_char::from_ne_bytes([bytes[i]]);
             }
+            // SAFETY: `sock` is an open AF_INET socket and `&mut ifr` points to initialized stack `ifreq` storage for SIOCGIFADDR (`0x8915`).
             let rc = unsafe { libc::ioctl(sock, 0x8915 as _, &mut ifr) };
             if rc == 0 {
+                // SAFETY: `libc::sockaddr_in` is plain-old-data initialized to zero before byte copy.
                 let mut sa_in: libc::sockaddr_in = unsafe { std::mem::zeroed() };
                 // SAFETY: Copy `sockaddr_in` bytes out of packed/unaligned union storage safely on strict ARMv7.
                 unsafe {
@@ -224,6 +228,7 @@ pub fn read_ifaces_with_ipv4() -> Option<BTreeSet<String>> {
                 }
             }
         }
+        // SAFETY: `sock` is a valid open file descriptor owned exclusively by this function.
         unsafe { libc::close(sock) };
         Some(ok_ifaces)
     }

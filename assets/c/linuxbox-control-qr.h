@@ -16,16 +16,16 @@ typedef struct {
 
 static void qr_refresh(QrTabCtx *q) {
     char out[1024], url[256], pair[256];
-    const char *argv[] = {LB_DAEMON_BIN, "cast-ctl", "qr-png", CTRL_QR_PNG_PATH, NULL};
+    const char *argv[] = {LB_DAEMON_BIN, "cast-ctl", "qr-png", CTRL_QR_PNG_PATH, "--pair", NULL};
     int rc = lb_run_cmd(argv, NULL, out, sizeof(out));
     if (rc == 0) {
         lb_json_str(out, "url", url, sizeof(url));
         lb_json_str(out, "pair_uri", pair, sizeof(pair));
         q->g->image_set_from_file(q->img, CTRL_QR_PNG_PATH);
         char buf[320];
-        snprintf(buf, sizeof(buf), "Phone Web Hub: %s", url[0] ? url : "(check LAN / Wi-Fi)");
+        snprintf(buf, sizeof(buf), "Native JSON API / LAN: %s/health  |  VNC :5900  |  Kodi RPC :8085", url[0] ? url : "http://linuxbox.local:8080");
         q->g->label_set_text(q->lbl_url, buf);
-        snprintf(buf, sizeof(buf), "Companion Pair URI: %s", pair[0] ? pair : "-");
+        snprintf(buf, sizeof(buf), "Native Pair URI (UDP + VNC + ADB + Kodi): %s", pair[0] ? pair : "-");
         q->g->label_set_text(q->lbl_pair, buf);
     } else {
         q->g->label_set_text(q->lbl_url, "Failed generating QR code.");
@@ -52,14 +52,14 @@ static void *build_qr_tab(GtkApi *g, QrTabCtx *q) {
     void *root = g->box_new(1, 10);
     g->container_set_border_width(root, 12);
 
-    void *card = lb_frame_box(g, root, "Control Box via Phone (QR Code — Zero Browser)", 8);
+    void *card = lb_frame_box(g, root, "Control Box via Phone (Native QR — Zero Browser)", 8);
     void *hbox = g->box_new(0, 14);
     q->img = g->image_new_from_file(CTRL_QR_PNG_PATH);
     g->widget_set_size_request(q->img, 210, 210);
     g->box_pack_start(hbox, q->img, 0, 0, 0);
 
     void *rcol = g->box_new(1, 8);
-    lb_left_label(g, rcol, "Scan with your phone camera (same LAN/Wi-Fi) to open Web Hub, remote, accounts, LEDs, and casting:");
+    lb_left_label(g, rcol, "Scan with your phone (same LAN/Wi-Fi) for native remote control, VNC screen share, Kodi JSON-RPC, ADB, or SSH/CLI:");
     q->lbl_url = lb_left_label(g, rcol, "Loading URL...");
     g->label_set_selectable(q->lbl_url, 1);
     q->lbl_pair = lb_left_label(g, rcol, "");

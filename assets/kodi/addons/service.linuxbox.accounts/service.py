@@ -15,6 +15,7 @@ from typing import Any
 
 import xbmc
 import xbmcgui
+from accounts_ui import sync_auth_props
 from bridge_common import (
     clear_perf_props,
     clear_qr_props,
@@ -41,10 +42,15 @@ class _QrState:
 
 def _refresh_hub_qr_bg(client: dict[str, Any], home_win: Any, hub_port: int, qr_state: _QrState) -> None:
     try:
-        hub_url = f"http://{detect_lan_ip()}:{hub_port}"
+        lan_ip = detect_lan_ip()
+        hub_url = f"http://{lan_ip}:{hub_port}"
         if hub_url != qr_state.last_hub_url or not home_win.getProperty("LinuxBoxHub.QR"):
-            qr_path = client["out"](["account-hub", "--qr-png", hub_url])
-            set_home_prop(home_win, "LinuxBoxHub.Url", hub_url)
+            qr_out = str(Path(tempfile.gettempdir(), "linuxbox-hub-qr.png"))
+            rc, parsed, _ = client["json"](["cast-ctl", "qr-png", qr_out, "--pair"])
+            qr_path = str(parsed.get("path") or "") if rc == 0 else ""
+            if not qr_path:
+                qr_path = client["out"](["account-hub", "--qr-png", f"linuxbox://pair?host={lan_ip}&http={hub_port}"])
+            set_home_prop(home_win, "LinuxBoxHub.Url", str(parsed.get("pair_uri") or hub_url))
             set_home_prop(home_win, "LinuxBoxHub.QR", qr_path)
             qr_state.last_hub_url = hub_url
     except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
@@ -189,16 +195,15 @@ def main() -> None:
         "last_action_sig": None,
         "last_perf_sig": None,
         "last_disp_sig": None,
+        "last_auth_sig": None,
         "last_activity": None,
         "prewarm_started": False,
     }
-
     while not monitor.abortRequested():
         now = time.time()
         if not state["prewarm_started"] and now - state["startup_ts"] >= 8.0:
             state["prewarm_started"] = True
             threading.Thread(target=_prewarm_disney_cache, args=(home_dir, rpc, proxy_port), daemon=True).start()
-
         if not qr_state.qr_busy and (
             (not qr_state.last_hub_url and now - state["startup_ts"] >= 1.0)
             or (qr_state.last_hub_url and now - qr_state.last_hub_refresh >= 30.0)
@@ -208,8 +213,8 @@ def main() -> None:
             threading.Thread(
                 target=_refresh_hub_qr_bg, args=(client, home_win, hub_port, qr_state), daemon=True
             ).start()
-
         state["last_disp_sig"] = _sync_display_props(home_win, display_json, state["last_disp_sig"])
+        state["last_auth_sig"] = sync_auth_props(home_win, home_dir, client, state["last_auth_sig"])
 
         perf_flag = os.path.exists(perf_flag_path)
         try:
@@ -304,7 +309,6 @@ def main() -> None:
             xbmc.log(f"[service.linuxbox.accounts] action dispatch error: {exc}", xbmc.LOGWARNING)
 
         kb_active = bool(xbmc.getCondVisibility("Window.IsActive(virtualkeyboard)"))
-
         with contextlib.suppress(OSError, RuntimeError, ValueError, KeyError, TypeError):
             if not dialog_active and not kb_active and xbmc.getCondVisibility("Player.HasVideo"):
                 track_ctl["tick"]((xbmc.getInfoLabel("Player.Filenameandpath") or "").strip())
@@ -333,9 +337,9 @@ def main() -> None:
                 state["last_activity"] = cur_act
         except OSError:
             pass
-        idle_sec = max(0.25, min(active_poll_sec, 0.35))
+        idle_sec = max(0.35, min(active_poll_sec, 0.50))
         urgent = perf_flag or dialog_active or kb_active
-        sleep_sec = 0.2 if busy_starting else (active_poll_sec if urgent else idle_sec)
+        sleep_sec = 0.25 if busy_starting else (active_poll_sec if urgent else idle_sec)
         if monitor.waitForAbort(sleep_sec):
             break
     with contextlib.suppress(OSError):

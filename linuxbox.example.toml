@@ -67,6 +67,6 @@ locale = "en_US.UTF-8"
 
 [memory]
 # Keep within 75% of physical board RAM
-zram_mb = 256
+zram_mb = 512
 zram_algo = "lz4"
-swappiness = 30
+swappiness = 80

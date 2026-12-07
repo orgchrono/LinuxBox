@@ -47,15 +47,19 @@ pub(crate) fn kernel_gpio_leds_bound() -> bool {
 #[cfg(target_os = "linux")]
 pub(crate) fn running_led_daemon_pid() -> Option<i32> {
     let pid = read_trimmed(PID_FILE)?.parse::<i32>().ok()?;
-    (pid > 0 && unsafe { libc::kill(pid, 0) } == 0).then_some(pid)
+    // SAFETY: Signal `0` probes process existence for a positive PID without sending a signal.
+    let alive = pid > 0 && unsafe { libc::kill(pid, 0) } == 0;
+    alive.then_some(pid)
 }
 
 pub(crate) fn stop_led_daemon() -> bool {
     #[cfg(target_os = "linux")]
     {
         if let Some(pid) = running_led_daemon_pid() {
+            // SAFETY: Sends `SIGTERM` cleanly to the verified running LED daemon PID.
             unsafe { libc::kill(pid, libc::SIGTERM); }
             for _ in 0..60 {
+                // SAFETY: Signal `0` polls whether `pid` has exited yet.
                 if unsafe { libc::kill(pid, 0) } != 0 {
                     break;
                 }
@@ -97,12 +101,14 @@ fn read_ioctl_ranges_and_busy(led_cfg: &LedConfig, is_rk322x: bool) -> (Vec<(Str
                 continue;
             }
             let Ok(cp) = std::ffi::CString::new(dev.as_str()) else { continue };
+            // SAFETY: `cp` is a valid NUL-terminated path opened read-only and checked before use.
             let fd = unsafe { libc::open(cp.as_ptr(), libc::O_RDONLY) };
             if fd < 0 {
                 continue;
             }
             let mut cnt = if is_rk322x { 32u32 } else { led_cfg.max_lines };
             let mut chip_info = [0u8; 68];
+            // SAFETY: `fd` is a valid gpiochip fd and `chip_info` matches `sizeof(struct gpiochip_info)` (`68` bytes).
             if unsafe { libc::ioctl(fd, gpio_ioctl_cmd(GPIO_GET_CHIPINFO_IOCTL), chip_info.as_mut_ptr()) } == 0 {
                 let c_val = u32::from_le_bytes([chip_info[64], chip_info[65], chip_info[66], chip_info[67]]);
                 if c_val > 0 && c_val <= led_cfg.max_lines {
@@ -113,6 +119,7 @@ fn read_ioctl_ranges_and_busy(led_cfg: &LedConfig, is_rk322x: bool) -> (Vec<(Str
             for line in 0..cnt {
                 let mut info = [0u8; 72];
                 info[..4].copy_from_slice(&line.to_le_bytes());
+                // SAFETY: `info` matches `sizeof(struct gpioline_info)` (`72` bytes) for `GPIO_GET_LINEINFO_IOCTL`.
                 if unsafe { libc::ioctl(fd, gpio_ioctl_cmd(GPIO_GET_LINEINFO_IOCTL), info.as_mut_ptr()) } != 0 {
                     continue;
                 }
@@ -124,6 +131,7 @@ fn read_ioctl_ranges_and_busy(led_cfg: &LedConfig, is_rk322x: bool) -> (Vec<(Str
                     busy.insert((chip.clone(), line), if consumer.is_empty() { "kernel".into() } else { consumer });
                 }
             }
+            // SAFETY: `fd` is a valid open gpiochip descriptor closed once after scanning lines.
             unsafe { libc::close(fd); }
         }
     }

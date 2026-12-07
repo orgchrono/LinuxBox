@@ -36,22 +36,12 @@ pub fn is_loopback_peer_str(ip: &str) -> bool {
 pub fn is_public_path(method: &str, path: &str) -> bool {
     match method {
         "HEAD" => true,
-        "GET" => path == "/login" || path.starts_with("/static/") || path == "/api/auth/status",
+        "GET" => matches!(path, "/health" | "/api/auth/status"),
         "POST" => matches!(
             path,
             "/api/auth/request-pin" | "/api/auth/login" | "/api/auth/logout"
         ),
         _ => false,
-    }
-}
-
-#[must_use]
-pub fn login_redirect_location(path: &str) -> String {
-    match path {
-        "/leds" | "/settings" | "/accounts" | "/dev" | "/cast" | "/clock" => {
-            format!("/login?next={path}")
-        }
-        _ => "/login".to_string(),
     }
 }
 
@@ -207,8 +197,8 @@ mod tests {
 
     #[test]
     fn enforces_public_paths_and_parses_cookies() {
-        assert!(is_public_path("GET", "/login"));
-        assert!(is_public_path("GET", "/static/common.css"));
+        assert!(is_public_path("GET", "/health"));
+        assert!(is_public_path("GET", "/api/auth/status"));
         assert!(is_public_path("POST", "/api/auth/login"));
         assert!(!is_public_path("GET", "/api/dev"));
         assert!(!is_public_path("GET", "/"));
@@ -243,13 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn builds_safe_login_redirect_and_loopback_pin_payload() {
-        assert_eq!(login_redirect_location("/"), "/login");
-        assert_eq!(login_redirect_location("/unknown"), "/login");
-        assert_eq!(login_redirect_location("/leds"), "/login?next=/leds");
-        assert_eq!(login_redirect_location("/cast"), "/login?next=/cast");
-        assert_eq!(login_redirect_location("/settings"), "/login?next=/settings");
-
+    fn builds_loopback_pin_payload() {
         let lan_body = pin_response_payload(300, true, "654321", false);
         assert_eq!(lan_body.get("ok"), Some(&json!(true)));
         assert_eq!(lan_body.get("pin"), None);

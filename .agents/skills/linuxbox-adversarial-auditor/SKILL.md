@@ -21,7 +21,7 @@ Start from the null hypothesis that hidden violations and structural defects exi
 
 ## Procedure
 1. Read `AGENTS.md`, then only the skills needed per domain.
-2. Run the unified gate from `linuxbox-ssot-deploy` (`scripts/lint.ps1 -UxLint` / `sh scripts/lint.sh --uxlint`) plus `cargo check/clippy --target armv7-unknown-linux-musleabihf` (and `aarch64`/`x86_64` musl when installed).
+2. Run the unified gate from `linuxbox-ssot-deploy` (`scripts/lint.ps1` / `sh scripts/lint.sh`) plus `cargo check/clippy --target armv7-unknown-linux-musleabihf` (and `aarch64`/`x86_64` musl when installed).
 3. Explicitly inspect for `/dev/uinput` feedback loops in `ir_hw.rs`, X11 flicker/multi-instance races in `assets/c/`, Windows UTF-8 console mojibake in CLI output, delta OTA bottlenecks in `apply_ota.sh`, and hardcoded IPs/ports/emulator serials outside SSOT.
 4. Score each domain with the rubric in [references/audit-rubric-d01-d10.md](./references/audit-rubric-d01-d10.md).
 5. Save the report as an artifact: scorecard, architecture map, findings catalog, literal gate output, `NOT VERIFIED`, prioritized remediation plan. Wait for approval before fixing anything (unless already explicitly tasked to fix and re-audit).

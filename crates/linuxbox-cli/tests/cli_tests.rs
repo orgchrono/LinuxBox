@@ -251,7 +251,7 @@ fn assert_curated_desktop_assets(root: &std::path::Path) {
     assert!(tint2rc.contains("/usr/local/bin/linuxbox-daemon desktop-ctl --open-files"));
     assert!(tint2rc.contains("/usr/local/bin/linuxbox-daemon desktop-ctl --open-terminal"));
     assert!(tint2rc.contains("/usr/local/bin/mode-switch linuxtv"));
-    assert!(tint2rc.contains("task_maximum_size = 155 30"));
+    assert!(tint2rc.contains("task_maximum_size = 185 36"));
     assert!(tint2rc.contains("taskbar_distribute_size = 0"));
     assert!(!tint2rc.contains("http://localhost:8080/settings"));
     assert!(!tint2rc.contains("http://localhost:8080/clock"));

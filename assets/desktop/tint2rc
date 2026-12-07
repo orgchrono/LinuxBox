@@ -21,9 +21,9 @@ border_color = #334155 70
 
 # Panel
 panel_items = PPPPPPTSC
-panel_size = 100% 38
+panel_size = 100% 44
 panel_margin = 0 0
-panel_padding = 8 3 8
+panel_padding = 8 4 8
 panel_background_id = 1
 wm_menu = 1
 panel_dock = 0
@@ -36,55 +36,55 @@ autohide = 0
 button = new
 button_text = Apps
 button_lclick_command = sh -c 'eesh menus show file.menu 2>/dev/null || /usr/local/bin/linuxbox-daemon desktop-ctl --open-settings'
-button_font = DejaVu Sans Bold 9
+button_font = DejaVu Sans Bold 11
 button_font_color = #38bdf8 100
-button_padding = 10 2
+button_padding = 12 3
 button_background_id = 2
 
 button = new
 button_text = Control
 button_lclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --open-qr
 button_rclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --toggle-perf-hud
-button_font = DejaVu Sans Bold 9
+button_font = DejaVu Sans Bold 11
 button_font_color = #34d399 100
-button_padding = 8 2
+button_padding = 10 3
 button_background_id = 2
 
 button = new
 button_text = Files
 button_lclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --open-files
-button_font = DejaVu Sans 9
+button_font = DejaVu Sans 11
 button_font_color = #f8fafc 100
-button_padding = 8 2
+button_padding = 10 3
 button_background_id = 0
 
 button = new
 button_text = Terminal
 button_lclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --open-terminal
-button_font = DejaVu Sans Bold 9
+button_font = DejaVu Sans Bold 11
 button_font_color = #34d399 100
-button_padding = 8 2
+button_padding = 10 3
 button_background_id = 0
 
 button = new
 button_text = Browser
 button_lclick_command = /usr/local/bin/open-url https://duckduckgo.com
-button_font = DejaVu Sans 9
+button_font = DejaVu Sans 11
 button_font_color = #f8fafc 100
-button_padding = 8 2
+button_padding = 10 3
 button_background_id = 0
 
 button = new
 button_text = LinuxTV
 button_lclick_command = /usr/local/bin/mode-switch linuxtv
-button_font = DejaVu Sans Bold 9
+button_font = DejaVu Sans Bold 11
 button_font_color = #38bdf8 100
-button_padding = 8 2
+button_padding = 10 3
 button_background_id = 2
 
 # Taskbar
 taskbar_mode = single_desktop
-taskbar_padding = 4 3 6
+taskbar_padding = 6 4 8
 taskbar_background_id = 0
 taskbar_active_background_id = 0
 taskbar_distribute_size = 0
@@ -94,19 +94,19 @@ task_active_background_id = 2
 task_text = 1
 task_icon = 1
 task_centered = 0
-task_padding = 8 4 6
-task_maximum_size = 155 30
-task_font = DejaVu Sans 9
+task_padding = 10 4 6
+task_maximum_size = 185 36
+task_font = DejaVu Sans 10
 task_font_color = #cbd5e1 100
 task_active_font_color = #38bdf8 100
 mouse_left = toggle_iconify
 mouse_right = close
 
 # System Tray & Clock
-systray_padding = 4 2 4
+systray_padding = 5 3 5
 systray_background_id = 0
-systray_icon_size = 18
+systray_icon_size = 22
 time1_format = %H:%M  %d/%m
-time1_font = DejaVu Sans Bold 10
+time1_font = DejaVu Sans Bold 11
 clock_font_color = #22c55e 100
 clock_padding = 8 2

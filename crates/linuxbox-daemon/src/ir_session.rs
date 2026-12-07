@@ -162,9 +162,12 @@ pub fn queue_kodi_builtin(cfg: &RuntimeConfig, builtin: &str, label: &str) {
             use std::os::unix::fs::PermissionsExt;
             let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o755));
             let (uid, gid, _) = resolve_user_ids(&cfg.user);
-            if unsafe { libc::geteuid() } == 0
+            // SAFETY: `libc::geteuid()` takes no pointers and always succeeds.
+            let is_root = unsafe { libc::geteuid() } == 0;
+            if is_root
                 && let Ok(c_p) = std::ffi::CString::new(parent.to_string_lossy().as_bytes())
             {
+                // SAFETY: `c_p` is a valid NUL-terminated directory path owned by target user.
                 unsafe { libc::chown(c_p.as_ptr(), uid, gid) };
             }
         }
@@ -173,9 +176,12 @@ pub fn queue_kodi_builtin(cfg: &RuntimeConfig, builtin: &str, label: &str) {
         #[cfg(target_os = "linux")]
         {
             let (uid, gid, _) = resolve_user_ids(&cfg.user);
-            if unsafe { libc::geteuid() } == 0
+            // SAFETY: `libc::geteuid()` takes no pointers and always succeeds.
+            let is_root = unsafe { libc::geteuid() } == 0;
+            if is_root
                 && let Ok(c_f) = std::ffi::CString::new(cfg.kodi_action_file.as_bytes())
             {
+                // SAFETY: `c_f` is a valid NUL-terminated path to the IPC action file.
                 unsafe { libc::chown(c_f.as_ptr(), uid, gid) };
             }
         }
@@ -274,6 +280,7 @@ pub fn signal_desktop_cursor(show: bool) {
             let comm_path = format!("/proc/{pid}/comm");
             if read_trimmed(&comm_path).is_some_and(|c| c.starts_with("linuxbox-cur")) {
                 let sig = if show { libc::SIGUSR2 } else { libc::SIGUSR1 };
+                // SAFETY: `pid > 1` is verified in `/proc/<pid>/comm` to belong to `linuxbox-cursor`.
                 unsafe {
                     let _ = libc::kill(pid, sig);
                 }

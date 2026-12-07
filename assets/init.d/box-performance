@@ -127,7 +127,7 @@ start() {
         TZ=UTC touch -t 197001010000.01 /etc/fstab 2>/dev/null || true
     fi
 
-    ZRAM_MB="${LINUXBOX_ZRAM_SIZE_MB:-256}"
+    ZRAM_MB="${LINUXBOX_ZRAM_SIZE_MB:-512}"
     ZRAM_ALGO="${LINUXBOX_ZRAM_ALGO:-lz4}"
     ZRAM_BYTES=$((ZRAM_MB * 1024 * 1024))
     modprobe lz4_compress 2>/dev/null || true
@@ -154,11 +154,11 @@ start() {
         mkswap -L linuxbox_zram0 /dev/zram0 >/dev/null 2>&1 && swapon -p 32767 /dev/zram0 2>/dev/null || true
     fi
 
-    sysctl -w vm.swappiness="${LINUXBOX_SWAPPINESS:-30}" >/dev/null 2>&1 || true
+    sysctl -w vm.swappiness="${LINUXBOX_SWAPPINESS:-80}" >/dev/null 2>&1 || true
     sysctl -w vm.page-cluster=0 >/dev/null 2>&1 || true
-    sysctl -w vm.vfs_cache_pressure=100 >/dev/null 2>&1 || true
+    sysctl -w vm.vfs_cache_pressure=65 >/dev/null 2>&1 || true
     sysctl -w vm.dirty_background_ratio=5 >/dev/null 2>&1 || true
-    sysctl -w vm.dirty_ratio=10 >/dev/null 2>&1 || true
+    sysctl -w vm.dirty_ratio=15 >/dev/null 2>&1 || true
     sysctl -w vm.min_free_kbytes=12288 >/dev/null 2>&1 || true
     sysctl -w vm.oom_kill_allocating_task=0 >/dev/null 2>&1 || true
     sysctl -w net.ipv4.tcp_fastopen=3 >/dev/null 2>&1 || true
@@ -202,8 +202,9 @@ start() {
 
 stop() {
     ebegin "Stopping Web Hub and activating Shutdown LEDs"
-    start-stop-daemon --stop --pidfile /run/linuxbox-web-hub.pid 2>/dev/null || true
-    start-stop-daemon --stop --pidfile /run/linuxbox-led-ctl.pid 2>/dev/null || true
+    start-stop-daemon --stop --retry=TERM/3/KILL/1 --pidfile /run/linuxbox-web-hub.pid 2>/dev/null || true
+    start-stop-daemon --stop --retry=TERM/3/KILL/1 --pidfile /run/linuxbox-led-ctl.pid 2>/dev/null || true
+    rm -f /run/linuxbox-web-hub.pid /run/linuxbox-led-ctl.pid 2>/dev/null || true
     if [ -x /usr/local/bin/linuxbox-daemon ]; then
         /usr/local/bin/linuxbox-daemon led-ctl --shutdown 2>/dev/null || true
     fi

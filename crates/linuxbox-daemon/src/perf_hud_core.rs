@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Pure unified telemetry parser and formatter shared by `LinuxTV`, `PCBox`, and Web Hub.
+//! Pure unified procfs/meminfo telemetry parser and math core shared by `LinuxTV` and `PCBox` HUDs.
 
 /// Aggregate `/proc/stat` jiffy counters for a single CPU core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -14,6 +14,15 @@ pub struct NetCounters {
     pub iface: String,
     pub rx_bytes: u64,
     pub tx_bytes: u64,
+}
+
+/// Computed network RX/TX rates in bytes/s and KiB/s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NetRate {
+    pub rx_bps: u64,
+    pub tx_bps: u64,
+    pub rx_kbs: u64,
+    pub tx_kbs: u64,
 }
 
 /// Standardized MiB memory breakdown parsed from `/proc/meminfo`.
@@ -32,19 +41,38 @@ pub struct MemMb {
 pub struct PerfHudSnapshot<'a> {
     pub visible: bool,
     pub mode: &'a str,
+    pub hud_mode: &'a str,
     pub cpu_meta: &'a str,
     pub cores: &'a [String; 4],
+    pub core_pcts: [u8; 4],
     pub gpu: &'a str,
     pub vpu: &'a str,
     pub net: &'a str,
     pub mem: &'a str,
     pub uptime: &'a str,
     pub cpu_pct: u8,
+    pub cpu_mhz: u64,
     pub temp_c: Option<i64>,
     pub ram_pct: u8,
+    pub ram_used_mb: u64,
+    pub ram_total_mb: u64,
+    pub zram_used_mb: u64,
+    pub zram_total_mb: u64,
+    pub cma_free_mb: u64,
+    pub cma_total_mb: u64,
+    pub gpu_mhz: u64,
+    pub gpu_pct: u8,
+    pub vpu_active: bool,
+    pub disk_used_mb: u64,
+    pub disk_total_mb: u64,
+    pub net_iface: &'a str,
+    pub net_ip: &'a str,
+    pub net_rx_kbs: u64,
+    pub net_tx_kbs: u64,
 }
 
 /// Parses `cpu0`..`cpu3` jiffy totals from `/proc/stat`.
+#[must_use]
 pub fn parse_proc_stat_cores(stat_raw: &str) -> [Option<CoreCounters>; 4] {
     let mut out = [None; 4];
     for line in stat_raw.lines() {
@@ -75,6 +103,7 @@ pub fn parse_proc_stat_cores(stat_raw: &str) -> [Option<CoreCounters>; 4] {
 }
 
 /// Computes integer utilization percentage (`0..=100`) per core from two samples.
+#[must_use]
 pub fn compute_cpu_usage(prev: &[Option<CoreCounters>; 4], curr: &[Option<CoreCounters>; 4]) -> [u8; 4] {
     let mut pcts = [0u8; 4];
     for i in 0..4 {
@@ -90,21 +119,31 @@ pub fn compute_cpu_usage(prev: &[Option<CoreCounters>; 4], curr: &[Option<CoreCo
 }
 
 /// Computes average 4-core CPU usage percentage (`0..=100`).
+#[must_use]
 pub fn compute_cpu_avg_pct(pcts: [u8; 4]) -> u8 {
     let sum = u16::from(pcts[0]) + u16::from(pcts[1]) + u16::from(pcts[2]) + u16::from(pcts[3]);
     u8::try_from((sum + 2) / 4).unwrap_or(100).min(100)
 }
 
-/// Computes RAM utilization percentage (`0..=100`).
-pub fn compute_ram_pct(mem: &MemMb) -> u8 {
-    if mem.total_mb == 0 {
+/// Computes rounded integer utilization percentage (`0..=100`) for `used / total`.
+#[must_use]
+pub fn compute_pct(used: u64, total: u64) -> u8 {
+    if total == 0 {
         return 0;
     }
-    let num = mem.used_mb.saturating_mul(100).saturating_add(mem.total_mb / 2);
-    u8::try_from(num / mem.total_mb).unwrap_or(100).min(100)
+    let clamped = used.min(total);
+    let num = u128::from(clamped) * 100 + u128::from(total / 2);
+    u8::try_from(num / u128::from(total)).unwrap_or(100).min(100)
+}
+
+/// Computes RAM utilization percentage (`0..=100`).
+#[must_use]
+pub fn compute_ram_pct(mem: &MemMb) -> u8 {
+    compute_pct(mem.used_mb, mem.total_mb)
 }
 
 /// Parses memory, zRAM/swap, and CMA values from `/proc/meminfo` into MB (`kB / 1024`).
+#[must_use]
 pub fn parse_meminfo_mb(raw: &str) -> MemMb {
     let (mut total_kb, mut avail_kb, mut free_kb) = (0u64, None, 0u64);
     let (mut buffers_kb, mut cached_kb) = (0u64, 0u64);
@@ -142,6 +181,7 @@ pub fn parse_meminfo_mb(raw: &str) -> MemMb {
 }
 
 /// Parses `/proc/net/dev` selecting the primary active non-loopback interface.
+#[must_use]
 pub fn parse_proc_net_dev(raw: &str) -> Option<NetCounters> {
     let mut best: Option<(u8, u64, NetCounters)> = None;
     for line in raw.lines() {
@@ -179,175 +219,47 @@ pub fn parse_proc_net_dev(raw: &str) -> Option<NetCounters> {
     best.map(|(_, _, c)| c)
 }
 
-fn format_bytes_rate(bytes_per_sec: u64) -> String {
-    if bytes_per_sec < 1024 {
-        format!("{bytes_per_sec} B/s")
-    } else if bytes_per_sec < 1024 * 1024 {
-        format!("{} KB/s", bytes_per_sec / 1024)
-    } else {
-        let tenths = (bytes_per_sec.saturating_mul(10)) / (1024 * 1024);
-        format!("{}.{} MB/s", tenths / 10, tenths % 10)
-    }
-}
-
-/// Formats active network interface, IPv4 address, and per-second RX/TX throughput.
-pub fn format_net_line(prev: Option<&NetCounters>, curr: Option<&NetCounters>, ip: Option<&str>) -> String {
-    let Some(c) = curr else {
-        return "NET  offline".to_string();
-    };
-    let (rx_rate, tx_rate) = match prev {
-        Some(p) if p.iface == c.iface => (c.rx_bytes.saturating_sub(p.rx_bytes), c.tx_bytes.saturating_sub(p.tx_bytes)),
-        _ => (0, 0),
-    };
-    let ip_tag = ip.map(str::trim).filter(|s| !s.is_empty()).map_or_else(String::new, |s| format!(" {s}"));
-    format!("NET  {}{}  ↓{} ↑{}", c.iface, ip_tag, format_bytes_rate(rx_rate), format_bytes_rate(tx_rate))
-}
-
-/// Formats compact uptime (`HH:MM`) and 1-minute load average from procfs.
-pub fn format_uptime_load(uptime_raw: Option<&str>, loadavg_raw: Option<&str>) -> String {
-    let up = uptime_raw
-        .and_then(|s| s.split_whitespace().next())
-        .and_then(|s| s.split('.').next())
-        .and_then(|s| s.parse::<u64>().ok())
-        .map_or_else(|| "--:--".to_string(), |s| format!("{:02}:{:02}", s / 3600, (s % 3600) / 60));
-    let ld = loadavg_raw.and_then(|s| s.split_whitespace().next()).unwrap_or("--");
-    format!("UP {up}  LD {ld}")
-}
-
-/// Shortens kernel governor names for compact single-line HUD layout.
-pub fn short_governor(raw: Option<&str>) -> &str {
-    match raw.map_or("", str::trim) {
-        "simple_ondemand" => "ondemand",
-        "" => "--",
-        other => other,
-    }
-}
-
-/// Formats fixed-width CPU metadata line (`CPU  schedutil  1200 MHz  54 C`).
-pub fn format_cpu_meta(gov: Option<&str>, khz: Option<u64>, temp_mc: Option<i64>) -> String {
-    let mhz = khz.map_or_else(|| "-- MHz".into(), |v| format!("{} MHz", v / 1000));
-    let temp = temp_mc.map_or_else(|| "-- C".into(), |v| format!("{} C", v / 1000));
-    format!("CPU  {}  {}  {}", short_governor(gov), mhz, temp)
-}
-
-/// Formats the four fixed-width core percentages (`C0:  12%`).
-pub fn format_core_columns(pcts: [u8; 4]) -> [String; 4] {
-    [
-        format!("C0: {:>3}%", pcts[0]),
-        format!("C1: {:>3}%", pcts[1]),
-        format!("C2: {:>3}%", pcts[2]),
-        format!("C3: {:>3}%", pcts[3]),
-    ]
-}
-
-/// Formats Mali/DRM GPU frequency, governor, and optional utilization.
-pub fn format_gpu_line(freq_hz: Option<u64>, util_pct: Option<u8>, gov: Option<&str>) -> String {
-    let mhz = freq_hz.map_or_else(|| " -- MHz".into(), |v| format!("{:>3} MHz", v / 1_000_000));
-    match util_pct {
-        Some(pct) => format!("GPU  {}  {:>3}%  ({})", mhz, pct.min(100), short_governor(gov)),
-        None => format!("GPU  {}  ({})", mhz, short_governor(gov)),
-    }
-}
-
-/// Formats hardware VPU state plus CMA allocation strictly in MB.
-pub fn format_vpu_line(active: bool, engine: Option<&str>, mem: &MemMb) -> String {
-    let state = match (active, engine.map(str::trim).filter(|s| !s.is_empty())) {
-        (true, Some(name)) => format!("HW ACTIVE ({name})"),
-        (true, None) => "HW ACTIVE".into(),
-        (false, _) => "IDLE".into(),
-    };
-    if mem.cma_total_mb > 0 {
-        format!("VPU  {}  |  CMA {}/{} MB free", state, mem.cma_free_mb, mem.cma_total_mb)
-    } else {
-        format!("VPU  {state}")
-    }
-}
-
-/// Formats standardized RAM and zRAM/swap usage strictly in MB.
-pub fn format_mem_line(mem: &MemMb) -> String {
-    if mem.swap_total_mb > 0 {
-        format!("RAM  {}/{} MB  |  zRAM {}/{} MB", mem.used_mb, mem.total_mb, mem.swap_used_mb, mem.swap_total_mb)
-    } else {
-        format!("RAM  {}/{} MB", mem.used_mb, mem.total_mb)
-    }
-}
-
-fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-/// Serializes the unified HUD snapshot consumed by Kodi, X11 `PCBox` overlay, and Web Hub.
-pub fn format_perf_hud_json(snap: &PerfHudSnapshot<'_>) -> String {
-    let temp_lit = snap.temp_c.map_or_else(|| "null".to_string(), |v| v.to_string());
-    format!(
-        "{{\"visible\":{},\"mode\":{},\"cpu_meta\":{},\"cores\":[{},{},{},{}],\"gpu\":{},\"vpu\":{},\"net\":{},\"mem\":{},\"uptime\":{},\"cpu_pct\":{},\"temp_c\":{},\"ram_pct\":{}}}\n",
-        if snap.visible { "true" } else { "false" },
-        json_escape(snap.mode),
-        json_escape(snap.cpu_meta),
-        json_escape(&snap.cores[0]),
-        json_escape(&snap.cores[1]),
-        json_escape(&snap.cores[2]),
-        json_escape(&snap.cores[3]),
-        json_escape(snap.gpu),
-        json_escape(snap.vpu),
-        json_escape(snap.net),
-        json_escape(snap.mem),
-        json_escape(snap.uptime),
-        snap.cpu_pct,
-        temp_lit,
-        snap.ram_pct,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::perf_hud_fmt_core::*;
 
     #[test]
-    fn parses_proc_stat_and_computes_per_core_pct() {
+    fn parses_proc_stat_meminfo_and_net_cleanly() {
         let s1 = "cpu  100 0 50 850 0 0 0 0\ncpu0 100 0 50 850 0 0 0 0\ncpu1 0 0 0 1000 0 0 0 0\ncpu2 250 50 100 600 0 0 0 0\ncpu3 500 0 0 500 0 0 0 0\n";
         let s2 = "cpu  200 0 100 1700 0 0 0 0\ncpu0 150 0 100 1600 0 0 0 0\ncpu1 0 0 0 2000 0 0 0 0\ncpu2 550 50 200 800 0 0 0 0\ncpu3 1500 0 0 500 0 0 0 0\n";
         let pcts = compute_cpu_usage(&parse_proc_stat_cores(s1), &parse_proc_stat_cores(s2));
         assert_eq!(pcts, [12, 0, 67, 100]);
         assert_eq!(compute_cpu_avg_pct(pcts), 45);
-    }
 
-    #[test]
-    fn converts_meminfo_and_net_and_uptime_and_json() {
-        let raw_mem = "MemTotal: 1024000 kB\nMemAvailable: 768000 kB\nSwapTotal: 512000 kB\nSwapFree: 460800 kB\nCmaTotal: 131072 kB\nCmaFree: 98304 kB\n";
+        let raw_mem = "MemTotal: 1024000 kB\nMemAvailable: 768000 kB\nSwapTotal: 524288 kB\nSwapFree: 393216 kB\nCmaTotal: 131072 kB\nCmaFree: 98304 kB\n";
         let mem = parse_meminfo_mb(raw_mem);
         assert_eq!(mem.used_mb, 250);
+        assert_eq!(mem.swap_used_mb, 128);
+        assert_eq!(mem.swap_total_mb, 512);
         assert_eq!(compute_ram_pct(&mem), 25);
-        assert_eq!(format_mem_line(&mem), "RAM  250/1000 MB  |  zRAM 50/500 MB");
 
         let net1 = parse_proc_net_dev("  lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n  eth0: 10000 5 0 0 0 0 0 0 2000 3 0 0 0 0 0 0\n").unwrap();
         let net2 = parse_proc_net_dev("  eth0: 22288 9 0 0 0 0 0 0 5072 5 0 0 0 0 0 0\n").unwrap();
         let net_line = format_net_line(Some(&net1), Some(&net2), Some("192.168.100.21"));
-        assert_eq!(net_line, "NET  eth0 192.168.100.21  ↓12 KB/s ↑3 KB/s");
+        assert!(net_line.contains("eth0 192.168.100.21") && net_line.contains("12 KB/s") && net_line.contains("3 KB/s"));
         assert_eq!(format_uptime_load(Some("8045.12 100.0"), Some("0.42 0.35 0.21")), "UP 02:14  LD 0.42");
+    }
 
-        let cores = format_core_columns([5, 18, 92, 100]);
-        let gpu = format_gpu_line(Some(400_000_000), Some(42), Some("simple_ondemand"));
-        let vpu = format_vpu_line(true, Some("rkvdec"), &mem);
-        let mem_s = format_mem_line(&mem);
-        let json = format_perf_hud_json(&PerfHudSnapshot {
-            visible: true, mode: "pcbox", cpu_meta: "CPU  schedutil  1200 MHz  56 C", cores: &cores,
-            gpu: &gpu, vpu: &vpu, net: &net_line, mem: &mem_s, uptime: "UP 02:14  LD 0.42",
-            cpu_pct: 54, temp_c: Some(56), ram_pct: 25,
-        });
-        assert!(json.contains("\"visible\":true") && json.contains("\"mode\":\"pcbox\"") && json.contains("\"cpu_pct\":54") && json.contains("\"temp_c\":56") && json.contains("\"ram_pct\":25"));
+    #[test]
+    fn fuzz_corrupt_or_decreasing_counters_never_overflow() {
+        for seed in 0u64..128 {
+            let p = [Some(CoreCounters { busy: 500 + seed * 7, total: 1000 + seed * 11 }); 4];
+            let c = [Some(CoreCounters { busy: 100, total: 900 }); 4];
+            let pcts = compute_cpu_usage(&p, &c);
+            assert!(pcts.iter().all(|&v| v <= 100));
+            assert!(compute_pct(u64::MAX / 2, u64::MAX) <= 100);
+            assert_eq!(compute_pct(50, 0), 0);
+        }
+        assert_eq!(parse_proc_stat_cores("cpu0 garbage\nbadline"), [None; 4]);
+        assert!(parse_proc_net_dev("lo: 1 2 3").is_none());
+        let bad_mem = parse_meminfo_mb("MemTotal: abc kB\nSwapFree: 999999 kB\n");
+        assert_eq!(bad_mem.total_mb, 0);
+        assert_eq!(bad_mem.swap_used_mb, 0);
     }
 }

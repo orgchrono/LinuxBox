@@ -50,10 +50,10 @@ When testing on a bench connected through an HDMI capture card (e.g., Blackmagic
 
 ## 3. Opt-In Android Debug Bridge (ADB TCP `:5555` & Pre-Flash)
 
-LinuxBox embeds an opt-in native Rust **ADB TCP multiplexer (`linuxbox-daemon adb-daemon`, port `:5555`)** gated strictly by `/etc/linuxbox/dev-mode.json` (`enabled && adb_enabled`, closed by default). Once enabled via **`linuxbox dev enable --host <IP> --adb`**, Kodi Quick Menu -> Developer Mode, Web Hub `/dev`, or direct box CLI:
+LinuxBox embeds an opt-in native Rust **ADB TCP multiplexer (`linuxbox-daemon adb-daemon`, port `:5555`)** gated strictly by `/etc/linuxbox/dev-mode.json` (`enabled && adb_enabled`, closed by default). Once enabled via **`linuxbox dev enable --host <IP> --adb`**, Kodi Quick Menu -> Developer Mode, `linuxbox-control --tab dev`, or direct box CLI:
 
 ```sh
-# Preferred host CLI workflow (mirrors Kodi Quick Menu & Web Hub /dev):
+# Preferred host CLI workflow (mirrors Kodi Quick Menu & linuxbox-control --tab dev):
 linuxbox dev enable --host <BOX_IP> --kodi-osd --adb
 linuxbox dev status --host <BOX_IP>
 
@@ -65,7 +65,7 @@ adb -s <BOX_IP>:5555 shell "id; uname -a; free -m"
 adb -s <BOX_IP>:5555 exec-out "cat /etc/linuxbox/default-mode"
 adb -s <BOX_IP>:5555 push local.bin /tmp/local.bin
 adb -s <BOX_IP>:5555 pull /tmp/local.bin ./roundtrip.bin
-adb -s <BOX_IP>:5555 forward tcp:18080 tcp:8080   # Web Hub tunnel
+adb -s <BOX_IP>:5555 forward tcp:18080 tcp:8080   # Headless JSON API tunnel
 adb -s <BOX_IP>:5555 forward tcp:18085 tcp:8085   # Kodi JSON-RPC tunnel
 
 # Always close ADB cleanly when finished:

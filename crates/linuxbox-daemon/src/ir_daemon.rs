@@ -157,6 +157,7 @@ fn drain_ready_fds(
         }
         let fd = pollfds[idx].fd;
         let packet_sz = if is_lirc_fd[idx] { ctx.lirc_sz } else { ctx.ev_sz };
+        // SAFETY: `fd` is open and `tmp` is a stack buffer whose bounded length limits `read(2)`.
         let n = unsafe { libc::read(fd, tmp.as_mut_ptr().cast(), read_len_for(packet_sz, tmp.len())) };
         let Ok(n_usize) = usize::try_from(n) else {
             continue;
@@ -248,6 +249,7 @@ fn run_event_loop(state: &mut IrState) -> i32 {
                 } else {
                     2000
                 };
+                // SAFETY: `pollfds` is a valid initialized `libc::pollfd` array of length `nfds`.
                 let rc = unsafe { libc::poll(pollfds.as_mut_ptr(), nfds, poll_ms) };
                 if rc > 0 {
                     drain_ready_fds(state, &pollfds, &is_lirc_fd, &mut ctx);
@@ -265,6 +267,7 @@ fn run_event_loop(state: &mut IrState) -> i32 {
                 }
             }
             for fd in lirc_fds.into_iter().chain(ev_fds) {
+                // SAFETY: `fd` is owned by this poll window and no longer referenced after loop exit.
                 unsafe { libc::close(fd) };
             }
         }

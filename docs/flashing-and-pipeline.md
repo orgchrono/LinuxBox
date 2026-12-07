@@ -106,14 +106,14 @@ Once reachable on Ethernet/Wi-Fi, configuration, skin, daemon, and package updat
 
 Useful variants:
 - `linuxbox deploy --plan --host <BOX_IP>`: dry-run diff showing exact changed files.
-- `linuxbox deploy --host <BOX_IP> --skip-packages --suite all`: fast OTA update preserving all streaming logins (`Disney+`, `Netflix`, `YouTube`) and running mode-aware verification (**33 checks in LinuxTV**, **27 checks in PCBox**).
+- `linuxbox deploy --host <BOX_IP> --skip-packages --suite all`: fast incremental delta OTA update (fast gzip, cached target C toolchain, skipped redundant reloads, parallelized `self-test` verification) preserving all streaming logins (`Disney+`, `Netflix`, `YouTube`).
 - `linuxbox build-daemon --arch <armv7|aarch64|x86_64>`: cross-compile the unified static-musl `linuxbox-daemon` locally via `rustup` + `rust-lld` (zero WSL or Docker).
-- `linuxbox test --host <BOX_IP> --suite all`: verifies LEDs, OpenRC services, and active session runtime (`CMA 128M`, Mali-400 GBM, JSON-RPC `:8085`, Widevine, IR, `/extlinux/extlinux.conf`, or PCBox Xorg/Firefox).
+- `linuxbox test --host <BOX_IP> --suite all`: parallel mode-aware E2E gate verifying LEDs, OpenRC services, `512 MiB` `lz4` zRAM, and active session runtime (`CMA 128M`, Mali-400 GBM, JSON-RPC `:8085`, Widevine, IR, `/extlinux/extlinux.conf`, or PCBox Xorg/C11 Perf HUD/GTK3 `linuxbox-control`).
 
 ---
 
 ## 5. CI/CD & Release Automation
 
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): runs `linuxbox validate`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, all 8 `schemas/*.schema.json` freshness checks (`git diff --exit-code schemas/`), offline Python unit tests (`tests/python/`), `bash -n`, and pure LF enforcement.
-- [`.github/workflows/build-image.yml`](../.github/workflows/build-image.yml): builds and checks images across `linuxbox`, `core`, `libreelec`, and `armbian`.
-- [`.github/workflows/release.yml`](../.github/workflows/release.yml): cross-compiles multi-OS `linuxbox` binaries and produces `releases-manifest.json` on `v*` tags.
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): parallel jobs on Node-24 GitHub Actions (`@v7`) running `linuxbox validate`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -W clippy::pedantic -D warnings` (host + `armv7`), multi-arch static daemon cross-builds, 8 `schemas/*.schema.json` freshness checks, Python (`unittest`, `ruff`, `mypy`, `ty`), `bash -n`, `shellcheck -S warning`, C11 `-Werror` compilation, `jscpd --threshold 0`, and pure LF enforcement.
+- [`.github/workflows/build-image.yml`](../.github/workflows/build-image.yml): builds and checks images across `linuxbox`, `core`, `libreelec`, and `armbian` with parallel `xz -T0`.
+- [`.github/workflows/release.yml`](../.github/workflows/release.yml): cross-compiles multi-OS `linuxbox` binaries, multi-arch static `linuxbox-daemon`, and RK322x `.img.xz` images, emitting `releases-manifest.json` on `v*` tags.

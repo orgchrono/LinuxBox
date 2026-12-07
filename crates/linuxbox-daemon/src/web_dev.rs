@@ -16,23 +16,9 @@ use crate::ir_cli::{
 use crate::web_core::{
     HttpRequest, parse_form_urlencoded, precheck_json_csrf, query_param, status_reason,
 };
-use crate::web_dash::render_screen;
 use crate::web_dev_core::{parse_leds_apply_form, sanitize_log_text, tail_sanitized_lines};
 use crate::web_leds::run_led_ctl;
 use crate::web_proxy::{send_bytes, send_text};
-
-const HTML_DEV: &str = include_str!("../../../assets/web/dev.html");
-
-#[must_use]
-pub fn render_dev_html(cfg: &RuntimeConfig, csrf_token: &str) -> String {
-    render_screen(
-        cfg,
-        HTML_DEV,
-        csrf_token,
-        "__INITIAL_DEV_JSON__",
-        &build_dev_status_value(cfg, false),
-    )
-}
 
 fn send_json(stream: &mut TcpStream, code: u16, body: &Value) {
     let bytes = serde_json::to_vec(body).unwrap_or_else(|_| b"{}".to_vec());
@@ -274,5 +260,5 @@ pub fn handle_post_leds_apply(stream: &mut TcpStream, req: &HttpRequest, csrf: &
     if patch.as_object().is_some_and(|m| !m.is_empty()) {
         let _ = run_led_ctl(led_ctl_bin, &["--apply-json", &patch.to_string()]);
     }
-    send_bytes(stream, 303, "See Other", "text/html; charset=utf-8", None, &[("Location", "/leds")]);
+    send_json(stream, 200, &json!({"ok": true}));
 }

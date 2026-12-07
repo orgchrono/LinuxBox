@@ -208,7 +208,7 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
     assert!(env_txt.contains("LINUXBOX_BOARD_SOC=\"RK3229\""));
     assert!(env_txt.contains("LINUXBOX_HOSTNAME=\"box\""));
     assert!(env_txt.contains("LINUXBOX_BROWSER=\"firefox-esr\""));
-    assert!(env_txt.contains("LINUXBOX_ZRAM_SIZE_MB=\"256\""));
+    assert!(env_txt.contains("LINUXBOX_ZRAM_SIZE_MB=\"512\""));
     assert!(env_txt.contains("LINUXBOX_AUDIO_OUTPUT=\"hdmi\""));
     assert!(env_txt.contains("LINUXBOX_ALSA_HDMI_DEVICE=\"ALSA:default|Default (HDMI 100c0000.i2s0-i2s-hifi i2s-hifi-0)\""));
     assert!(env_txt.contains("LINUXBOX_AUDIO_SAMPLE_RATE=\"48000\""));
@@ -257,8 +257,8 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
 
     let sysctl = plan.render_sysctl_conf();
     assert!(sysctl.contains("vm.oom_kill_allocating_task=0"));
-    assert!(sysctl.contains("vm.swappiness=30"));
-    assert!(sysctl.contains("vm.vfs_cache_pressure=100"));
+    assert!(sysctl.contains("vm.swappiness=80"));
+    assert!(sysctl.contains("vm.vfs_cache_pressure=65"));
     assert!(sysctl.contains("vm.min_free_kbytes=12288"));
 
     let extlinux = plan.render_extlinux_conf("1111-2222", None);

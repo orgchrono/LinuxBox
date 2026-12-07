@@ -379,4 +379,19 @@ mod tests {
         assert!(tx > 15);
         assert_eq!((direction_for_key(KEY_7), click_for_key(KEY_5), pcbox_nav_key(KEY_CHANNELUP)), (Some((-1, -1)), Some(BTN_LEFT_CODE), Some(KEY_PAGEUP)));
     }
+
+    #[test]
+    fn fuzz_arbitrary_sensitivity_and_tick_deltas_remain_bounded() {
+        for &sens in &[f64::NAN, f64::INFINITY, -5.0, 0.0, 0.4, 1.0, 2.5, 100.0] {
+            let mut ph = IrMousePhysics::default();
+            ph.set_sensitivity(sens);
+            ph.on_key(KEY_DOWN, 1, 0, 32, true);
+            for step in 1u64..=30 {
+                let (dx, dy) = ph.tick(step * 16, 32);
+                assert!((-96..=96).contains(&dx) && (-96..=96).contains(&dy));
+            }
+            ph.on_key(KEY_DOWN, 0, 500, 32, true);
+            assert_eq!(ph.tick(516, 32), (0, 0));
+        }
+    }
 }

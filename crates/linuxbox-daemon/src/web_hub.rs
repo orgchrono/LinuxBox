@@ -92,10 +92,10 @@ pub fn run(extra_args: &[String]) -> i32 {
                 thread::spawn(move || handle_client(stream, addr, &st));
             }
             Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(25));
+                crate::common::wait_listener_or_sleep(&listener, 500);
             }
             Err(_) => {
-                thread::sleep(Duration::from_millis(50));
+                thread::sleep(Duration::from_millis(200));
             }
         }
     }

@@ -84,7 +84,7 @@ fn run_udp_loop(port: u16, bridge: &SharedInputBridge) {
         eprintln!("ERR: input-bridge bind {addr} failed");
         return;
     };
-    let _ = sock.set_read_timeout(Some(Duration::from_millis(50)));
+    let _ = sock.set_read_timeout(Some(Duration::from_millis(500)));
     let mut buf = [0u8; 512];
     while !STOP_REQUESTED.load(Ordering::Relaxed) {
         match sock.recv_from(&mut buf) {

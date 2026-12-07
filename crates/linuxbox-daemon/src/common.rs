@@ -320,6 +320,33 @@ fn hex_nibble(n: u8) -> char {
 
 pub use crate::web_core::constant_time_eq as ct_eq;
 
+/// Waits up to `timeout_ms` for `raw_fd` to become readable using `poll(2)`, avoiding busy loops.
+#[cfg(target_os = "linux")]
+pub fn poll_fd_readable(raw_fd: std::os::fd::RawFd, timeout_ms: i32) -> bool {
+    let mut pfd = libc::pollfd {
+        fd: raw_fd,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: `pfd` points to a single valid initialized `libc::pollfd` for the duration of `poll(2)`.
+    unsafe { libc::poll(&raw mut pfd, 1, timeout_ms) > 0 && (pfd.revents & libc::POLLIN) != 0 }
+}
+
+/// Waits up to `timeout_ms` for an incoming connection on `listener`.
+pub fn wait_listener_or_sleep(listener: &std::net::TcpListener, timeout_ms: i32) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd;
+        let _ = poll_fd_readable(listener.as_raw_fd(), timeout_ms);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = listener;
+        let ms = u64::try_from(timeout_ms.max(1)).unwrap_or(100);
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

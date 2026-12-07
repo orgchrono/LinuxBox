@@ -94,8 +94,9 @@ pub fn check_home_ownership(spec: &SelfTestSpec) -> CheckResult {
 pub fn check_kernel_memory(_spec: &SelfTestSpec) -> CheckResult {
     let oom = read_text("/proc/sys/vm/oom_kill_allocating_task").trim().to_string();
     let has_zram = read_text("/proc/swaps").contains("zram");
-    let ok = oom == "0" && has_zram;
-    (ok, format!("oom_kill_allocating_task={oom}, zram_swap={has_zram}"))
+    let zram_lz4 = read_text("/sys/block/zram0/comp_algorithm").contains("[lz4]");
+    let ok = oom == "0" && has_zram && zram_lz4;
+    (ok, format!("oom_kill_allocating_task={oom}, zram_swap={has_zram}, lz4={zram_lz4}"))
 }
 
 pub fn check_openrc_clean(_spec: &SelfTestSpec) -> CheckResult {
