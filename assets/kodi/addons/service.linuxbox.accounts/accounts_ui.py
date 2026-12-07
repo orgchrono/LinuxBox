@@ -34,12 +34,12 @@ def default_hub_url(status: dict[str, Any] | None = None) -> str:
     return f"http://{detect_lan_ip()}:{port}/accounts"
 
 
-def fetch_status(client: dict[str, Any], home_dir: Any) -> dict[str, Any]:
+def fetch_status(client: dict[str, Any], home_dir: Any, no_rpc: bool = True) -> dict[str, Any]:
     """Query native streaming account connection status from linuxbox-daemon."""
-    rc, st, err = client["json"](
-        ["account-hub", "--home", str(home_dir), "--status-json"],
-        timeout=8.0,
-    )
+    cmd = ["account-hub", "--home", str(home_dir), "--status-json"]
+    if no_rpc:
+        cmd.append("--no-rpc")
+    rc, st, err = client["json"](cmd, timeout=8.0)
     if isinstance(st, dict) and "services" in st:
         return st
     return {
@@ -296,3 +296,41 @@ def sync_auth_props(home_win: Any, home_dir: Any, client: dict[str, Any], last_s
         svc = _find_service(st_json, sid)
         set_home_prop(home_win, f"LinuxBoxAuth.{prop}", "1" if (svc and svc.get("connected")) else "")
     return sig
+
+
+def sync_login_qr_props(
+    home_win: Any,
+    home_dir: Any,
+    client: dict[str, Any],
+    hub_url: str,
+    last_qr_key: Any,
+    dialog_active: bool,
+) -> Any:
+    """Extract active device login URLs/codes into LinuxBoxQR.* properties cleanly."""
+    manual_qr = home_win.getProperty("LinuxBoxQR.Kind") == "manual"
+    if dialog_active and not manual_qr:
+        heading = xbmc.getInfoLabel("Control.GetLabel(1)") or ""
+        body = xbmc.getInfoLabel("Control.GetLabel(9)") or ""
+        cur_key = (heading, body, hub_url)
+        if cur_key != last_qr_key:
+            qr_args = [
+                "account-hub", "--home", str(home_dir), "--extract-login",
+                "--heading", heading, "--body", body, "--hub-url", hub_url,
+            ]
+            raw = client["out"](qr_args)
+            parsed = json.loads(raw) if raw and raw != "null" else None
+            if isinstance(parsed, dict) and parsed.get("image_path"):
+                qr_props = (
+                    ("Image", "image_path"), ("Url", "url"), ("Code", "code"),
+                    ("Heading", "heading"), ("Hint", "hint"), ("Kind", "kind"),
+                )
+                for prop, k in qr_props:
+                    set_home_prop(home_win, f"LinuxBoxQR.{prop}", parsed.get(k, ""))
+            else:
+                clear_qr_props(home_win)
+        return cur_key
+    if not dialog_active and last_qr_key is not None and not manual_qr:
+        clear_qr_props(home_win)
+        client["out"](["account-hub", "--clear-qr"], timeout=2.0)
+        return None
+    return last_qr_key

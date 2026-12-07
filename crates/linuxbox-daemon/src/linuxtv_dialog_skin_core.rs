@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Pure Kodi dialog XML patchers and deterministic asset fingerprinting for `skin.linuxbox`.
 
-pub const DIALOG_PATCHER_TAG: &[u8] = b"dialog-patch-v3";
+pub const DIALOG_PATCHER_TAG: &[u8] = b"dialog-patch-v6";
 
 /// Computes a deterministic 64-bit FNV-1a fingerprint across ordered byte slices.
 pub fn fnv1a64_fingerprint(slices: &[&[u8]]) -> u64 {
@@ -122,14 +122,25 @@ pub fn patch_dialog_addon_settings_xml(xml: &str) -> String {
     out
 }
 
-/// Widens `DialogNotification.xml` toast labels and fixes tight 18px line-1 vertical clipping.
+/// Places `DialogNotification.xml` bottom-right (clear of header/ribbon) with clean readable typography.
 pub fn patch_dialog_notification_xml(xml: &str) -> String {
-    xml.replace("<width>640</width>", "<width>760</width>")
-        .replace("<width>450</width>", "<width>570</width>")
-        .replace("<top>40</top>", "<top>28</top>")
-        .replace("<height>18</height>", "<height>42</height>")
+    xml.replace("<top>85</top>", "<top>812</top>\n\t\t\t<height>126</height>")
+        .replace("<right>0</right>", "<right>36</right>")
+        .replace("<width>640</width>", "<width>760</width>")
+        .replace("<height>160</height>", "<height>126</height>")
+        .replace("<left>25</left>", "<left>26</left>")
+        .replace("<top>25</top>", "<top>26</top>")
+        .replace("<width>110</width>", "<width>74</width>")
+        .replace("<height>110</height>", "<height>74</height>")
+        .replace("<aspectratio>stretch</aspectratio>", "<aspectratio>keep</aspectratio>")
+        .replace("<left>150</left>", "<left>116</left>")
+        .replace("<left>151</left>", "<left>116</left>")
+        .replace("<top>40</top>", "<top>24</top>")
+        .replace("<height>18</height>", "<height>34</height>")
         .replace("<font>font37</font>", "<font>font13</font>")
-        .replace("<top>68</top>", "<top>76</top>")
+        .replace("<top>68</top>", "<top>60</top>")
+        .replace("<height>60</height>", "<height>42</height>")
+        .replace("<width>450</width>", "<width>604</width>")
         .replace("<font>font27_narrow</font>", "<font>font12</font>")
 }
 
@@ -182,9 +193,14 @@ mod tests {
         assert!(!da1.contains("Animation_DialogPopup") && da1.contains("<depth>DepthDialog</depth>") && da1.matches("id=\"9940\"").count() == 1);
         assert_eq!(da1, patch_dialog_addon_settings_xml(&da1));
 
-        let dn = "<control type=\"group\"><width>640</width><control type=\"fadelabel\" id=\"401\"><top>40</top><width>450</width><height>18</height><font>font37</font></control><control type=\"fadelabel\" id=\"402\"><top>68</top><width>450</width><font>font27_narrow</font></control></control>";
+        let dn = concat!(
+            "<control type=\"group\"><top>85</top><right>0</right><width>640</width><height>160</height>",
+            "<control type=\"image\" id=\"400\"><left>25</left><top>25</top><width>110</width><height>110</height><aspectratio>stretch</aspectratio></control>",
+            "<control type=\"fadelabel\" id=\"401\"><left>150</left><top>40</top><width>450</width><height>18</height><font>font37</font></control>",
+            "<control type=\"fadelabel\" id=\"402\"><left>151</left><top>68</top><width>450</width><height>60</height><font>font27_narrow</font></control></control>",
+        );
         let dn1 = patch_dialog_notification_xml(dn);
-        assert!(dn1.contains("<width>760</width>") && dn1.contains("<width>570</width>") && dn1.contains("<height>42</height>") && dn1.contains("<font>font13</font>") && dn1.contains("<font>font12</font>"));
+        assert!(dn1.contains("<top>812</top>\n\t\t\t<height>126</height>") && dn1.contains("<right>36</right>") && dn1.contains("<width>760</width>") && dn1.contains("<height>126</height>") && dn1.contains("<width>604</width>") && dn1.contains("<font>font13</font>") && dn1.contains("<font>font12</font>"));
         assert_eq!(dn1, patch_dialog_notification_xml(&dn1));
 
         assert_eq!(fnv1a64_fingerprint(&[b"abc", b"123"]), fnv1a64_fingerprint(&[b"abc", b"123"]));

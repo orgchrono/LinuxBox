@@ -13,7 +13,10 @@ use crate::linuxtv_xml_core::{
     patch_netflix_credentials_py, patch_slyguy_player_py, patch_slyguy_plugin_py,
     patch_slyguy_proxy_py, patch_youtube_settings_xml,
 };
-use crate::linuxtv_youtube_core::{patch_youtube_strings_po, patch_youtube_yt_login_py};
+use crate::linuxtv_youtube_core::{
+    patch_youtube_data_client_py, patch_youtube_login_client_py, patch_youtube_provider_py,
+    patch_youtube_strings_po, patch_youtube_yt_login_py,
+};
 
 const KODI_DB_BIN: &str = "/usr/local/bin/linuxbox-kodi-db";
 
@@ -64,6 +67,20 @@ pub(crate) fn sync_netflix_all(home_dir: &Path) -> &'static str {
     sync_addon_xml_settings(&settings_p, "<settings version=\"2\">", &pairs, true)
 }
 
+type PyPatcher = fn(&str) -> Option<String>;
+
+fn patch_py_files(base: &Path, items: &[(&str, PyPatcher)]) -> (u8, u8) {
+    let (mut patched, mut kept) = (0u8, 0u8);
+    for &(rel, patcher) in items {
+        let p = base.join(rel);
+        let Ok(raw) = fs::read_to_string(&p) else { continue };
+        if let Some(next) = patcher(&raw) {
+            if atomic_write_file(&p, next.as_bytes(), 0o644).is_ok() { patched += 1; }
+        } else { kept += 1; }
+    }
+    (patched, kept)
+}
+
 pub(crate) fn sync_youtube_all(home_dir: &Path) -> &'static str {
     let settings_p = home_dir.join(".kodi/userdata/addon_data/plugin.video.youtube/settings.xml");
     let mut res = "absent";
@@ -72,12 +89,13 @@ pub(crate) fn sync_youtube_all(home_dir: &Path) -> &'static str {
         res = if !changed { "kept" } else if atomic_write_file(&settings_p, patched.as_bytes(), 0o644).is_ok() { "patched" } else { "err" };
     }
     let yt_addon = home_dir.join(".kodi/addons/plugin.video.youtube/resources");
-    let login_p = yt_addon.join("lib/youtube_plugin/youtube/helper/yt_login.py");
-    if let Ok(raw) = fs::read_to_string(&login_p) && let Some(next) = patch_youtube_yt_login_py(&raw)
-        && atomic_write_file(&login_p, next.as_bytes(), 0o644).is_ok() && res != "err"
-    {
-        res = "patched";
-    }
+    let (patched_py, _) = patch_py_files(&yt_addon, &[
+        ("lib/youtube_plugin/youtube/helper/yt_login.py", patch_youtube_yt_login_py),
+        ("lib/youtube_plugin/youtube/client/login_client.py", patch_youtube_login_client_py),
+        ("lib/youtube_plugin/youtube/client/data_client.py", patch_youtube_data_client_py),
+        ("lib/youtube_plugin/youtube/provider.py", patch_youtube_provider_py),
+    ]);
+    if patched_py > 0 && res != "err" { res = "patched"; }
     for lang in ["pt_br", "es_es", "en_us"] {
         let po_p = yt_addon.join(format!("language/resource.language.{lang}/strings.po"));
         if let Ok(raw) = fs::read_to_string(&po_p) && let Some(next) = patch_youtube_strings_po(&raw, lang) {
@@ -105,36 +123,15 @@ pub(crate) fn sync_amazon_all(home_dir: &Path) -> &'static str {
 }
 
 pub(crate) fn sync_slyguy_perf_patches(home_dir: &Path) -> &'static str {
-    let mut patched = 0u8;
-    let mut kept = 0u8;
-    for (rel, patcher) in [
-        (
-            ".kodi/addons/script.module.slyguy/resources/lib/proxy.py",
-            patch_slyguy_proxy_py as fn(&str) -> Option<String>,
-        ),
-        (
-            ".kodi/addons/slyguy.disney.plus/resources/lib/api.py",
-            patch_disney_api_py as fn(&str) -> Option<String>,
-        ),
-        (
-            ".kodi/addons/script.module.slyguy/resources/modules/slyguy/plugin.py",
-            patch_slyguy_plugin_py as fn(&str) -> Option<String>,
-        ),
-        (
-            ".kodi/addons/script.module.slyguy/resources/lib/player.py",
-            patch_slyguy_player_py as fn(&str) -> Option<String>,
-        ),
-    ] {
-        let p = home_dir.join(rel);
-        let Ok(raw) = fs::read_to_string(&p) else { continue };
-        if let Some(next) = patcher(&raw) {
-            if atomic_write_file(&p, next.as_bytes(), 0o644).is_ok() {
-                patched += 1;
-            }
-        } else {
-            kept += 1;
-        }
-    }
+    let (patched, kept) = patch_py_files(
+        home_dir,
+        &[
+            (".kodi/addons/script.module.slyguy/resources/lib/proxy.py", patch_slyguy_proxy_py),
+            (".kodi/addons/slyguy.disney.plus/resources/lib/api.py", patch_disney_api_py),
+            (".kodi/addons/script.module.slyguy/resources/modules/slyguy/plugin.py", patch_slyguy_plugin_py),
+            (".kodi/addons/script.module.slyguy/resources/lib/player.py", patch_slyguy_player_py),
+        ],
+    );
     if patched > 0 { "patched" } else if kept > 0 { "kept" } else { "absent" }
 }
 

@@ -42,6 +42,13 @@
       "items": {
         "$ref": "#/definitions/StreamingPlatformSpec"
       }
+    },
+    "themes": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ThemeSpec"
+      }
     }
   },
   "definitions": {
@@ -572,6 +579,7 @@
         "open_url_bin",
         "out_relpath",
         "perf_hud_flag",
+        "perf_hud_img_prefix",
         "perf_hud_json",
         "perf_hud_mode",
         "perf_hud_pid",
@@ -587,6 +595,7 @@
         "stage_relpath",
         "standby_hold_file",
         "state_relpath",
+        "theme_json",
         "web_hub_bin",
         "wvcompat_so",
         "xinitrc_file"
@@ -715,6 +724,9 @@
         "perf_hud_flag": {
           "type": "string"
         },
+        "perf_hud_img_prefix": {
+          "type": "string"
+        },
         "perf_hud_json": {
           "type": "string"
         },
@@ -758,6 +770,9 @@
           "type": "string"
         },
         "state_relpath": {
+          "type": "string"
+        },
+        "theme_json": {
           "type": "string"
         },
         "web_hub_bin": {
@@ -937,6 +952,77 @@
           "type": "string"
         },
         "open_builtin": {
+          "type": "string"
+        }
+      }
+    },
+    "ThemeSpec": {
+      "type": "object",
+      "required": [
+        "accent",
+        "amber",
+        "bg",
+        "border",
+        "e16_theme",
+        "fg",
+        "id",
+        "kodi_colors",
+        "muted",
+        "name",
+        "panel",
+        "red",
+        "secondary",
+        "surface",
+        "surface_focus",
+        "track"
+      ],
+      "properties": {
+        "accent": {
+          "type": "string"
+        },
+        "amber": {
+          "type": "string"
+        },
+        "bg": {
+          "type": "string"
+        },
+        "border": {
+          "type": "string"
+        },
+        "e16_theme": {
+          "type": "string"
+        },
+        "fg": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kodi_colors": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "red": {
+          "type": "string"
+        },
+        "secondary": {
+          "type": "string"
+        },
+        "surface": {
+          "type": "string"
+        },
+        "surface_focus": {
+          "type": "string"
+        },
+        "track": {
           "type": "string"
         }
       }

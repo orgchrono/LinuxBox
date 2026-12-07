@@ -65,7 +65,7 @@
 				<left>12</left>
 				<top>324</top>
 				<width>408</width>
-				<height>34</height>
+				<height>48</height>
 				<font>font10</font>
 				<textcolor>grey</textcolor>
 				<align>center</align>
@@ -73,9 +73,9 @@
 			</control>
 			<control type="textbox">
 				<left>16</left>
-				<top>364</top>
+				<top>376</top>
 				<width>400</width>
-				<height>76</height>
+				<height>68</height>
 				<font>font10</font>
 				<textcolor>button_focus</textcolor>
 				<align>center</align>

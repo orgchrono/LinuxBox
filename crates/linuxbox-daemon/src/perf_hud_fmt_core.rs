@@ -169,7 +169,7 @@ pub fn format_perf_hud_json(snap: &PerfHudSnapshot<'_>) -> String {
     let zram_pct = compute_pct(snap.zram_used_mb, snap.zram_total_mb);
     let disk_pct = compute_pct(snap.disk_used_mb, snap.disk_total_mb);
     format!(
-        "{{\"visible\":{},\"mode\":{},\"hud_mode\":{},\"cpu_meta\":{},\"cores\":[{},{},{},{}],\"core_pcts\":[{},{},{},{}],\"gpu\":{},\"vpu\":{},\"net\":{},\"mem\":{},\"uptime\":{},\"cpu_pct\":{},\"cpu_mhz\":{},\"temp_c\":{},\"ram_pct\":{},\"ram_used_mb\":{},\"ram_total_mb\":{},\"zram_pct\":{},\"zram_used_mb\":{},\"zram_total_mb\":{},\"cma_free_mb\":{},\"cma_total_mb\":{},\"gpu_mhz\":{},\"gpu_pct\":{},\"vpu_active\":{},\"disk_pct\":{},\"disk_used_mb\":{},\"disk_total_mb\":{},\"net_iface\":{},\"net_ip\":{},\"net_rx_kbs\":{},\"net_tx_kbs\":{}}}\n",
+        "{{\"visible\":{},\"mode\":{},\"hud_mode\":{},\"cpu_meta\":{},\"cores\":[{},{},{},{}],\"core_pcts\":[{},{},{},{}],\"gpu\":{},\"vpu\":{},\"net\":{},\"mem\":{},\"uptime\":{},\"cpu_pct\":{},\"cpu_mhz\":{},\"temp_c\":{},\"ram_pct\":{},\"ram_used_mb\":{},\"ram_total_mb\":{},\"zram_pct\":{},\"zram_used_mb\":{},\"zram_compr_mb\":{},\"zram_total_mb\":{},\"cma_free_mb\":{},\"cma_total_mb\":{},\"gpu_mhz\":{},\"gpu_pct\":{},\"vpu_active\":{},\"disk_pct\":{},\"disk_used_mb\":{},\"disk_total_mb\":{},\"net_iface\":{},\"net_ip\":{},\"net_rx_kbs\":{},\"net_tx_kbs\":{},\"img_path\":{}}}\n",
         snap.visible,
         json_escape(snap.mode),
         json_escape(snap.hud_mode),
@@ -195,6 +195,7 @@ pub fn format_perf_hud_json(snap: &PerfHudSnapshot<'_>) -> String {
         snap.ram_total_mb,
         zram_pct,
         snap.zram_used_mb,
+        snap.zram_compr_mb,
         snap.zram_total_mb,
         snap.cma_free_mb,
         snap.cma_total_mb,
@@ -208,6 +209,7 @@ pub fn format_perf_hud_json(snap: &PerfHudSnapshot<'_>) -> String {
         json_escape(snap.net_ip),
         snap.net_rx_kbs,
         snap.net_tx_kbs,
+        json_escape(snap.img_path),
     )
 }
 
@@ -258,6 +260,7 @@ mod tests {
             ram_used_mb: 250,
             ram_total_mb: 1000,
             zram_used_mb: 128,
+            zram_compr_mb: 42,
             zram_total_mb: 512,
             cma_free_mb: 96,
             cma_total_mb: 128,
@@ -270,7 +273,10 @@ mod tests {
             net_ip: "192.168.1.10",
             net_rx_kbs: 12,
             net_tx_kbs: 3,
+            img_path: "/run/linuxbox-perf-hud-0.png",
         });
+        assert!(raw.contains("\"zram_compr_mb\":42"));
+        assert!(raw.contains("\"img_path\":\"/run/linuxbox-perf-hud-0.png\""));
         assert!(raw.contains("\"hud_mode\":\"desktop\""));
         assert!(raw.contains("\"core_pcts\":[5,18,92,100]"));
         assert!(raw.contains("\"zram_pct\":25"));

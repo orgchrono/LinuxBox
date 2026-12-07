@@ -15,10 +15,9 @@ from typing import Any
 
 import xbmc
 import xbmcgui
-from accounts_ui import sync_auth_props
+from accounts_ui import sync_auth_props, sync_login_qr_props
 from bridge_common import (
     clear_perf_props,
-    clear_qr_props,
     create_daemon_client,
     create_kodi_rpc,
     detect_lan_ip,
@@ -160,7 +159,7 @@ class _LinuxBoxMonitor(xbmc.Monitor):
 def main() -> None:
     """Run main Kodi service event loop using SSOT paths and network ports."""
     consts = load_constants()
-    net_cfg, paths_cfg, ir_cfg = consts.get("network") or {}, consts.get("paths") or {}, consts.get("ir") or {}
+    net_cfg, paths_cfg = consts.get("network") or {}, consts.get("paths") or {}
     hub_port = int(net_cfg.get("web_hub_port") or 8080)
     kodi_rpc_port = int(net_cfg.get("kodi_jsonrpc_port") or 8085)
     proxy_port = int(net_cfg.get("slyguy_proxy_port") or 8095)
@@ -171,7 +170,6 @@ def main() -> None:
     ipc_dir = Path(paths_cfg.get("kodi_ipc_dir") or ipc_default)
     action_file = Path(paths_cfg.get("kodi_action_file") or str(ipc_dir / "action.json"))
     activity_file = ipc_dir / "activity"
-    active_poll_sec = max(0.1, float(ir_cfg.get("kodi_ipc_poll_ms") or 350) / 1000.0)
     with contextlib.suppress(OSError):
         ipc_dir.mkdir(parents=True, exist_ok=True)
 
@@ -196,6 +194,7 @@ def main() -> None:
         "last_perf_sig": None,
         "last_disp_sig": None,
         "last_auth_sig": None,
+        "last_auth_check": 0.0,
         "last_activity": None,
         "prewarm_started": False,
     }
@@ -214,7 +213,9 @@ def main() -> None:
                 target=_refresh_hub_qr_bg, args=(client, home_win, hub_port, qr_state), daemon=True
             ).start()
         state["last_disp_sig"] = _sync_display_props(home_win, display_json, state["last_disp_sig"])
-        state["last_auth_sig"] = sync_auth_props(home_win, home_dir, client, state["last_auth_sig"])
+        if now - float(state["last_auth_check"]) >= 3.0:
+            state["last_auth_check"] = now
+            state["last_auth_sig"] = sync_auth_props(home_win, home_dir, client, state["last_auth_sig"])
 
         perf_flag = os.path.exists(perf_flag_path)
         try:
@@ -240,32 +241,9 @@ def main() -> None:
         try:
             busy_cond = "Window.IsActive(progressdialog) | Window.IsActive(okdialog) | Window.IsActive(yesnodialog)"
             dialog_active = xbmc.getCondVisibility(busy_cond)
-            manual_qr = home_win.getProperty("LinuxBoxQR.Kind") == "manual"
-            if dialog_active and not manual_qr:
-                heading = xbmc.getInfoLabel("Control.GetLabel(1)") or ""
-                body = xbmc.getInfoLabel("Control.GetLabel(9)") or ""
-                cur_key = (heading, body, state["last_hub_url"])
-                if cur_key != state["last_qr_key"]:
-                    state["last_qr_key"] = cur_key
-                    qr_args = [
-                        "account-hub", "--home", str(home_dir), "--extract-login",
-                        "--heading", heading, "--body", body, "--hub-url", state["last_hub_url"],
-                    ]
-                    raw = client["out"](qr_args)
-                    parsed = json.loads(raw) if raw and raw != "null" else None
-                    if isinstance(parsed, dict) and parsed.get("image_path"):
-                        qr_props = (
-                            ("Image", "image_path"), ("Url", "url"), ("Code", "code"),
-                            ("Heading", "heading"), ("Hint", "hint"), ("Kind", "kind"),
-                        )
-                        for prop, k in qr_props:
-                            set_home_prop(home_win, f"LinuxBoxQR.{prop}", parsed.get(k, ""))
-                    else:
-                        clear_qr_props(home_win)
-            elif not dialog_active and state["last_qr_key"] is not None and not manual_qr:
-                clear_qr_props(home_win)
-                client["out"](["account-hub", "--clear-qr"], timeout=2.0)
-                state["last_qr_key"] = None
+            state["last_qr_key"] = sync_login_qr_props(
+                home_win, home_dir, client, qr_state.last_hub_url, state["last_qr_key"], dialog_active
+            )
         except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
             xbmc.log(f"[service.linuxbox.accounts] QR monitor error: {exc}", xbmc.LOGWARNING)
 
@@ -337,9 +315,9 @@ def main() -> None:
                 state["last_activity"] = cur_act
         except OSError:
             pass
-        idle_sec = max(0.35, min(active_poll_sec, 0.50))
-        urgent = perf_flag or dialog_active or kb_active
-        sleep_sec = 0.25 if busy_starting else (active_poll_sec if urgent else idle_sec)
+        idle_sec = 1.0
+        urgent = dialog_active or kb_active
+        sleep_sec = 0.35 if (busy_starting or urgent) else (0.85 if perf_flag else idle_sec)
         if monitor.waitForAbort(sleep_sec):
             break
     with contextlib.suppress(OSError):

@@ -4,32 +4,30 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
-import shutil
 import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
-import xbmc
 import xbmcgui
 from accounts_ui import default_hub_url, fetch_status
 from bridge_common import (
     clean_user_error,
-    clear_perf_props,
     create_daemon_client,
     create_i18n,
     daemon_bin_path,
     detect_lan_ip,
     load_constants,
-    load_json,
     parse_json_object,
     root_cmd,
     run_root_json,
     run_root_text,
     ssot_paths,
-    sync_perf_props,
 )
+from display_ui import run_display_menu as run_display_menu
+from display_ui import run_mode_switch as run_mode_switch
+from display_ui import run_perf_hud_toggle as run_perf_hud_toggle
+from display_ui import run_player_menu as run_player_menu
 
 
 def _ir_cmd(*args: str) -> list[str]:
@@ -38,14 +36,6 @@ def _ir_cmd(*args: str) -> list[str]:
 
 def _hw_cmd(*args: str) -> list[str]:
     return [daemon_bin_path(), "hw-probe", *args]
-
-
-def _daemon_json(args: list[str], timeout: float = 5.0) -> tuple[int, dict[str, Any]]:
-    bin_p = daemon_bin_path()
-    if not os.path.isfile(bin_p):
-        return 1, {}
-    rc, parsed, _ = run_root_json([bin_p, *args], timeout=timeout)
-    return rc, parsed
 
 
 def _cleanup_learning_lock() -> None:
@@ -256,95 +246,3 @@ def run_dev_mode(home_dir: Any) -> None:
             run_root_json(_hw_cmd("--export-board", b_out), timeout=8.0)
             run_root_json(_hw_cmd("--export-remote", r_out), timeout=6.0)
             dlg.ok(title, f"Exported:\n{b_out}\n{r_out}\n\nWeb Hub: {hub_url}")
-
-
-def run_mode_switch(target: str) -> None:
-    """Switch active foreground session between LinuxTV and PCBox."""
-    mode = "pcbox" if target in ("pcbox", "desktop") else "linuxtv"
-    mode_bin = str(ssot_paths().get("mode_switch_bin") or "/usr/local/bin/mode-switch")
-    sudo_bin = shutil.which("sudo") or "/usr/bin/sudo"
-    subprocess.Popen([sudo_bin, "-n", mode_bin, mode])
-
-
-def run_perf_hud_toggle() -> None:
-    """Toggle real-time performance HUD overlay in Kodi immediately (< 100 ms)."""
-    t = create_i18n()
-    paths = ssot_paths()
-    rc, res = _daemon_json(["perf-hud", "toggle"], timeout=3.0)
-    perf_flag = str(paths.get("perf_hud_flag") or "/run/linuxbox-perf-hud.on")
-    perf_json = str(paths.get("perf_hud_json") or "/run/linuxbox-perf-hud.json")
-    enabled = bool(res.get("enabled", False)) if rc == 0 else os.path.exists(perf_flag)
-    home_win = xbmcgui.Window(10000)
-    if enabled:
-        sync_perf_props(home_win, load_json(perf_json) or {"visible": True})
-    else:
-        clear_perf_props(home_win)
-    msg = t("accounts", "perf_hud_on" if enabled else "perf_hud_off")
-    xbmcgui.Dialog().notification("LinuxBox", msg, xbmcgui.NOTIFICATION_INFO, 1800)
-
-
-def run_display_menu() -> None:
-    """Interactive dialog for blue-light filter, night dimmer, brightness, and contrast."""
-    t = create_i18n()
-    dlg = xbmcgui.Dialog()
-    _, st = _daemon_json(["display-ctl", "status"], timeout=3.0)
-    cur_b, cur_c = int(st.get("brightness", 50) or 50), int(st.get("contrast", 50) or 50)
-    cur_nm, cur_dim = str(st.get("night_mode", "off") or "off"), int(st.get("dim_pct", 0) or 0)
-
-    while True:
-        opts = [
-            t("accounts", "display_night_row", mode=("OFF" if cur_nm == "off" else cur_nm.upper())),
-            t("accounts", "display_dim_row", val=cur_dim), t("accounts", "display_brightness", val=cur_b),
-            t("accounts", "display_contrast", val=cur_c), t("accounts", "display_osd"), t("accounts", "display_reset"),
-        ]
-        idx = dlg.select(t("accounts", "display_title"), opts)
-        if idx < 0:
-            break
-        def_tag = t("accounts", "display_default_tag")
-        if idx == 0:
-            night_opts = [t("accounts", k) for k in ("display_night_off", "display_night_warm", "display_night_night")]
-            c = dlg.select(t("accounts", "display_night_title"), night_opts)
-            if c >= 0:
-                _daemon_json(["display-ctl", "set", "--night-mode", ["off", "warm", "night"][c]])
-        elif idx == 1:
-            dim_keys = ("display_dim_off", "display_dim_soft", "display_dim_cinema", "display_dim_dark")
-            c = dlg.select(t("accounts", "display_dim_title"), [t("accounts", k) for k in dim_keys])
-            if c >= 0:
-                _daemon_json(["display-ctl", "set", "--dim-pct", str([0, 15, 30, 45][c])])
-        elif idx == 2:
-            c = dlg.select(t("accounts", "display_bright_title"), ["35%", f"50% ({def_tag})", "65%", "80%"])
-            if c >= 0:
-                _daemon_json(["display-ctl", "set", "--brightness", str([35, 50, 65, 80][c])])
-        elif idx == 3:
-            c = dlg.select(t("accounts", "display_contrast_title"), ["40%", f"50% ({def_tag})", "60%", "70%"])
-            if c >= 0:
-                _daemon_json(["display-ctl", "set", "--contrast", str([40, 50, 60, 70][c])])
-        elif idx == 4:
-            xbmc.executebuiltin("ActivateWindow(osdvideosettings)")
-            break
-        elif idx == 5:
-            cur_b, cur_c, cur_nm, cur_dim = 50, 50, "off", 0
-            _daemon_json(["display-ctl", "reset"])
-
-
-def run_player_menu() -> None:
-    """In-player 3-line Menu quick actions: Audio, Subtitles, Aspect Ratio, Display, OSD, Perf HUD."""
-    t = create_i18n()
-    dlg = xbmcgui.Dialog()
-    disp_lbl = xbmc.getLocalizedString(32099) or t("accounts", "display_title")
-    perf_lbl = xbmc.getLocalizedString(32100) or "Performance HUD (Dev)"
-    idx = dlg.select(t("accounts", "player_title"), [
-        t("accounts", "player_audio"), t("accounts", "player_subs"), t("accounts", "player_aspect"),
-        disp_lbl, t("accounts", "player_osd"), perf_lbl,
-    ])
-    def _toggle_aspect() -> None:
-        xbmc.executebuiltin("Action(AspectRatio)")
-        dlg.notification("LinuxBox", t("accounts", "player_aspect_set"), xbmcgui.NOTIFICATION_INFO, 1400)
-
-    actions = [
-        lambda: xbmc.executebuiltin("ActivateWindow(osdaudiosettings)"),
-        lambda: xbmc.executebuiltin("ActivateWindow(osdsubtitlesettings)"),
-        _toggle_aspect, run_display_menu, lambda: xbmc.executebuiltin("ActivateWindow(videoosd)"), run_perf_hud_toggle,
-    ]
-    if 0 <= idx < len(actions):
-        actions[idx]()

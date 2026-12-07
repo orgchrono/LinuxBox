@@ -127,6 +127,7 @@ start() {
         TZ=UTC touch -t 197001010000.01 /etc/fstab 2>/dev/null || true
     fi
 
+    [ -w /sys/module/zswap/parameters/enabled ] && echo N > /sys/module/zswap/parameters/enabled 2>/dev/null || true
     ZRAM_MB="${LINUXBOX_ZRAM_SIZE_MB:-512}"
     ZRAM_ALGO="${LINUXBOX_ZRAM_ALGO:-lz4}"
     ZRAM_BYTES=$((ZRAM_MB * 1024 * 1024))
@@ -154,12 +155,14 @@ start() {
         mkswap -L linuxbox_zram0 /dev/zram0 >/dev/null 2>&1 && swapon -p 32767 /dev/zram0 2>/dev/null || true
     fi
 
-    sysctl -w vm.swappiness="${LINUXBOX_SWAPPINESS:-80}" >/dev/null 2>&1 || true
+    sysctl -w vm.swappiness="${LINUXBOX_SWAPPINESS:-100}" >/dev/null 2>&1 || true
     sysctl -w vm.page-cluster=0 >/dev/null 2>&1 || true
     sysctl -w vm.vfs_cache_pressure=65 >/dev/null 2>&1 || true
     sysctl -w vm.dirty_background_ratio=5 >/dev/null 2>&1 || true
     sysctl -w vm.dirty_ratio=15 >/dev/null 2>&1 || true
     sysctl -w vm.min_free_kbytes=12288 >/dev/null 2>&1 || true
+    sysctl -w vm.watermark_boost_factor=0 >/dev/null 2>&1 || true
+    sysctl -w vm.watermark_scale_factor=125 >/dev/null 2>&1 || true
     sysctl -w vm.oom_kill_allocating_task=0 >/dev/null 2>&1 || true
     sysctl -w net.ipv4.tcp_fastopen=3 >/dev/null 2>&1 || true
     sysctl -w net.core.rmem_max=4194304 >/dev/null 2>&1 || true

@@ -139,3 +139,24 @@ fn ssot_defaults_and_privilege_scripts_never_hardcode_default_password_or_nopass
         );
     }
 }
+
+#[test]
+fn skin_and_splash_respect_ssot_layout_and_monotonic_contracts() {
+    let root = repo_root();
+    let wall = fs::read_to_string(root.join("assets/kodi/skin/view_500_wall.xml")).unwrap();
+    assert!(!wall.contains("fallback=\"DefaultVideo.png\""), "View_500_Wall cards must use calm dark-slate fallback");
+    assert!(!wall.contains("<width>330</width>\n\t\t\t\t<height>185</height>"), "Parent card must not render giant white arrow");
+    assert!(wall.contains("<top>108</top>") && wall.contains("<height>88</height>") && wall.contains("<top>216</top>"));
+
+    let vars = fs::read_to_string(root.join("assets/kodi/skin/card_thumb_var.xml")).unwrap();
+    let badge_sec = vars.split("name=\"LinuxBoxHeroBadgeVar\"").nth(1).unwrap_or("");
+    assert!(!badge_sec.contains("Container.NumItems"), "LinuxBoxHeroBadgeVar must not duplicate TopBar item count");
+    assert!(vars.contains("LinuxBoxSectionIconVar"), "Variables must expose section icons for Wall tiles");
+
+    let hud_xml = fs::read_to_string(root.join("assets/kodi/skin/includes_perf_hud.xml")).unwrap();
+    assert!(hud_xml.contains("LinuxBoxPerf.Img") && !hud_xml.contains("System.FPS"));
+
+    let splash = fs::read_to_string(root.join("assets/c/linuxbox-splash.c")).unwrap();
+    assert!(!splash.contains("span * 2 - phase"), "Splash progress bar must never reverse direction");
+    assert!(splash.contains("load_or_init_splash_t0_ms"));
+}

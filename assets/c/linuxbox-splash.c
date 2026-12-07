@@ -24,11 +24,12 @@ typedef struct {
     int fd; uint8_t *map; size_t map_len;
     struct fb_var_screeninfo vi; struct fb_fix_screeninfo fi;
     uint8_t sp_edge[SPIN_S][SPIN_S], sp_ang[SPIN_S][SPIN_S];
-    uint32_t cbg, trk, pill, sp_lut[184], card[CARD_W * CARD_H];
+    uint32_t cbg, trk, pill, pill_hi, sp_lut[184], card[CARD_W * CARD_H];
     uint32_t *bg_row32;
     size_t bg_row_bytes;
     uint32_t bg;
-    int ox, oy;
+    int ox, oy, max_fill;
+    uint64_t t0_ms;
 } FbCtx;
 static FbCtx g_fb;
 
@@ -51,6 +52,7 @@ static void init_card(FbCtx *ctx, const char *label) {
     ctx->cbg = pack_px(&ctx->vi, 12, 18, 30);
     ctx->trk = pack_px(&ctx->vi, 24, 34, 54);
     ctx->pill = pack_px(&ctx->vi, 34, 211, 153);
+    ctx->pill_hi = pack_px(&ctx->vi, 125, 249, 210);
     uint32_t bdr = pack_px(&ctx->vi, 28, 49, 76), txt = pack_px(&ctx->vi, 241, 245, 249);
     for (int d = 0; d < 184; d++) {
         uint8_t a = (uint8_t)(((184 - d) * 255) / 184);
@@ -156,7 +158,7 @@ static void blit_rect(const FbCtx *ctx, int rx, int ry, int rw, int rh) {
     }
 }
 
-static void render_fb_frame(FbCtx *ctx, uint32_t frame, int kd_gfx) {
+static void render_fb_frame(FbCtx *ctx, uint32_t frame, int kd_gfx, int force_full) {
     int sp_x0 = (CARD_W - SPIN_S) / 2, bx0 = (CARD_W - BAR_W) / 2;
     uint8_t head = (uint8_t)((frame * 8u) & 255u);
     uint32_t sp_trk = mix_px(&ctx->vi, 12, 18, 30, 26, 40, 64, 220);
@@ -175,22 +177,39 @@ static void render_fb_frame(FbCtx *ctx, uint32_t frame, int kd_gfx) {
             }
         }
     }
-    int span = BAR_W - 72, phase = (int)((frame * 9u) % (uint32_t)(span * 2)), pos = phase <= span ? phase : span * 2 - phase;
+    uint64_t now_ms = now_ns() / 1000000ULL;
+    uint64_t elapsed = (now_ms >= ctx->t0_ms) ? (now_ms - ctx->t0_ms) : 0ULL;
+    int cap = force_full ? BAR_W : (BAR_W * 92) / 100;
+    int fill_w = force_full ? BAR_W : (int)(((uint64_t)BAR_W * 92ULL * elapsed) / ((elapsed + 3800ULL) * 100ULL));
+    if (fill_w < 12) fill_w = 12;
+    if (fill_w > cap) fill_w = cap;
+    if (fill_w < ctx->max_fill) fill_w = ctx->max_fill;
+    else ctx->max_fill = fill_w;
+    int sheen_x = (int)((frame * 8u) % (uint32_t)(BAR_W + 72)) - 36;
     for (int y = 0; y < BAR_H; y++) {
         uint32_t *row = &ctx->card[(BAR_Y + y) * CARD_W + bx0];
-        for (int x = 0; x < BAR_W; x++) row[x] = (x >= pos && x < pos + 72) ? ctx->pill : ctx->trk;
+        for (int x = 0; x < BAR_W; x++) {
+            row[x] = (x < fill_w) ? ((!force_full && x >= sheen_x && x < sheen_x + 36) ? ctx->pill_hi : ctx->pill) : ctx->trk;
+        }
     }
     int full_bg = (frame == 0u || frame == 2u || frame == 5u || frame == 10u || (!kd_gfx && (frame % 15u) == 0u));
     if (full_bg) fill_fb_bg(ctx);
-    if (full_bg || frame <= 8u) blit_rect(ctx, 0, 0, CARD_W, CARD_H);
+    if (full_bg || force_full || frame <= 8u) blit_rect(ctx, 0, 0, CARD_W, CARD_H);
     else { blit_rect(ctx, sp_x0, SPIN_Y, SPIN_S, SPIN_S); blit_rect(ctx, bx0, BAR_Y, BAR_W, BAR_H); }
 }
 
-static void render_tty_frame(int tty_fd, const char *label, uint32_t frame) {
+static void render_tty_frame(int tty_fd, const char *label, uint32_t frame, uint64_t t0_ms, int *max_fill) {
     static const char *const kSpin[] = {"/", "-", "\\", "|"};
     char bar[25], out[256];
-    int pos = (int)(frame % 20u);
-    for (int i = 0; i < 24; i++) bar[i] = (i >= pos && i < pos + 4) ? '=' : '-';
+    uint64_t now_ms = now_ns() / 1000000ULL;
+    uint64_t elapsed = (now_ms >= t0_ms) ? (now_ms - t0_ms) : 0ULL;
+    int fill = (int)((24ULL * 92ULL * elapsed) / ((elapsed + 3800ULL) * 100ULL));
+    if (fill < 1) fill = 1;
+    if (fill > 22) fill = 22;
+    if (fill < *max_fill) fill = *max_fill;
+    else *max_fill = fill;
+    int sheen = (int)(frame % 26u);
+    for (int i = 0; i < 24; i++) bar[i] = (i < fill) ? ((i == sheen) ? '>' : '=') : '-';
     bar[24] = '\0';
     int n = snprintf(out, sizeof(out), "\033[12;24H\033[36m[%.2s]\033[0m \033[1;37m%.95s...\033[0m   \033[14;26H\033[32m[%.24s]\033[0m",
                      kSpin[(frame / 3u) & 3u], label, bar);
@@ -223,6 +242,10 @@ int main(int argc, char **argv) {
     if (is_linuxtv && tty_fd >= 0 && ioctl(tty_fd, KDSETMODE, KD_GRAPHICS) == 0) kd_gfx = 1;
     int use_fb = open_fb(&g_fb, label);
     if (!use_fb && kd_gfx && tty_fd >= 0) { ioctl(tty_fd, KDSETMODE, KD_TEXT); kd_gfx = 0; }
+    static const char kSplashT0[] = "/run/linuxbox-splash.t0";
+    uint64_t t0_ms = load_or_init_splash_t0_ms(kSplashT0);
+    g_fb.t0_ms = t0_ms;
+    int tty_max_fill = 0;
     long f_ns = use_fb ? FB_NS : TTY_NS;
     uint32_t poll_n = use_fb ? POLL_FB : POLL_TTY, min_f = use_fb ? MIN_FB : MIN_TTY, max_f = use_fb ? MAX_FB : MAX_TTY;
     uint16_t kodi_port = is_linuxtv ? load_kodi_rpc_port() : 0;
@@ -234,7 +257,7 @@ int main(int argc, char **argv) {
     uint64_t t_prev = now_ns(), dt_max = 0, dt_sum = 0; uint32_t frame = 0, x_ready_frames = 0;
     int esc_exit = 0;
     while (!g_stop && frame < max_f) {
-        if (use_fb) render_fb_frame(&g_fb, frame, kd_gfx); else render_tty_frame(tty_fd, folded, frame);
+        if (use_fb) render_fb_frame(&g_fb, frame, kd_gfx, 0); else render_tty_frame(tty_fd, folded, frame, t0_ms, &tty_max_fill);
         frame++;
         if ((frame % poll_n) == 0) {
             if (read_esc_pressed(tty_fd)) { esc_exit = 1; break; }
@@ -256,12 +279,14 @@ int main(int argc, char **argv) {
         dt_sum += dt; t_prev = t_cur;
         if (dt > (uint64_t)f_ns * 3ULL) clock_gettime(CLOCK_MONOTONIC, &next_ts);
     }
+    if (use_fb && !esc_exit && !g_stop) render_fb_frame(&g_fb, frame, kd_gfx, 1);
     if (kd_gfx && tty_fd >= 0) ioctl(tty_fd, KDSETMODE, KD_TEXT);
     if (esc_exit && tty_fd >= 0) wr_str(tty_fd, "\033[?25h\033[2J\033[H", 13);
     if (stats && frame > 0)
         printf("backend=%s kd_gfx=%d frames=%u avg_ms=%.2f max_ms=%.2f\n", use_fb ? "fb0" : "tty", kd_gfx, frame, (double)dt_sum / ((double)frame * 1e6), (double)dt_max / 1e6);
     if (use_fb) { free(g_fb.bg_row32); munmap(g_fb.map, g_fb.map_len); close(g_fb.fd); }
     if (tty_fd >= 0) close(tty_fd);
+    if (flag_absent("/run/linuxbox-loading") || esc_exit) unlink(kSplashT0);
     unlink(pid_p);
     return 0;
 }

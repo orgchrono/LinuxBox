@@ -5,6 +5,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::SchemaError;
+pub use crate::defaults_catalog::{
+    SocPinRef, SocPinSpec, SocProfileSpec, StreamingPlatformSpec, ThemeSpec,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct DefaultsValuesSpec {
@@ -89,8 +92,10 @@ pub struct PathsDefaultsSpec {
     pub kodi_db_bin: String,
     pub daemon_bin: String,
     pub display_json: String,
+    pub theme_json: String,
     pub perf_hud_flag: String,
     pub perf_hud_json: String,
+    pub perf_hud_img_prefix: String,
     pub perf_hud_mode: String,
     pub perf_hud_pid: String,
     pub state_relpath: String,
@@ -209,58 +214,6 @@ pub struct HardwareDefaultsSpec {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct StreamingPlatformSpec {
-    pub id: String,
-    pub name: String,
-    pub addon_id: String,
-    pub auth_kind: String,
-    pub category: String,
-    pub accent_hex: String,
-    pub login_builtin: String,
-    pub open_builtin: String,
-    #[serde(default)]
-    pub favorite: bool,
-    #[serde(default)]
-    pub favorite_label: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct SocPinSpec {
-    pub chip: String,
-    pub line: u32,
-    #[serde(default)]
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct SocPinRef {
-    pub chip: String,
-    pub line: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct SocProfileSpec {
-    pub family: String,
-    pub compatible_hints: Vec<String>,
-    pub default_cpu_governor: String,
-    pub default_gpu_governor: String,
-    pub default_gpu_polling_ms: u32,
-    pub default_cma_mb: u32,
-    pub max_gpio_chips: u32,
-    pub max_gpio_lines_per_chip: u32,
-    #[serde(default)]
-    pub default_kernel_modules: Vec<String>,
-    #[serde(default)]
-    pub default_ir_modules: Vec<String>,
-    #[serde(default)]
-    pub critical_bus_pins: Vec<SocPinSpec>,
-    #[serde(default)]
-    pub probe_blocked_pins: Vec<SocPinSpec>,
-    #[serde(default)]
-    pub known_led_candidates: Vec<SocPinRef>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct DefaultsSpec {
     pub defaults: DefaultsValuesSpec,
     pub network: NetworkDefaultsSpec,
@@ -272,6 +225,8 @@ pub struct DefaultsSpec {
     pub streaming_platforms: Vec<StreamingPlatformSpec>,
     #[serde(default)]
     pub soc_profiles: Vec<SocProfileSpec>,
+    #[serde(default)]
+    pub themes: Vec<ThemeSpec>,
 }
 
 impl DefaultsSpec {
@@ -317,6 +272,15 @@ impl DefaultsSpec {
     #[must_use]
     pub fn find_streaming_platform(&self, id: &str) -> Option<&StreamingPlatformSpec> {
         self.streaming_platforms.iter().find(|p| p.id == id)
+    }
+
+    /// Looks up a declarative dark-mode theme entry by ID or E16 theme name.
+    #[must_use]
+    pub fn find_theme(&self, id: &str) -> Option<&ThemeSpec> {
+        let trimmed = id.trim();
+        self.themes.iter().find(|t| {
+            t.id.eq_ignore_ascii_case(trimmed) || t.e16_theme.eq_ignore_ascii_case(trimmed)
+        })
     }
 }
 

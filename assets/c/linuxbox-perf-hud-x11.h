@@ -20,6 +20,8 @@ typedef void Visual;
 enum {
     HUD_EV_BUTTON_PRESS = 4,
     HUD_EV_EXPOSE = 12,
+    HUD_EV_MAP_NOTIFY = 19,
+    HUD_EV_REPARENT_NOTIFY = 21,
     HUD_EV_CONFIGURE = 22,
     HUD_EV_CLIENT_MESSAGE = 33
 };

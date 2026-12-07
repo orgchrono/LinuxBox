@@ -92,9 +92,23 @@ pub(crate) fn read_vpu_active(prev_irqs: &mut Option<(String, u64)>) -> (bool, O
     (false, None)
 }
 
+pub(crate) fn parse_zram_mm_stat_mb(raw: &str) -> Option<(u64, u64)> {
+    let mut cols = raw.split_whitespace().filter_map(|s| s.parse::<u64>().ok());
+    let orig = cols.next()?;
+    let compr = cols.next()?;
+    Some((orig / (1024 * 1024), compr / (1024 * 1024)))
+}
+
+pub(crate) fn read_zram_mm_stat_mb() -> (u64, u64) {
+    read_trimmed("/sys/block/zram0/mm_stat")
+        .as_deref()
+        .and_then(parse_zram_mm_stat_mb)
+        .unwrap_or((0, 0))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::parse_vpu_irq_total;
+    use super::{parse_vpu_irq_total, parse_zram_mm_stat_mb};
 
     #[test]
     fn detects_rk3229_video_codec_irqs_as_decoder_activity() {
@@ -102,5 +116,6 @@ mod tests {
         let (engine, total) = parse_vpu_irq_total(irqs).expect("video-codec IRQs must be recognized");
         assert_eq!(engine, "rkvdec");
         assert_eq!(total, 6689);
+        assert_eq!(parse_zram_mm_stat_mb("67108864 20971520 22020096 0"), Some((64, 20)));
     }
 }

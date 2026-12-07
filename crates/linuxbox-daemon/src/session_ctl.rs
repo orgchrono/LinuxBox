@@ -266,12 +266,10 @@ pub fn run(cfg: &RuntimeConfig, args: &[String]) -> i32 {
                 && pid > 1
             {
                 #[cfg(unix)]
-                // SAFETY: `pid > 1` is read from the splash PID file and SIGTERM asks only that
-                // splash helper process to terminate cleanly.
-                unsafe {
-                    libc::kill(pid, libc::SIGTERM);
-                }
+                // SAFETY: `pid > 1` is validated from the splash PID file before sending SIGTERM.
+                unsafe { libc::kill(pid, libc::SIGTERM); }
             }
+            let _ = fs::remove_file("/run/linuxbox-splash.t0");
             set_loading_flag(false)
         }
         "cleanup-x" => cleanup_x_files(),

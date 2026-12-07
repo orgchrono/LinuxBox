@@ -65,6 +65,10 @@ fn parse_settings_entries(raw: &str) -> Option<(String, Vec<XmlSettingEntry>)> {
     Some((header, entries))
 }
 
+fn setting_xml_tag(sid: &str, a_name: &str, a_val: &str, want: &str) -> String {
+    format!("<setting id=\"{}\" {a_name}=\"{a_val}\">{}</setting>", xml_escape(sid), xml_escape(want))
+}
+
 /// Patches or inserts `<setting id="..." {attr_name}="{attr_val}">{want}</setting>` preserving existing settings.
 #[must_use]
 pub fn patch_kodi_settings_xml(
@@ -77,34 +81,23 @@ pub fn patch_kodi_settings_xml(
     let (header, mut entries) = parsed.unwrap_or_else(|| (default_header.to_string(), Vec::new()));
 
     for &(sid, a_name, a_val, want) in updates {
+        let raw_tag = setting_xml_tag(sid, a_name, a_val, want);
         if let Some(ent) = entries.iter_mut().find(|e| e.id == sid) {
             if ent.text != want || ent.attr_name != a_name || ent.attr_val != a_val {
                 ent.text = want.to_string();
                 ent.attr_name = a_name.to_string();
                 ent.attr_val = a_val.to_string();
-                ent.raw_tag = format!(
-                    "<setting id=\"{}\" {a_name}=\"{a_val}\">{}</setting>",
-                    xml_escape(sid),
-                    xml_escape(want)
-                );
+                ent.raw_tag = raw_tag;
                 changed = true;
             }
         } else {
             entries.push(XmlSettingEntry {
-                id: sid.to_string(),
-                attr_name: a_name.to_string(),
-                attr_val: a_val.to_string(),
-                text: want.to_string(),
-                raw_tag: format!(
-                    "<setting id=\"{}\" {a_name}=\"{a_val}\">{}</setting>",
-                    xml_escape(sid),
-                    xml_escape(want)
-                ),
+                id: sid.to_string(), attr_name: a_name.to_string(), attr_val: a_val.to_string(),
+                text: want.to_string(), raw_tag,
             });
             changed = true;
         }
     }
-
     if !changed {
         return (existing.unwrap_or_default().to_string(), false);
     }
@@ -121,19 +114,51 @@ pub fn patch_kodi_settings_xml(
 #[must_use]
 pub fn patch_youtube_settings_xml(existing: &str) -> (String, bool) {
     let entries = parse_settings_entries(existing).map_or_default(|(_, v)| v);
-    let mut updates = vec![("kodion.setup_wizard", "default", "false", "false")];
+    let mut updates: Vec<(&str, &str, &str, String)> =
+        vec![("kodion.setup_wizard", "default", "false", "false".to_string())];
     let thumb = entries.iter().find(|e| e.id == "kodion.thumbnail.size");
-    let thumb_is_def = thumb.is_none_or(|e| !e.attr_val.eq_ignore_ascii_case("false"));
-    let cur_thumb = thumb.map_or("", |e| e.text.as_str());
-    if thumb_is_def || matches!(cur_thumb, "0" | "1" | "3" | "4" | "") {
-        updates.push(("kodion.thumbnail.size", "default", "false", "5"));
+    if thumb.is_none_or(|e| !e.attr_val.eq_ignore_ascii_case("false") || matches!(e.text.as_str(), "0" | "1" | "3" | "4" | "5" | "")) {
+        updates.push(("kodion.thumbnail.size", "default", "false", "2".to_string()));
     }
-    let fanart = entries.iter().find(|e| e.id == "kodion.fanart.selection");
-    let fanart_is_def = fanart.is_none_or(|e| !e.attr_val.eq_ignore_ascii_case("false"));
-    if fanart_is_def {
-        updates.push(("kodion.fanart.selection", "default", "false", "3"));
+    if entries.iter().find(|e| e.id == "kodion.fanart.selection").is_none_or(|e| !e.attr_val.eq_ignore_ascii_case("false")) {
+        updates.push(("kodion.fanart.selection", "default", "false", "3".to_string()));
     }
-    patch_kodi_settings_xml(Some(existing), "<settings version=\"2\">", &updates)
+    if entries.iter().find(|e| e.id == "youtube.folder.history.playlist").is_none_or(|e| e.text.trim().is_empty()) {
+        updates.push(("youtube.folder.history.playlist", "default", "false", "local".to_string()));
+        updates.push(("kodion.history.local", "default", "false", "true".to_string()));
+    }
+    if entries.iter().find(|e| e.id == "youtube.folder.watch_later.playlist").is_none_or(|e| e.text.trim().is_empty()) {
+        updates.push(("youtube.folder.watch_later.playlist", "default", "false", "local".to_string()));
+    }
+    let has_v3 = entries.iter().any(|e| e.id == "youtube.api.key" && !e.text.trim().is_empty());
+    if let Some(src) = entries.iter().find(|e| e.id == "youtube.folder.my_subscriptions.sources") {
+        let mut tokens: Vec<&str> = src.text.split(',').map(str::trim).filter(|t| !t.is_empty()).collect();
+        if has_v3 {
+            if !tokens.contains(&"subscriptions") {
+                tokens.insert(0, "subscriptions");
+            }
+        } else {
+            tokens.retain(|t| *t != "subscriptions");
+        }
+        if !tokens.contains(&"saved_playlists") {
+            let pos = usize::from(tokens.first() == Some(&"subscriptions"));
+            tokens.insert(pos, "saved_playlists");
+        }
+        let want_src = tokens.join(",");
+        if want_src != src.text.trim() {
+            updates.push(("youtube.folder.my_subscriptions.sources", "default", "false", want_src));
+        }
+    }
+    for (sid, want) in [
+        ("requests.timeout.connect", "5"), ("requests.timeout.read", "10"),
+        ("requests.cache.size", "40"), ("kodion.cache.size", "60"),
+    ] {
+        if entries.iter().find(|e| e.id == sid).is_none_or(|e| e.attr_val.eq_ignore_ascii_case("true") || e.text.trim().is_empty()) {
+            updates.push((sid, "default", "false", want.to_string()));
+        }
+    }
+    let refs: Vec<(&str, &str, &str, &str)> = updates.iter().map(|(id, an, av, v)| (*id, *an, *av, v.as_str())).collect();
+    patch_kodi_settings_xml(Some(existing), "<settings version=\"2\">", &refs)
 }
 
 #[must_use]

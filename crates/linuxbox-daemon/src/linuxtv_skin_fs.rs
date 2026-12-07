@@ -7,7 +7,7 @@ use std::path::Path;
 use crate::common::{RuntimeConfig, atomic_write_file};
 use crate::linuxtv_assets::{
     ACCOUNTS_ACCOUNTS_UI_PY, ACCOUNTS_ADDON_XML, ACCOUNTS_BRIDGE_COMMON_PY,
-    ACCOUNTS_MANAGER_PY, ACCOUNTS_PLAYBACK_PROMPT_PY, ACCOUNTS_PLAYBACK_TRACKS_PY,
+    ACCOUNTS_DISPLAY_UI_PY, ACCOUNTS_MANAGER_PY, ACCOUNTS_PLAYBACK_PROMPT_PY, ACCOUNTS_PLAYBACK_TRACKS_PY,
     ACCOUNTS_PROMPT_DIALOG_XML, ACCOUNTS_SERVICE_PY, ACCOUNTS_SYSTEM_UI_PY,
     ACCOUNTS_WIFI_UI_PY, LINUXBOX_ACCOUNTS_ADDON_REV, LINUXBOX_SKIN_REV, LINUXBOX_YTFREE_ADDON_REV,
     SKIN_CARD_THUMB_VAR_XML, SKIN_COLORS_DEFAULTS_XML, SKIN_DIALOG_QR_PANEL_XML, SKIN_HOME_XML,
@@ -22,6 +22,7 @@ use crate::linuxtv_skin_core::{
     patch_myvideonav_xml, patch_skin_addon_xml, patch_topbar_clock_xml, patch_video_osd_xml,
     patch_view54_infowall_xml, patch_window_perf_hud_xml,
 };
+use crate::theme_core::{list_themes, render_kodi_colors_xml};
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dst)?;
@@ -121,6 +122,45 @@ fn copy_estuary_base_tree(base_skin_dir: &Path, skin_dir: &Path) {
     }
 }
 
+fn build_skin_stamp_and_required(
+    cfg: &RuntimeConfig,
+    base_skin_dir: &Path,
+    skin_dir: &Path,
+    themes: &[crate::theme_core::ThemePalette],
+) -> (String, Vec<std::path::PathBuf>) {
+    let mut required = vec![
+        skin_dir.join("addon.xml"), skin_dir.join("colors/defaults.xml"),
+        skin_dir.join("xml/Variables.xml"), skin_dir.join("xml/MyVideoNav.xml"),
+        skin_dir.join("xml/View_54_InfoWall.xml"), skin_dir.join("xml/Includes_Home.xml"),
+        skin_dir.join("xml/View_500_Wall.xml"), skin_dir.join("xml/Includes_PerfHud.xml"),
+        skin_dir.join("xml/Home.xml"), skin_dir.join("language/resource.language.en_gb/strings.po"),
+        skin_dir.join("language/resource.language.pt_br/strings.po"),
+        skin_dir.join("language/resource.language.es_es/strings.po"),
+    ];
+    for th in themes {
+        if th.kodi_colors != "SKINDEFAULT" {
+            required.push(skin_dir.join(format!("colors/{}.xml", th.kodi_colors)));
+        }
+    }
+    for opt in ["VideoOSD.xml", "DialogSeekBar.xml", "DialogConfirm.xml", "DialogAddonSettings.xml", "DialogNotification.xml", "DialogButtonMenu.xml", "Custom_1109_TopBarOverlay.xml"] {
+        if base_skin_dir.join("xml").join(opt).is_file() {
+            required.push(skin_dir.join("xml").join(opt));
+        }
+    }
+    let i18n_bytes = serde_json::to_vec(&cfg.i18n).unwrap_or_default();
+    let themes_bytes = serde_json::to_vec(&cfg.constants["themes"]).unwrap_or_default();
+    let expected_stamp = format!(
+        "{LINUXBOX_SKIN_REV}-{:016x}",
+        fnv1a64_fingerprint(&[
+            SKIN_COLORS_DEFAULTS_XML.as_bytes(), SKIN_CARD_THUMB_VAR_XML.as_bytes(),
+            SKIN_VIEW_500_WALL_XML.as_bytes(), SKIN_HOME_XML.as_bytes(),
+            SKIN_INCLUDES_PERF_HUD_XML.as_bytes(), SKIN_DIALOG_QR_PANEL_XML.as_bytes(),
+            DIALOG_PATCHER_TAG, &i18n_bytes, &themes_bytes,
+        ])
+    );
+    (expected_stamp, required)
+}
+
 pub(crate) fn sync_linuxbox_skin(
     cfg: &RuntimeConfig,
     home_dir: &Path,
@@ -133,39 +173,8 @@ pub(crate) fn sync_linuxbox_skin(
     }
     let skin_dir = home_dir.join(".kodi/addons/skin.linuxbox");
     let rev_file = skin_dir.join(".linuxbox_skin_rev");
-    let mut required = vec![
-        skin_dir.join("addon.xml"),
-        skin_dir.join("colors/defaults.xml"),
-        skin_dir.join("xml/Variables.xml"),
-        skin_dir.join("xml/MyVideoNav.xml"),
-        skin_dir.join("xml/View_54_InfoWall.xml"),
-        skin_dir.join("xml/Includes_Home.xml"),
-        skin_dir.join("xml/View_500_Wall.xml"),
-        skin_dir.join("xml/Includes_PerfHud.xml"),
-        skin_dir.join("xml/Home.xml"),
-        skin_dir.join("language/resource.language.en_gb/strings.po"),
-        skin_dir.join("language/resource.language.pt_br/strings.po"),
-        skin_dir.join("language/resource.language.es_es/strings.po"),
-    ];
-    let i18n_bytes = serde_json::to_vec(&cfg.i18n).unwrap_or_default();
-    let expected_stamp = format!(
-        "{LINUXBOX_SKIN_REV}-{:016x}",
-        fnv1a64_fingerprint(&[
-            SKIN_COLORS_DEFAULTS_XML.as_bytes(),
-            SKIN_CARD_THUMB_VAR_XML.as_bytes(),
-            SKIN_VIEW_500_WALL_XML.as_bytes(),
-            SKIN_HOME_XML.as_bytes(),
-            SKIN_INCLUDES_PERF_HUD_XML.as_bytes(),
-            SKIN_DIALOG_QR_PANEL_XML.as_bytes(),
-            DIALOG_PATCHER_TAG,
-            &i18n_bytes,
-        ])
-    );
-    for opt in ["VideoOSD.xml", "DialogSeekBar.xml", "DialogConfirm.xml", "DialogAddonSettings.xml", "DialogNotification.xml", "DialogButtonMenu.xml", "Custom_1109_TopBarOverlay.xml"] {
-        if base_skin_dir.join("xml").join(opt).is_file() {
-            required.push(skin_dir.join("xml").join(opt));
-        }
-    }
+    let themes = list_themes(&cfg.constants);
+    let (expected_stamp, required) = build_skin_stamp_and_required(cfg, base_skin_dir, &skin_dir, &themes);
     if !force
         && fs::read_to_string(&rev_file).is_ok_and(|s| s.trim() == expected_stamp)
         && required.iter().all(|p| p.is_file())
@@ -182,6 +191,11 @@ pub(crate) fn sync_linuxbox_skin(
     let _ = fs::create_dir_all(skin_dir.join("colors"));
     let _ = fs::create_dir_all(skin_dir.join("xml"));
     write_lf(&skin_dir.join("colors/defaults.xml"), SKIN_COLORS_DEFAULTS_XML);
+    for th in &themes {
+        if th.kodi_colors != "SKINDEFAULT" {
+            write_lf(&skin_dir.join(format!("colors/{}.xml", th.kodi_colors)), &render_kodi_colors_xml(th));
+        }
+    }
 
     let vars_path = skin_dir.join("xml/Variables.xml");
     if let Ok(raw) = fs::read_to_string(&vars_path)
@@ -279,6 +293,7 @@ pub(crate) fn sync_linuxbox_accounts_addon(home_dir: &Path, force: bool) -> &'st
             ("bridge_common.py", ACCOUNTS_BRIDGE_COMMON_PY),
             ("accounts_ui.py", ACCOUNTS_ACCOUNTS_UI_PY),
             ("system_ui.py", ACCOUNTS_SYSTEM_UI_PY),
+            ("display_ui.py", ACCOUNTS_DISPLAY_UI_PY),
             ("playback_tracks.py", ACCOUNTS_PLAYBACK_TRACKS_PY),
             ("service.py", ACCOUNTS_SERVICE_PY),
             ("manager.py", ACCOUNTS_MANAGER_PY),

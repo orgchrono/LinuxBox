@@ -9,11 +9,18 @@
 		<value condition="!String.IsEmpty(ListItem.Art(icon))">$INFO[ListItem.Art(icon)]</value>
 		<value>$INFO[ListItem.Icon]</value>
 	</variable>
+	<variable name="LinuxBoxSectionIconVar">
+		<value condition="ListItem.IsParentFolder">DefaultFolderBack.png</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder)">$INFO[ListItem.Art(icon)]</value>
+		<value condition="!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder)">$INFO[ListItem.Icon]</value>
+		<value>DefaultFolder.png</value>
+	</variable>
 	<variable name="LinuxBoxHeroThumbVar">
 		<value condition="!String.IsEmpty(ListItem.Art(clearlogo))">$INFO[ListItem.Art(clearlogo)]</value>
 		<value condition="!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)">$INFO[ListItem.Art(landscape)]</value>
 		<value condition="!String.IsEmpty(ListItem.Art(banner))">$INFO[ListItem.Art(banner)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),plugin.video.youtube/resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),icon.png)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)">$INFO[ListItem.Art(thumb)]</value>
 		<value condition="!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)">$INFO[ListItem.Art(poster)]</value>
 	</variable>
 	<variable name="LinuxBoxHubLogoVar">
@@ -42,11 +49,9 @@
 		<value condition="!String.IsEmpty(ListItem.Year)">$INFO[ListItem.Year]$INFO[ListItem.Duration,  •  , min]</value>
 		<value condition="!String.IsEmpty(ListItem.Duration)">$INFO[ListItem.Duration] min</value>
 		<value condition="!String.IsEmpty(ListItem.Label2)">$INFO[ListItem.Label2]</value>
-		<value>$INFO[Container.FolderName]</value>
 	</variable>
 	<variable name="LinuxBoxHeroBadgeVar">
 		<value condition="!String.IsEmpty(ListItem.Duration) + !String.IsEmpty(ListItem.Rating)">★ $INFO[ListItem.Rating]  •  $INFO[ListItem.Duration] min</value>
 		<value condition="!String.IsEmpty(ListItem.Duration)">$INFO[ListItem.Duration] min</value>
 		<value condition="!String.IsEmpty(ListItem.Rating)">★ $INFO[ListItem.Rating]</value>
-		<value>$INFO[Container.NumItems] $LOCALIZE[32007]</value>
 	</variable>

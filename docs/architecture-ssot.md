@@ -14,7 +14,7 @@
 | `editions/<edition>.toml` | `EditionSpec` | `schemas/edition.schema.json` | OS edition definitions (`linuxbox`, `core`, `libreelec`), default mode, 3-layer `rootfs_layers`, base profiles, builder target, RAM estimate |
 | `remotes/<remote>.toml` | `RemoteSpec` | `schemas/remote.schema.json` | IR protocol (`nec`), keymap reference, raw scancodes, and dual-mode semantic `[actions.linuxtv]` vs `[actions.pcbox]` |
 | `profiles/<profile>.toml` | `ProfileSpec` | `schemas/profile.schema.json` | Role bundles: `packages.{alpine,debian}_{required,optional}`, `[openrc]` runlevels (`sysinit`, `boot`, `default`), `[[hub_links]]` |
-| `catalog/defaults.toml` | `DefaultsCatalog` | `schemas/defaults.schema.json` | Canonical defaults, ports, `/etc/linuxbox/` & `/run/` paths, IR/LED timings, hardware bounds, `[[streaming_platforms]]`, `[[soc_profiles]]` -> `/etc/linuxbox/constants.json` |
+| `catalog/defaults.toml` | `DefaultsSpec` | `schemas/defaults.schema.json` | Canonical defaults, ports, `/etc/linuxbox/` & `/run/` paths, IR/LED timings, hardware bounds, `[[streaming_platforms]]`, `[[soc_profiles]]`, `[[themes]]` -> `/etc/linuxbox/constants.json` |
 | `i18n/{en-US,pt-BR,es-ES}.toml` | `I18nCatalog` | `schemas/i18n.schema.json` | Compile-time verified translations + Kodi `#32001..#32098` strings -> `crates/linuxbox-i18n` & `/etc/linuxbox/i18n.json` |
 | `sources.toml` | `SourcesManifest` | `schemas/sources.schema.json` | Pinned upstream URLs, `[armbian]`, `[rootfs]` (`minirootfs` + SHA-256), `[images.*]`, `[rkbin]` loader, and `[kodi]` repos |
 | `linuxbox.toml` (from `linuxbox.example.toml`) | `UserConfig` | `schemas/config.schema.json` | Local machine choices: selected `edition`, `board`, `remote`, `profiles`, `[device]` SSH/hostname, `[desktop]`, `[leds]`, `[power]` |
@@ -40,7 +40,7 @@ Every board file under `boards/` supports uniform defaults (`#[serde(default)]`)
   - `cpu_governor`: `"schedutil"` with safe `"ondemand"` kernel fallback.
   - `gpu_governor` / `gpu_polling_ms`: Mali-400 `"simple_ondemand"` with fast `50 ms` polling ramping smoothly to `500 MHz` without locking idle thermal rails.
   - `kodi_cache_mb`: `24` MiB streaming read-ahead (`25165824` bytes, `readfactor=4.0`, `chunksize=131072`).
-  - `zram`: `512 MiB` `lz4` compressed RAM swap (`swappiness=80`, `vfs_cache_pressure=65`, `page-cluster=0`, MGLRU `lru_gen=7`) with `disable_emmc_swap = true` (thermal warning `>= 92°C`, clear `<= 85°C`).
+  - `zram`: `512 MiB` `lz4` compressed RAM swap (`swappiness=100`, kernel `zswap` disabled via `/sys/module/zswap/parameters/enabled`, `vfs_cache_pressure=65`, `page-cluster=0`, MGLRU `lru_gen=7`) with `disable_emmc_swap = true` (thermal warning `>= 92°C`, clear `<= 85°C`).
 
 ### `[ir]`, `remotes/*.toml` & `[[protected_gpios]]` / `[[leds]]`
 - `remotes/*.toml` decouples physical scancodes from foreground mode behavior via `[actions.linuxtv]` and `[actions.pcbox]` (compiled to `/etc/linuxbox/ir-actions.json` + `/etc/rc_keymaps/*.toml`). Inspect with `linuxbox ir map`.

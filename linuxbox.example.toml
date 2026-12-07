@@ -55,7 +55,7 @@ button_action = "standby_3tap_poweroff"
 triple_tap_window_ms = 2500
 
 [desktop]
-# Theme choices for PCBox (E16): "Nura-CyberDark" | "Nura-Nordic-Blue" | "Nura-MacOS-Glass" | "winter"
+# Theme choices (SSOT [[themes]]): "Nura-CyberDark" | "Nura-OLED-Obsidian" | "Nura-Cinema-Amber" | "Nura-Nord-Slate" | "winter"
 theme = "Nura-CyberDark"
 browser = "firefox-esr"
 xorg_driver = "modesetting"
@@ -69,4 +69,4 @@ locale = "en_US.UTF-8"
 # Keep within 75% of physical board RAM
 zram_mb = 512
 zram_algo = "lz4"
-swappiness = 80
+swappiness = 100

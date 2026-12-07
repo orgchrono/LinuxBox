@@ -14,56 +14,71 @@ use crate::common_cfg::json_str;
 use crate::common_env::load_json_file;
 use crate::perf_hud_core::{
     CoreCounters, NetCounters, PerfHudSnapshot, compute_cpu_avg_pct, compute_cpu_usage,
-    compute_ram_pct, parse_meminfo_mb, parse_proc_net_dev, parse_proc_stat_cores,
+    compute_pct, compute_ram_pct, parse_meminfo_mb, parse_proc_net_dev, parse_proc_stat_cores,
 };
 use crate::perf_hud_fmt_core::{
     compute_net_rates, format_core_columns, format_cpu_meta, format_gpu_line, format_mem_line,
     format_net_line, format_perf_hud_json, format_uptime_load, format_vpu_line,
 };
+use crate::perf_hud_img_core::{HudHistory, HudImgFrame, render_perf_hud_png};
 pub(crate) use crate::perf_hud_sysfs::{
     read_cpu_freq_khz, read_gpu_metrics, read_root_disk_bytes, read_soc_temp_mc,
 };
-use crate::perf_hud_sysfs::read_vpu_active;
+use crate::perf_hud_sysfs::{read_vpu_active, read_zram_mm_stat_mb};
+use crate::theme_core::{ThemePalette, resolve_theme};
 
 const AUTO_FLAG_PATH: &str = "/run/linuxbox-perf-hud.pcbox-auto";
 const MANUAL_OFF_PATH: &str = "/run/linuxbox-perf-hud.manual-off";
 
 struct HudPaths {
-    flag: String,
-    json: String,
-    mode: String,
-    #[cfg(target_os = "linux")]
-    pid: String,
-    session_mode: String,
-    default_mode: String,
+    flag: String, json: String, img_prefix: String, theme_json: String, display_json: String,
+    mode: String, #[cfg(target_os = "linux")] pid: String, session_mode: String, default_mode: String,
+}
+
+fn cached_constants() -> &'static serde_json::Value {
+    static CONSTS: OnceLock<serde_json::Value> = OnceLock::new();
+    CONSTS.get_or_init(|| load_json_file("/etc/linuxbox/constants.json"))
 }
 
 fn hud_paths() -> &'static HudPaths {
     static PATHS: OnceLock<HudPaths> = OnceLock::new();
     PATHS.get_or_init(|| {
-        let constants = load_json_file("/etc/linuxbox/constants.json");
-        let paths = &constants["paths"];
+        let p = &cached_constants()["paths"];
         HudPaths {
-            flag: json_str(paths, "perf_hud_flag", "/run/linuxbox-perf-hud.on"),
-            json: json_str(paths, "perf_hud_json", "/run/linuxbox-perf-hud.json"),
-            mode: json_str(paths, "perf_hud_mode", "/run/linuxbox-perf-hud.mode"),
+            flag: json_str(p, "perf_hud_flag", "/run/linuxbox-perf-hud.on"),
+            json: json_str(p, "perf_hud_json", "/run/linuxbox-perf-hud.json"),
+            img_prefix: json_str(p, "perf_hud_img_prefix", "/run/linuxbox-perf-hud"),
+            theme_json: json_str(p, "theme_json", "/etc/linuxbox/theme.json"),
+            display_json: json_str(p, "display_json", "/etc/linuxbox/display.json"),
+            mode: json_str(p, "perf_hud_mode", "/run/linuxbox-perf-hud.mode"),
             #[cfg(target_os = "linux")]
-            pid: json_str(paths, "perf_hud_pid", "/run/linuxbox-perf-hud.pid"),
-            session_mode: json_str(paths, "session_mode_file", "/run/linuxbox-session-mode"),
-            default_mode: json_str(paths, "default_mode_file", "/etc/linuxbox/default-mode"),
+            pid: json_str(p, "perf_hud_pid", "/run/linuxbox-perf-hud.pid"),
+            session_mode: json_str(p, "session_mode_file", "/run/linuxbox-session-mode"),
+            default_mode: json_str(p, "default_mode_file", "/etc/linuxbox/default-mode"),
         }
     })
 }
 
 #[derive(Default)]
 struct HudSamplerState {
-    cores: [Option<CoreCounters>; 4],
-    vpu_irqs: Option<(String, u64)>,
-    net: Option<NetCounters>,
-    last_net_at: Option<Instant>,
-    disk_ticks: u8,
-    disk_used_mb: u64,
-    disk_total_mb: u64,
+    cores: [Option<CoreCounters>; 4], vpu_irqs: Option<(String, u64)>, net: Option<NetCounters>,
+    last_net_at: Option<Instant>, disk_ticks: u8, disk_used_mb: u64, disk_total_mb: u64,
+    hist: HudHistory, frame_idx: u8,
+}
+
+fn active_hud_theme() -> ThemePalette {
+    let p = hud_paths();
+    let tid = load_json_file(&p.theme_json)["id"].as_str().map(str::to_string)
+        .or_else(|| load_json_file(&p.display_json)["theme"].as_str().map(str::to_string))
+        .unwrap_or_else(|| "cyberdark".into());
+    resolve_theme(cached_constants(), &tid)
+}
+
+fn remove_hud_images() {
+    let pref = &hud_paths().img_prefix;
+    for i in 0..=1 {
+        let _ = fs::remove_file(format!("{pref}-{i}.png"));
+    }
 }
 
 pub fn is_perf_hud_enabled() -> bool {
@@ -166,26 +181,51 @@ fn build_snapshot(visible: bool, state: &mut HudSamplerState) -> String {
     let vpu = format_vpu_line(vpu_active, vpu_engine.as_deref(), &mem);
     let mem_line = format_mem_line(&mem);
 
+    let (cpu_pct, ram_pct) = (compute_cpu_avg_pct(pcts), compute_ram_pct(&mem));
+    let (cpu_mhz, gpu_clock_mhz, gpu_pct) = (khz.unwrap_or(0) / 1000, gpu_hz.unwrap_or(0) / 1_000_000, gpu_util.unwrap_or(0));
+    let soc_deg_c = temp_mc.map(|mc| mc / 1000);
+    let (_, zram_compr_mb) = read_zram_mm_stat_mb();
+    let mut img_path = String::new();
+    if visible && mode != "pcbox" {
+        state.hist.push(cpu_pct, ram_pct, rates.rx_kbs, rates.tx_kbs);
+        state.frame_idx ^= 1;
+        let next_img = format!("{}-{}.png", hud_paths().img_prefix, state.frame_idx);
+        let frame = HudImgFrame {
+            uptime: &up_line, temp_c: soc_deg_c, cpu_pct, cpu_mhz, gpu_mhz: gpu_clock_mhz, gpu_pct, core_pcts: pcts,
+            ram_pct, ram_used_mb: mem.used_mb, ram_total_mb: mem.total_mb,
+            zram_pct: compute_pct(mem.swap_used_mb, mem.swap_total_mb),
+            zram_used_mb: mem.swap_used_mb, zram_total_mb: mem.swap_total_mb, vpu_active,
+            cma_free_mb: mem.cma_free_mb, cma_total_mb: mem.cma_total_mb,
+            disk_pct: compute_pct(state.disk_used_mb, state.disk_total_mb),
+            disk_used_mb: state.disk_used_mb, disk_total_mb: state.disk_total_mb,
+            net_iface: &net_iface, net_ip: &lan_ip, net_rx_kbs: rates.rx_kbs, net_tx_kbs: rates.tx_kbs,
+        };
+        let png = render_perf_hud_png(&frame, &state.hist, &active_hud_theme());
+        if atomic_write_file(&next_img, &png, 0o644).is_ok() {
+            img_path = next_img;
+        }
+    }
+
     format_perf_hud_json(&PerfHudSnapshot {
         visible, mode: &mode, hud_mode: read_perf_hud_mode(), cpu_meta: &cpu_meta, cores: &cores, core_pcts: pcts,
-        gpu: &gpu, vpu: &vpu, net: &net_line, mem: &mem_line, uptime: &up_line, cpu_pct: compute_cpu_avg_pct(pcts),
-        cpu_mhz: khz.unwrap_or(0) / 1000, temp_c: temp_mc.map(|mc| mc / 1000), ram_pct: compute_ram_pct(&mem),
-        ram_used_mb: mem.used_mb, ram_total_mb: mem.total_mb, zram_used_mb: mem.swap_used_mb,
+        gpu: &gpu, vpu: &vpu, net: &net_line, mem: &mem_line, uptime: &up_line, cpu_pct, cpu_mhz, temp_c: soc_deg_c, ram_pct,
+        ram_used_mb: mem.used_mb, ram_total_mb: mem.total_mb, zram_used_mb: mem.swap_used_mb, zram_compr_mb,
         zram_total_mb: mem.swap_total_mb, cma_free_mb: mem.cma_free_mb, cma_total_mb: mem.cma_total_mb,
-        gpu_mhz: gpu_hz.unwrap_or(0) / 1_000_000, gpu_pct: gpu_util.unwrap_or(0), vpu_active,
-        disk_used_mb: state.disk_used_mb, disk_total_mb: state.disk_total_mb,
+        gpu_mhz: gpu_clock_mhz, gpu_pct, vpu_active, disk_used_mb: state.disk_used_mb, disk_total_mb: state.disk_total_mb,
         net_iface: &net_iface, net_ip: &lan_ip, net_rx_kbs: rates.rx_kbs, net_tx_kbs: rates.tx_kbs,
+        img_path: &img_path,
     })
 }
 
 fn write_hud_off_json() {
+    remove_hud_images();
     let empty = [String::new(), String::new(), String::new(), String::new()];
     let off = format_perf_hud_json(&PerfHudSnapshot {
         visible: false, mode: &read_session_mode(), hud_mode: read_perf_hud_mode(), cpu_meta: "", cores: &empty,
         core_pcts: [0; 4], gpu: "", vpu: "", net: "", mem: "", uptime: "", cpu_pct: 0, cpu_mhz: 0, temp_c: None,
-        ram_pct: 0, ram_used_mb: 0, ram_total_mb: 0, zram_used_mb: 0, zram_total_mb: 0, cma_free_mb: 0, cma_total_mb: 0,
-        gpu_mhz: 0, gpu_pct: 0, vpu_active: false, disk_used_mb: 0, disk_total_mb: 0, net_iface: "", net_ip: "",
-        net_rx_kbs: 0, net_tx_kbs: 0,
+        ram_pct: 0, ram_used_mb: 0, ram_total_mb: 0, zram_used_mb: 0, zram_compr_mb: 0, zram_total_mb: 0,
+        cma_free_mb: 0, cma_total_mb: 0, gpu_mhz: 0, gpu_pct: 0, vpu_active: false, disk_used_mb: 0, disk_total_mb: 0,
+        net_iface: "", net_ip: "", net_rx_kbs: 0, net_tx_kbs: 0, img_path: "",
     });
     let _ = atomic_write_file(&hud_paths().json, off.as_bytes(), 0o644);
 }
@@ -269,9 +309,7 @@ pub fn spawn_perf_hud_worker(stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
                 notify_hud_overlay();
                 was_enabled = true;
                 for _ in 0..5 {
-                    if stop.load(Ordering::Relaxed) || !is_perf_hud_enabled() {
-                        break;
-                    }
+                    if stop.load(Ordering::Relaxed) || !is_perf_hud_enabled() { break; }
                     thread::sleep(Duration::from_millis(200));
                 }
             } else {
@@ -296,16 +334,11 @@ pub fn run_cli(args: &[String]) {
         "toggle" => println!("{{\"enabled\":{},\"mode\":\"{}\"}}", toggle_perf_hud(), read_perf_hud_mode()),
         "mode" => {
             let next = match args.get(1).map(String::as_str) {
-                Some("toggle") => toggle_perf_hud_mode(),
-                Some(m) => set_perf_hud_mode(m),
-                None => read_perf_hud_mode(),
+                Some("toggle") => toggle_perf_hud_mode(), Some(m) => set_perf_hud_mode(m), None => read_perf_hud_mode(),
             };
             println!("{{\"ok\":true,\"enabled\":{},\"mode\":\"{next}\"}}", is_perf_hud_enabled());
         }
-        "snapshot" => {
-            let mut st = HudSamplerState::default();
-            print!("{}", build_snapshot(is_perf_hud_enabled(), &mut st));
-        }
+        "snapshot" => { let mut st = HudSamplerState::default(); print!("{}", build_snapshot(is_perf_hud_enabled(), &mut st)); }
         _ => println!("{{\"enabled\":{},\"mode\":\"{}\"}}", is_perf_hud_enabled(), read_perf_hud_mode()),
     }
 }

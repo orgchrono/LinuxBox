@@ -12,39 +12,39 @@
 				<visible>!$PARAM[focused]</visible>
 			</control>
 			<control type="image">
+				<left>9</left>
+				<top>8</top>
+				<width>432</width>
+				<height>348</height>
+				<texture colordiffuse="netflix_accent">colors/white.png</texture>
+				<visible>$PARAM[focused] + String.Contains(Container.PluginName,netflix)</visible>
+				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
+			</control>
+			<control type="image">
+				<left>9</left>
+				<top>8</top>
+				<width>432</width>
+				<height>348</height>
+				<texture colordiffuse="youtube_accent">colors/white.png</texture>
+				<visible>$PARAM[focused] + String.Contains(Container.PluginName,youtube)</visible>
+				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
+			</control>
+			<control type="image">
+				<left>9</left>
+				<top>8</top>
+				<width>432</width>
+				<height>348</height>
+				<texture colordiffuse="button_focus">colors/white.png</texture>
+				<visible>$PARAM[focused] + !String.Contains(Container.PluginName,netflix) + !String.Contains(Container.PluginName,youtube)</visible>
+				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
+			</control>
+			<control type="image">
 				<left>12</left>
 				<top>11</top>
 				<width>426</width>
 				<height>342</height>
 				<texture colordiffuse="card_surface">colors/white.png</texture>
 				<visible>!$PARAM[focused]</visible>
-			</control>
-			<control type="image">
-				<left>7</left>
-				<top>6</top>
-				<width>436</width>
-				<height>352</height>
-				<texture colordiffuse="netflix_accent">colors/white.png</texture>
-				<visible>$PARAM[focused] + String.Contains(Container.PluginName,netflix)</visible>
-				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
-			</control>
-			<control type="image">
-				<left>7</left>
-				<top>6</top>
-				<width>436</width>
-				<height>352</height>
-				<texture colordiffuse="youtube_accent">colors/white.png</texture>
-				<visible>$PARAM[focused] + String.Contains(Container.PluginName,youtube)</visible>
-				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
-			</control>
-			<control type="image">
-				<left>7</left>
-				<top>6</top>
-				<width>436</width>
-				<height>352</height>
-				<texture colordiffuse="button_focus">colors/white.png</texture>
-				<visible>$PARAM[focused] + !String.Contains(Container.PluginName,netflix) + !String.Contains(Container.PluginName,youtube)</visible>
-				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
 			</control>
 			<control type="image">
 				<left>11</left>
@@ -55,75 +55,116 @@
 				<visible>$PARAM[focused]</visible>
 			</control>
 			<control type="image">
-				<left>16</left>
-				<top>15</top>
-				<width>418</width>
-				<height>235</height>
-				<texture colordiffuse="FF0B101B">colors/black.png</texture>
-				<visible>!String.Contains(Container.PluginName,youtube) | !ListItem.IsFolder</visible>
+				<left>12</left>
+				<top>11</top>
+				<width>426</width>
+				<height>238</height>
+				<texture colordiffuse="background">colors/white.png</texture>
+				<visible>!ListItem.IsParentFolder + [!ListItem.IsFolder | ![String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]]]</visible>
 			</control>
 			<control type="image">
-				<left>16</left>
-				<top>15</top>
-				<width>418</width>
-				<height>235</height>
-				<texture colordiffuse="FF1B0E12">colors/white.png</texture>
-				<visible>String.Contains(Container.PluginName,youtube) + ListItem.IsFolder</visible>
+				<left>198</left>
+				<top>102</top>
+				<width>54</width>
+				<height>54</height>
+				<texture>DefaultVideo.png</texture>
+				<aspectratio>keep</aspectratio>
+				<colordiffuse>48CBD5E1</colordiffuse>
+				<visible>!ListItem.IsParentFolder + !ListItem.IsFolder + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),icon.png)</visible>
 			</control>
 			<control type="image">
-				<left>16</left>
-				<top>15</top>
-				<width>418</width>
-				<height>235</height>
-				<texture fallback="DefaultVideo.png" background="true">$VAR[LinuxBoxCardThumbVar]</texture>
+				<left>12</left>
+				<top>11</top>
+				<width>426</width>
+				<height>238</height>
+				<texture background="true">$VAR[LinuxBoxCardThumbVar]</texture>
 				<aspectratio>scale</aspectratio>
 				<visible>!ListItem.IsParentFolder + [[!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!ListItem.IsFolder + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),icon.png)]]</visible>
 			</control>
 			<control type="image">
-				<left>16</left>
-				<top>15</top>
-				<width>418</width>
-				<height>235</height>
-				<texture fallback="DefaultVideo.png" background="true">$VAR[LinuxBoxCardThumbVar]</texture>
+				<left>177</left>
+				<top>82</top>
+				<width>96</width>
+				<height>96</height>
+				<texture background="true">$VAR[LinuxBoxSectionIconVar]</texture>
 				<aspectratio>keep</aspectratio>
 				<visible>!ListItem.IsParentFolder + !ListItem.IsFolder + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + String.IsEmpty(ListItem.Art(banner)) + [String.Contains(ListItem.Art(thumb),resources/media/) | String.Contains(ListItem.Art(thumb),icon.png)]</visible>
 			</control>
 			<control type="group">
 				<visible>!ListItem.IsParentFolder + ListItem.IsFolder + String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]</visible>
 				<control type="image">
-					<left>16</left>
-					<top>15</top>
-					<width>418</width>
-					<height>235</height>
-					<texture colordiffuse="FF14223B">colors/white.png</texture>
+					<left>11</left>
+					<top>10</top>
+					<width>428</width>
+					<height>3</height>
+					<texture colordiffuse="youtube_accent">colors/white.png</texture>
+					<visible>$PARAM[focused] + String.Contains(Container.PluginName,youtube)</visible>
 				</control>
 				<control type="image">
-					<left>16</left>
-					<top>15</top>
-					<width>5</width>
-					<height>235</height>
+					<left>11</left>
+					<top>10</top>
+					<width>428</width>
+					<height>3</height>
+					<texture colordiffuse="netflix_accent">colors/white.png</texture>
+					<visible>$PARAM[focused] + String.Contains(Container.PluginName,netflix)</visible>
+				</control>
+				<control type="image">
+					<left>11</left>
+					<top>10</top>
+					<width>428</width>
+					<height>3</height>
 					<texture colordiffuse="button_focus">colors/white.png</texture>
+					<visible>$PARAM[focused] + !String.Contains(Container.PluginName,youtube) + !String.Contains(Container.PluginName,netflix)</visible>
+				</control>
+				<control type="image">
+					<left>177</left>
+					<top>70</top>
+					<width>96</width>
+					<height>96</height>
+					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxSectionIconVar]</texture>
+					<aspectratio align="center" aligny="center">keep</aspectratio>
 				</control>
 				<control type="textbox">
-					<left>35</left>
-					<top>32</top>
-					<width>380</width>
-					<height>201</height>
-					<font>font13</font>
+					<left>28</left>
+					<top>184</top>
+					<width>394</width>
+					<height>76</height>
+					<font>font25_title</font>
 					<textcolor>white</textcolor>
 					<align>center</align>
 					<aligny>center</aligny>
 					<label>$INFO[ListItem.Label]</label>
 				</control>
 			</control>
-			<control type="image">
-				<left>60</left>
-				<top>40</top>
-				<width>330</width>
-				<height>185</height>
-				<texture background="true">DefaultFolderBack.png</texture>
-				<aspectratio>keep</aspectratio>
+			<control type="group">
 				<visible>ListItem.IsParentFolder</visible>
+				<control type="image">
+					<left>12</left>
+					<top>11</top>
+					<width>426</width>
+					<height>342</height>
+					<texture colordiffuse="hero_glass">colors/black.png</texture>
+				</control>
+				<control type="image">
+					<left>199</left>
+					<top>96</top>
+					<width>52</width>
+					<height>52</height>
+					<texture>DefaultFolderBack.png</texture>
+					<aspectratio>keep</aspectratio>
+					<colordiffuse>99CBD5E1</colordiffuse>
+				</control>
+				<control type="label">
+					<left>28</left>
+					<top>180</top>
+					<width>394</width>
+					<height>44</height>
+					<font>font25_title</font>
+					<textcolor>grey</textcolor>
+					<align>center</align>
+					<aligny>center</aligny>
+					<label>$LOCALIZE[32006]</label>
+				</control>
 			</control>
 			<control type="group">
 				<left>306</left>
@@ -187,7 +228,7 @@
 				<aligny>center</aligny>
 				<scroll>$PARAM[focused]</scroll>
 				<label>$INFO[ListItem.Label]</label>
-				<visible>![!ListItem.IsParentFolder + ListItem.IsFolder + String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]]</visible>
+				<visible>!ListItem.IsParentFolder + ![ListItem.IsFolder + String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]]</visible>
 			</control>
 			<control type="label">
 				<left>22</left>
@@ -200,6 +241,7 @@
 				<aligny>center</aligny>
 				<scroll>false</scroll>
 				<label>$VAR[LinuxBoxCardSubVar]</label>
+				<visible>!ListItem.IsParentFolder</visible>
 			</control>
 		</definition>
 	</include>
@@ -215,39 +257,39 @@
 				<visible>!$PARAM[focused]</visible>
 			</control>
 			<control type="image">
+				<left>9</left>
+				<top>8</top>
+				<width>432</width>
+				<height>172</height>
+				<texture colordiffuse="netflix_accent">colors/white.png</texture>
+				<visible>$PARAM[focused] + String.Contains(Container.PluginName,netflix)</visible>
+				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
+			</control>
+			<control type="image">
+				<left>9</left>
+				<top>8</top>
+				<width>432</width>
+				<height>172</height>
+				<texture colordiffuse="youtube_accent">colors/white.png</texture>
+				<visible>$PARAM[focused] + String.Contains(Container.PluginName,youtube)</visible>
+				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
+			</control>
+			<control type="image">
+				<left>9</left>
+				<top>8</top>
+				<width>432</width>
+				<height>172</height>
+				<texture colordiffuse="button_focus">colors/white.png</texture>
+				<visible>$PARAM[focused] + !String.Contains(Container.PluginName,netflix) + !String.Contains(Container.PluginName,youtube)</visible>
+				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
+			</control>
+			<control type="image">
 				<left>12</left>
 				<top>11</top>
 				<width>426</width>
 				<height>166</height>
 				<texture colordiffuse="card_surface">colors/white.png</texture>
 				<visible>!$PARAM[focused]</visible>
-			</control>
-			<control type="image">
-				<left>7</left>
-				<top>6</top>
-				<width>436</width>
-				<height>176</height>
-				<texture colordiffuse="netflix_accent">colors/white.png</texture>
-				<visible>$PARAM[focused] + String.Contains(Container.PluginName,netflix)</visible>
-				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
-			</control>
-			<control type="image">
-				<left>7</left>
-				<top>6</top>
-				<width>436</width>
-				<height>176</height>
-				<texture colordiffuse="youtube_accent">colors/white.png</texture>
-				<visible>$PARAM[focused] + String.Contains(Container.PluginName,youtube)</visible>
-				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
-			</control>
-			<control type="image">
-				<left>7</left>
-				<top>6</top>
-				<width>436</width>
-				<height>176</height>
-				<texture colordiffuse="button_focus">colors/white.png</texture>
-				<visible>$PARAM[focused] + !String.Contains(Container.PluginName,netflix) + !String.Contains(Container.PluginName,youtube)</visible>
-				<include condition="$PARAM[focused]">Animation_FocusTextureFade</include>
 			</control>
 			<control type="image">
 				<left>11</left>
@@ -325,64 +367,22 @@
 				</control>
 			</control>
 			<control type="group">
-				<description>Poster/thumbnail card with title</description>
-				<visible>!ListItem.IsParentFolder + [[String.Contains(ListItem.FolderPath,_=set) + [!String.IsEmpty(ListItem.Art(clearlogo)) | !String.IsEmpty(ListItem.Art(banner))]] | [String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner)) + [[!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),icon.png) + !String.Contains(ListItem.Art(landscape),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),icon.png) + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder)]]]]</visible>
+				<description>Section icon / thumbnail card with title</description>
+				<visible>!ListItem.IsParentFolder + [String.Contains(ListItem.FolderPath,_=set) | [String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner))]]</visible>
 				<control type="image">
-					<description>Item artwork: $INFO[ListItem.Label]</description>
-					<left>28</left>
-					<top>48</top>
-					<width>92</width>
-					<height>92</height>
-					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxHubLogoVar]</texture>
+					<description>Item icon: $INFO[ListItem.Label]</description>
+					<left>34</left>
+					<top>56</top>
+					<width>76</width>
+					<height>76</height>
+					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxSectionIconVar]</texture>
 					<aspectratio align="center" aligny="center">keep</aspectratio>
 				</control>
 				<control type="textbox">
 					<description>Card title: $INFO[ListItem.Label]</description>
-					<left>136</left>
+					<left>128</left>
 					<top>24</top>
-					<width>280</width>
-					<height>140</height>
-					<font>font13</font>
-					<textcolor>white</textcolor>
-					<align>left</align>
-					<aligny>center</aligny>
-					<label>$INFO[ListItem.Label]</label>
-				</control>
-			</control>
-			<control type="group">
-				<description>Text-only folder/section card with accessible label</description>
-				<visible>!ListItem.IsParentFolder + String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner)) + ![[!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),icon.png) + !String.Contains(ListItem.Art(landscape),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),icon.png) + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder)]]</visible>
-				<control type="image">
-					<description>Folder badge border</description>
-					<left>28</left>
-					<top>48</top>
-					<width>92</width>
-					<height>92</height>
-					<texture colordiffuse="card_border">colors/white.png</texture>
-				</control>
-				<control type="image">
-					<description>Folder glyph background</description>
-					<left>29</left>
-					<top>49</top>
-					<width>90</width>
-					<height>90</height>
-					<texture colordiffuse="FF14223B">colors/white.png</texture>
-				</control>
-				<control type="image">
-					<description>Folder icon</description>
-					<left>56</left>
-					<top>76</top>
-					<width>36</width>
-					<height>36</height>
-					<texture>DefaultFolder.png</texture>
-					<aspectratio>keep</aspectratio>
-					<colordiffuse>button_focus</colordiffuse>
-				</control>
-				<control type="textbox">
-					<description>Folder title: $INFO[ListItem.Label]</description>
-					<left>136</left>
-					<top>24</top>
-					<width>280</width>
+					<width>288</width>
 					<height>140</height>
 					<font>font13</font>
 					<textcolor>white</textcolor>
@@ -394,34 +394,21 @@
 			<control type="group">
 				<visible>ListItem.IsParentFolder</visible>
 				<control type="image">
-					<left>28</left>
-					<top>48</top>
-					<width>92</width>
-					<height>92</height>
-					<texture colordiffuse="card_border">colors/white.png</texture>
-				</control>
-				<control type="image">
-					<left>29</left>
-					<top>49</top>
-					<width>90</width>
-					<height>90</height>
-					<texture colordiffuse="FF14223B">colors/white.png</texture>
-				</control>
-				<control type="image">
-					<left>56</left>
-					<top>76</top>
-					<width>36</width>
-					<height>36</height>
+					<left>44</left>
+					<top>66</top>
+					<width>56</width>
+					<height>56</height>
 					<texture>DefaultFolderBack.png</texture>
 					<aspectratio>keep</aspectratio>
+					<colordiffuse>99CBD5E1</colordiffuse>
 				</control>
 				<control type="textbox">
-					<left>136</left>
+					<left>128</left>
 					<top>24</top>
-					<width>280</width>
+					<width>288</width>
 					<height>140</height>
 					<font>font13</font>
-					<textcolor>white</textcolor>
+					<textcolor>grey</textcolor>
 					<align>left</align>
 					<aligny>center</aligny>
 					<label>$LOCALIZE[32006]</label>
@@ -560,28 +547,28 @@
 			<include>Visible_Right</include>
 			<control type="group">
 				<left>0</left>
-				<top>96</top>
+				<top>108</top>
 				<width>1800</width>
-				<height>124</height>
+				<height>88</height>
 				<control type="image">
 					<left>0</left>
 					<top>0</top>
 					<width>1800</width>
-					<height>124</height>
+					<height>88</height>
 					<texture colordiffuse="card_border">colors/white.png</texture>
 				</control>
 				<control type="image">
 					<left>1</left>
 					<top>1</top>
 					<width>1798</width>
-					<height>122</height>
+					<height>86</height>
 					<texture colordiffuse="hero_glass">colors/black.png</texture>
 				</control>
 				<control type="image">
 					<left>0</left>
 					<top>0</top>
 					<width>6</width>
-					<height>124</height>
+					<height>88</height>
 					<texture colordiffuse="netflix_accent">colors/white.png</texture>
 					<visible>String.Contains(Container.PluginName,netflix)</visible>
 				</control>
@@ -589,7 +576,7 @@
 					<left>0</left>
 					<top>0</top>
 					<width>6</width>
-					<height>124</height>
+					<height>88</height>
 					<texture colordiffuse="youtube_accent">colors/white.png</texture>
 					<visible>String.Contains(Container.PluginName,youtube)</visible>
 				</control>
@@ -597,121 +584,147 @@
 					<left>0</left>
 					<top>0</top>
 					<width>6</width>
-					<height>124</height>
+					<height>88</height>
 					<texture colordiffuse="button_focus">colors/white.png</texture>
 					<visible>!String.Contains(Container.PluginName,netflix) + !String.Contains(Container.PluginName,youtube)</visible>
 				</control>
 				<control type="group">
-					<visible>!ListItem.IsParentFolder + [!String.IsEmpty(ListItem.Art(clearlogo)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),plugin.video.youtube/resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),icon.png)] | [!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)]]</visible>
+					<visible>!ListItem.IsParentFolder + [!String.IsEmpty(ListItem.Art(clearlogo)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)]]</visible>
 					<control type="image">
-						<left>20</left>
-						<top>16</top>
-						<width>184</width>
-						<height>92</height>
-						<animation effect="slide" end="26,0" time="0" condition="String.IsEqual(ListItem.Label,Marvel)">Conditional</animation>
+						<left>18</left>
+						<top>12</top>
+						<width>112</width>
+						<height>64</height>
+						<animation effect="slide" end="18,0" time="0" condition="String.IsEqual(ListItem.Label,Marvel)">Conditional</animation>
 						<aspectratio align="center" aligny="center">keep</aspectratio>
 						<texture background="true">$VAR[LinuxBoxHeroThumbVar]</texture>
 					</control>
 					<control type="image">
-						<left>224</left>
-						<top>16</top>
+						<left>144</left>
+						<top>14</top>
 						<width>1</width>
-						<height>92</height>
+						<height>60</height>
 						<texture colordiffuse="card_border">colors/white.png</texture>
 					</control>
 					<control type="label">
-						<left>242</left>
-						<top>6</top>
-						<width>1160</width>
+						<left>162</left>
+						<top>12</top>
+						<width>1240</width>
 						<height>34</height>
-						<font>font30_title</font>
+						<font>font25_title</font>
 						<textcolor>white</textcolor>
 						<aligny>center</aligny>
 						<scroll>false</scroll>
 						<label>$INFO[ListItem.Label]</label>
+						<visible>!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2) | [!String.IsEmpty(ListItem.Plot) + !String.IsEqual(ListItem.Plot,ListItem.Label)]</visible>
 					</control>
 					<control type="label">
-						<left>242</left>
-						<top>40</top>
-						<width>1526</width>
-						<height>24</height>
+						<left>162</left>
+						<top>26</top>
+						<width>1240</width>
+						<height>36</height>
+						<font>font25_title</font>
+						<textcolor>white</textcolor>
+						<aligny>center</aligny>
+						<scroll>false</scroll>
+						<label>$INFO[ListItem.Label]</label>
+						<visible>![!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2) | [!String.IsEmpty(ListItem.Plot) + !String.IsEqual(ListItem.Plot,ListItem.Label)]]</visible>
+					</control>
+					<control type="label">
+						<left>162</left>
+						<top>48</top>
+						<width>1240</width>
+						<height>28</height>
 						<font>font12</font>
 						<textcolor>button_focus</textcolor>
 						<aligny>center</aligny>
+						<scroll>false</scroll>
 						<label>$VAR[LinuxBoxHeroMetaVar]</label>
-					</control>
-					<control type="textbox">
-						<left>242</left>
-						<top>66</top>
-						<width>1526</width>
-						<height>52</height>
-						<font>font10</font>
-						<textcolor>grey</textcolor>
-						<label>$INFO[ListItem.Plot]</label>
-						<visible>!String.IsEmpty(ListItem.Plot)</visible>
+						<visible>!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2)</visible>
 					</control>
 					<control type="label">
-						<left>242</left>
-						<top>68</top>
-						<width>1526</width>
-						<height>30</height>
+						<left>162</left>
+						<top>48</top>
+						<width>1596</width>
+						<height>28</height>
 						<font>font10</font>
 						<textcolor>grey</textcolor>
-						<label>$LOCALIZE[32009]</label>
-						<visible>String.IsEmpty(ListItem.Plot)</visible>
+						<aligny>center</aligny>
+						<scroll>false</scroll>
+						<label>$INFO[ListItem.Plot]</label>
+						<visible>![!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2)] + !String.IsEmpty(ListItem.Plot) + !String.IsEqual(ListItem.Plot,ListItem.Label)</visible>
 					</control>
 				</control>
 				<control type="group">
-					<visible>ListItem.IsParentFolder | ![!String.IsEmpty(ListItem.Art(clearlogo)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),plugin.video.youtube/resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),icon.png)] | [!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)]]</visible>
+					<visible>ListItem.IsParentFolder | ![!String.IsEmpty(ListItem.Art(clearlogo)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)]]</visible>
 					<control type="label">
-						<left>24</left>
-						<top>6</top>
-						<width>1378</width>
+						<left>26</left>
+						<top>26</top>
+						<width>1376</width>
+						<height>36</height>
+						<font>font25_title</font>
+						<textcolor>grey</textcolor>
+						<aligny>center</aligny>
+						<scroll>false</scroll>
+						<label>$LOCALIZE[32006]</label>
+						<visible>ListItem.IsParentFolder</visible>
+					</control>
+					<control type="label">
+						<left>26</left>
+						<top>12</top>
+						<width>1376</width>
 						<height>34</height>
-						<font>font30_title</font>
+						<font>font25_title</font>
 						<textcolor>white</textcolor>
 						<aligny>center</aligny>
 						<scroll>false</scroll>
 						<label>$INFO[ListItem.Label]</label>
+						<visible>!ListItem.IsParentFolder + [!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2) | [!String.IsEmpty(ListItem.Plot) + !String.IsEqual(ListItem.Plot,ListItem.Label)]]</visible>
 					</control>
 					<control type="label">
-						<left>24</left>
-						<top>40</top>
-						<width>1744</width>
-						<height>24</height>
+						<left>26</left>
+						<top>26</top>
+						<width>1376</width>
+						<height>36</height>
+						<font>font25_title</font>
+						<textcolor>white</textcolor>
+						<aligny>center</aligny>
+						<scroll>false</scroll>
+						<label>$INFO[ListItem.Label]</label>
+						<visible>!ListItem.IsParentFolder + ![!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2) | [!String.IsEmpty(ListItem.Plot) + !String.IsEqual(ListItem.Plot,ListItem.Label)]]</visible>
+					</control>
+					<control type="label">
+						<left>26</left>
+						<top>48</top>
+						<width>1376</width>
+						<height>28</height>
 						<font>font12</font>
 						<textcolor>button_focus</textcolor>
 						<aligny>center</aligny>
+						<scroll>false</scroll>
 						<label>$VAR[LinuxBoxHeroMetaVar]</label>
-					</control>
-					<control type="textbox">
-						<left>24</left>
-						<top>66</top>
-						<width>1744</width>
-						<height>52</height>
-						<font>font10</font>
-						<textcolor>grey</textcolor>
-						<label>$INFO[ListItem.Plot]</label>
-						<visible>!String.IsEmpty(ListItem.Plot)</visible>
+						<visible>!ListItem.IsParentFolder + [!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2)]</visible>
 					</control>
 					<control type="label">
-						<left>24</left>
-						<top>68</top>
-						<width>1744</width>
-						<height>30</height>
+						<left>26</left>
+						<top>48</top>
+						<width>1732</width>
+						<height>28</height>
 						<font>font10</font>
 						<textcolor>grey</textcolor>
-						<label>$LOCALIZE[32009]</label>
-						<visible>String.IsEmpty(ListItem.Plot)</visible>
+						<aligny>center</aligny>
+						<scroll>false</scroll>
+						<label>$INFO[ListItem.Plot]</label>
+						<visible>!ListItem.IsParentFolder + ![!String.IsEmpty(ListItem.Season) | !String.IsEmpty(ListItem.Year) | !String.IsEmpty(ListItem.Genre) | !String.IsEmpty(ListItem.Duration) | !String.IsEmpty(ListItem.Label2)] + !String.IsEmpty(ListItem.Plot) + !String.IsEqual(ListItem.Plot,ListItem.Label)</visible>
 					</control>
 				</control>
 				<control type="label">
 					<description>Active provider/content badge</description>
-					<left>1416</left>
+					<left>1456</left>
 					<top>12</top>
-					<width>360</width>
-					<height>30</height>
-					<font>font10</font>
+					<width>320</width>
+					<height>34</height>
+					<font>font12</font>
 					<textcolor>grey</textcolor>
 					<scroll>false</scroll>
 					<align>right</align>
@@ -722,9 +735,9 @@
 			<control type="panel" id="500">
 				<description>Streaming catalog and brand hub grid</description>
 				<left>0</left>
-				<top>232</top>
+				<top>216</top>
 				<width>1800</width>
-				<height>780</height>
+				<height>788</height>
 				<onleft>9000</onleft>
 				<onright>531</onright>
 				<onup condition="Integer.IsGreater(Container.NumPages,1)">500</onup>

@@ -31,6 +31,8 @@ pub const ACCOUNTS_ACCOUNTS_UI_PY: &str =
     include_str!("../../../assets/kodi/addons/service.linuxbox.accounts/accounts_ui.py");
 pub const ACCOUNTS_SYSTEM_UI_PY: &str =
     include_str!("../../../assets/kodi/addons/service.linuxbox.accounts/system_ui.py");
+pub const ACCOUNTS_DISPLAY_UI_PY: &str =
+    include_str!("../../../assets/kodi/addons/service.linuxbox.accounts/display_ui.py");
 pub const ACCOUNTS_PLAYBACK_TRACKS_PY: &str =
     include_str!("../../../assets/kodi/addons/service.linuxbox.accounts/playback_tracks.py");
 pub const ACCOUNTS_PLAYBACK_PROMPT_PY: &str =
@@ -112,7 +114,7 @@ pub const INPUTSTREAM_ADAPTIVE_SETTINGS_XML: &str = "\
 pub const YOUTUBE_SETTINGS_XML: &str = "\
 <settings version=\"2\">
   <setting id=\"kodion.setup_wizard\" default=\"false\">false</setting>
-  <setting id=\"kodion.thumbnail.size\" default=\"false\">5</setting>
+  <setting id=\"kodion.thumbnail.size\" default=\"false\">2</setting>
   <setting id=\"kodion.fanart.selection\" default=\"false\">3</setting>
 </settings>
 ";

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/types.h>
+#include "linuxbox-json-util.h"
 
 typedef void (*LbGCallback)(void);
 typedef int (*LbGSourceFn)(void *);
@@ -131,19 +132,36 @@ static void lb_connect(GtkApi *g, void *inst, const char *sig, uintptr_t fn_addr
     g->signal_connect_data(inst, sig, cb, data, NULL, 0);
 }
 
+static void lb_theme_hex(const char *js, const char *key, const char *fallback, char *dst, size_t cap) {
+    lb_json_str(js, key, dst, cap);
+    if (dst[0] != '#' || strlen(dst) != 7) snprintf(dst, cap, "%s", fallback);
+}
+
 static void lb_apply_cyber_css(GtkApi *g, void *win) {
-    static const char *kCss =
-        "window, scrolledwindow, viewport { background: #0b1120; color: #f8fafc; font-size: 12pt; }\n"
-        "notebook header { background: #090e1a; border-bottom: 1px solid #1e293b; }\n"
-        "notebook tab { padding: 8px 16px; color: #94a3b8; font-weight: bold; }\n"
-        "notebook tab:checked { color: #38bdf8; border-bottom: 2px solid #38bdf8; }\n"
-        "frame { border: 1px solid #1e293b; border-radius: 8px; padding: 6px; background: #0f172a; }\n"
-        "frame > label { color: #38bdf8; font-weight: bold; padding: 0 6px; }\n"
-        "button { background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 5px 10px; }\n"
-        "button:hover { background: #26354d; border-color: #38bdf8; }\n"
-        "entry, combobox button { background: #090e1a; color: #f8fafc; border: 1px solid #334155; border-radius: 5px; }\n";
+    char th[1024], bg[16], panel[16], sf[16], sf_f[16], br[16], ac[16], fg[16], mu[16], css[1536];
+    th[0] = '\0';
+    (void)lb_read_small_file("/etc/linuxbox/theme.json", th, sizeof(th));
+    lb_theme_hex(th, "bg", "#070A10", bg, sizeof(bg));
+    lb_theme_hex(th, "panel", "#0D1320", panel, sizeof(panel));
+    lb_theme_hex(th, "surface", "#121828", sf, sizeof(sf));
+    lb_theme_hex(th, "surface_focus", "#1A243C", sf_f, sizeof(sf_f));
+    lb_theme_hex(th, "border", "#1E293B", br, sizeof(br));
+    lb_theme_hex(th, "accent", "#38BDF8", ac, sizeof(ac));
+    lb_theme_hex(th, "fg", "#F4F7FB", fg, sizeof(fg));
+    lb_theme_hex(th, "muted", "#9AA7B8", mu, sizeof(mu));
+    snprintf(css, sizeof(css),
+        "window, scrolledwindow, viewport { background: %s; color: %s; font-size: 12pt; }\n"
+        "notebook header { background: %s; border-bottom: 1px solid %s; }\n"
+        "notebook tab { padding: 8px 16px; color: %s; font-weight: bold; }\n"
+        "notebook tab:checked { color: %s; border-bottom: 2px solid %s; }\n"
+        "frame { border: 1px solid %s; border-radius: 8px; padding: 6px; background: %s; }\n"
+        "frame > label { color: %s; font-weight: bold; padding: 0 6px; }\n"
+        "button { background: %s; color: %s; border: 1px solid %s; border-radius: 6px; padding: 5px 10px; }\n"
+        "button:hover { background: %s; border-color: %s; }\n"
+        "entry, combobox button { background: %s; color: %s; border: 1px solid %s; border-radius: 5px; }\n",
+        bg, fg, panel, br, mu, ac, ac, br, panel, ac, sf, fg, br, sf_f, ac, bg, fg, br);
     void *prov = g->css_provider_new();
-    if (prov && g->css_load_data(prov, kCss, (ssize_t)strlen(kCss), NULL)) {
+    if (prov && g->css_load_data(prov, css, (ssize_t)strlen(css), NULL)) {
         g->css_add_for_screen(g->widget_get_screen(win), prov, 600u);
     }
 }

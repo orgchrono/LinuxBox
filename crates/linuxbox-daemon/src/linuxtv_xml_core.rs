@@ -197,9 +197,22 @@ mod tests {
         assert!(!should_upgrade_existing("advancedsettings.xml", &adv, false));
 
         let (yt, ch) = patch_youtube_settings_xml(
-            "<settings version=\"2\"><setting id=\"kodion.thumbnail.size\" default=\"true\">0</setting></settings>",
+            "<settings version=\"2\"><setting id=\"kodion.thumbnail.size\" default=\"true\">0</setting><setting id=\"youtube.folder.my_subscriptions.sources\">subscriptions,saved_playlists,bookmark_channels,bookmark_playlists</setting></settings>",
         );
-        assert!(ch && yt.contains("id=\"kodion.thumbnail.size\" default=\"false\">5</setting>"));
+        assert!(ch && yt.contains("id=\"kodion.thumbnail.size\" default=\"false\">2</setting>"));
+        assert!(yt.contains("id=\"youtube.folder.history.playlist\" default=\"false\">local</setting>"));
+        assert!(yt.contains("id=\"youtube.folder.watch_later.playlist\" default=\"false\">local</setting>"));
+        assert!(yt.contains("id=\"youtube.folder.my_subscriptions.sources\" default=\"false\">saved_playlists,bookmark_channels,bookmark_playlists</setting>"));
+        assert!(yt.contains("id=\"requests.timeout.connect\" default=\"false\">5</setting>"));
+        assert!(yt.contains("id=\"kodion.cache.size\" default=\"false\">60</setting>"));
+        let (yt_v3, _) = patch_youtube_settings_xml(
+            "<settings version=\"2\"><setting id=\"youtube.api.key\" default=\"false\">KEY</setting><setting id=\"youtube.folder.my_subscriptions.sources\">subscriptions,bookmark_channels,bookmark_playlists</setting></settings>",
+        );
+        assert!(yt_v3.contains("id=\"youtube.folder.my_subscriptions.sources\" default=\"false\">subscriptions,saved_playlists,bookmark_channels,bookmark_playlists</setting>"));
+        let (yt_custom, _) = patch_youtube_settings_xml(
+            "<settings version=\"2\"><setting id=\"youtube.folder.history.playlist\" default=\"false\">PL_CUSTOM</setting></settings>",
+        );
+        assert!(yt_custom.contains(">PL_CUSTOM</setting>"));
 
         let (vs, vch) = patch_guisettings_viewstates("<guisettings><viewstates><videofiles><viewmode>720896</viewmode></videofiles></viewstates></guisettings>");
         assert!(vch && vs.contains("<viewmode>66036</viewmode>"));

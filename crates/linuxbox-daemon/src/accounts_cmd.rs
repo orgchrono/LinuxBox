@@ -18,9 +18,18 @@ use crate::web_core::HttpRequest;
 use crate::web_proxy::{handle_csrf_json_post, send_bytes};
 
 pub fn build_accounts_status(cfg: &RuntimeConfig, home_override: Option<&Path>) -> Value {
+    build_accounts_status_opts(cfg, home_override, true)
+}
+
+pub fn build_accounts_status_opts(
+    cfg: &RuntimeConfig,
+    home_override: Option<&Path>,
+    check_kodi_rpc: bool,
+) -> Value {
     let home = home_override.map_or_else(|| resolve_accounts_home(cfg, None), PathBuf::from);
     let lan_ip = detect_lan_ip();
-    let kodi_alive = port_open(&cfg.kodi_rpc_host, cfg.kodi_rpc_port, 80)
+    let kodi_alive = check_kodi_rpc
+        && port_open(&cfg.kodi_rpc_host, cfg.kodi_rpc_port, 80)
         && kodi_jsonrpc(&cfg.kodi_rpc_host, cfg.kodi_rpc_port, "JSONRPC.Ping", None, 1200)
             .ok()
             .and_then(|v| v.as_str().map(|s| s == "pong"))
@@ -260,7 +269,8 @@ pub fn run_cli(cfg: &RuntimeConfig, args: &[String]) -> i32 {
         return handle_qr_png_cli(args, qr_data);
     }
     if args.iter().any(|a| a == "--status-json") {
-        let mut st = build_accounts_status(cfg, Some(&home_dir));
+        let check_rpc = !args.iter().any(|a| a == "--no-rpc");
+        let mut st = build_accounts_status_opts(cfg, Some(&home_dir), check_rpc);
         if let Some(obj) = st.as_object_mut() {
             obj.insert("home".into(), json!(home_dir.to_string_lossy()));
         }

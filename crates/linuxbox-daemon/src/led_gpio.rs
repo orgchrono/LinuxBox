@@ -148,6 +148,7 @@ impl GpioClient {
 
             // SAFETY: `cfd` is open and `req` matches `struct gpiohandle_request` (364 bytes).
             let rc = unsafe { libc::ioctl(cfd, gpio_ioctl(GPIO_GET_LINEHANDLE_IOCTL), &mut req) };
+            // SAFETY: `cfd` is an owned open gpiochip descriptor closed right after handle acquisition.
             unsafe { libc::close(cfd) };
             if rc == 0 && req.fd > 0 {
                 self.handles.insert(key, (req.fd, target_dir));

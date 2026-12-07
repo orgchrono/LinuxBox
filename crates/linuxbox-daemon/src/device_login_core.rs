@@ -171,6 +171,10 @@ fn yt_runs_text(val: Option<&Value>) -> String {
     String::new()
 }
 
+fn parse_dur_secs(raw: &str) -> u64 {
+    raw.split(':').filter_map(|p| p.trim().parse::<u64>().ok()).fold(0u64, |acc, v| acc * 60 + v)
+}
+
 pub fn parse_innertube_renderers(root: &Value, max_results: usize) -> Vec<Value> {
     let mut items = Vec::new();
     let mut seen = BTreeSet::new();
@@ -201,8 +205,9 @@ pub fn parse_innertube_renderers(root: &Value, max_results: usize) -> Vec<Value>
                                 "title": if title.is_empty() { vid } else { &title },
                                 "channel": ch,
                                 "duration": dur,
+                                "duration_sec": parse_dur_secs(&dur),
                                 "views": views,
-                                "thumb": format!("https://i.ytimg.com/vi/{vid}/hq720.jpg"),
+                                "thumb": format!("https://i.ytimg.com/vi/{vid}/hqdefault.jpg"),
                             }));
                         }
                     }

@@ -257,7 +257,7 @@ fn renders_runtime_configs_overlay_ir_and_schemas() {
 
     let sysctl = plan.render_sysctl_conf();
     assert!(sysctl.contains("vm.oom_kill_allocating_task=0"));
-    assert!(sysctl.contains("vm.swappiness=80"));
+    assert!(sysctl.contains("vm.swappiness=100"));
     assert!(sysctl.contains("vm.vfs_cache_pressure=65"));
     assert!(sysctl.contains("vm.min_free_kbytes=12288"));
 

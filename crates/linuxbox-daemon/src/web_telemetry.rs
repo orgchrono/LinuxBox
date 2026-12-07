@@ -39,7 +39,7 @@ pub fn collect_telemetry(cfg: &RuntimeConfig) -> Value {
         }
     }
 
-    let swappiness = read_trimmed("/proc/sys/vm/swappiness").filter(|s| !s.is_empty()).unwrap_or_else(|| "80".into());
+    let swappiness = read_trimmed("/proc/sys/vm/swappiness").filter(|s| !s.is_empty()).unwrap_or_else(|| "100".into());
     let uptime = read_trimmed("/proc/uptime")
         .and_then(|raw| raw.split_whitespace().next()?.split('.').next()?.parse::<u64>().ok())
         .map_or_else(|| "Active".into(), |s| format!("{}h {}m", s / 3600, (s % 3600) / 60));

@@ -3,6 +3,7 @@
 pub mod board;
 pub mod config;
 pub mod defaults;
+pub mod defaults_catalog;
 pub mod edition;
 pub mod profile;
 pub mod remote;
@@ -30,7 +31,7 @@ pub use config::{
 pub use defaults::{
     DEFAULTS, DefaultsSpec, DefaultsValuesSpec, HardwareDefaultsSpec, IrDefaultsSpec,
     LedEffectKind, LedEffectSpec, LedsDefaultsSpec, NetworkDefaultsSpec, PathsDefaultsSpec,
-    SocPinRef, SocPinSpec, SocProfileSpec, StreamingPlatformSpec,
+    SocPinRef, SocPinSpec, SocProfileSpec, StreamingPlatformSpec, ThemeSpec,
 };
 pub use edition::{EditionDefaultMode, EditionSpec};
 pub use profile::{HubLink, OpenRcSpec, PackageList, ProfileSpec};

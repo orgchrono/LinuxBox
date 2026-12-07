@@ -57,6 +57,7 @@ pub struct PerfHudSnapshot<'a> {
     pub ram_used_mb: u64,
     pub ram_total_mb: u64,
     pub zram_used_mb: u64,
+    pub zram_compr_mb: u64,
     pub zram_total_mb: u64,
     pub cma_free_mb: u64,
     pub cma_total_mb: u64,
@@ -69,6 +70,7 @@ pub struct PerfHudSnapshot<'a> {
     pub net_ip: &'a str,
     pub net_rx_kbs: u64,
     pub net_tx_kbs: u64,
+    pub img_path: &'a str,
 }
 
 /// Parses `cpu0`..`cpu3` jiffy totals from `/proc/stat`.

@@ -280,4 +280,29 @@ static void claim_pid(const char *pid_path) {
     }
 }
 
+static uint64_t load_or_init_splash_t0_ms(const char *t0_path) {
+    uint64_t now_ms = now_ns() / 1000000ULL;
+    if (t0_path && t0_path[0] && !flag_absent("/run/linuxbox-loading")) {
+        FILE *f = fopen(t0_path, "r");
+        if (f) {
+            unsigned long long saved = 0ULL;
+            int ok = fscanf(f, "%llu", &saved);
+            fclose(f);
+            if (ok == 1 && (uint64_t)saved <= now_ms && (now_ms - (uint64_t)saved) < 120000ULL) {
+                return (uint64_t)saved;
+            }
+        }
+    }
+    if (t0_path && t0_path[0]) {
+        int fd = open(t0_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        if (fd >= 0) {
+            char tmp[32];
+            int n = snprintf(tmp, sizeof(tmp), "%llu\n", (unsigned long long)now_ms);
+            if (n > 0) wr_str(fd, tmp, (size_t)n);
+            close(fd);
+        }
+    }
+    return now_ms;
+}
+
 #endif /* LINUXBOX_SPLASH_UTIL_H */

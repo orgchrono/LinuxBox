@@ -11,12 +11,14 @@ STATE_TH="$USER_HOME/.e16_active_theme"
 
 ensure_custom_themes() {
     [ ! -d "$THEMES_DIR/winter" ] && return 0
-    for tname in "Nura-CyberDark" "Nura-Nordic-Blue" "Nura-MacOS-Glass"; do
+    for spec in "Nura-CyberDark:56 189 248" "Nura-OLED-Obsidian:0 212 255" "Nura-Cinema-Amber:245 158 11" "Nura-Nord-Slate:136 192 208"; do
+        tname=${spec%%:*}
+        rgb=${spec#*:}
         if [ ! -d "$THEMES_DIR/$tname" ] || [ ! -s "$THEMES_DIR/$tname/borders.cfg" ] || [ ! -s "$THEMES_DIR/$tname/imageclasses.cfg" ]; then
             rm -rf "${THEMES_DIR:?}/${tname:?}" 2>/dev/null || true
             cp -a "$THEMES_DIR/winter" "$THEMES_DIR/$tname" 2>/dev/null || true
             if [ -d "$THEMES_DIR/$tname" ]; then
-                find "$THEMES_DIR/$tname" -name "*.cfg" -exec sed -i 's/255 255 255/220 235 255/g' {} + 2>/dev/null || true
+                find "$THEMES_DIR/$tname" -name "*.cfg" -exec sed -i "s/255 255 255/$rgb/g" {} + 2>/dev/null || true
                 chmod -R a+rX "$THEMES_DIR/$tname" 2>/dev/null || true
             fi
         fi
@@ -31,9 +33,9 @@ fi
 if [ "$CHOICE" = "--next" ]; then
     CUR=$(cat "$STATE_TH" 2>/dev/null || echo "${LINUXBOX_THEME:-Nura-CyberDark}")
     case "$CUR" in
-        Nura-CyberDark) CHOICE="Nura-Nordic-Blue" ;;
-        Nura-Nordic-Blue) CHOICE="Nura-MacOS-Glass" ;;
-        Nura-MacOS-Glass) CHOICE="winter" ;;
+        Nura-CyberDark) CHOICE="Nura-OLED-Obsidian" ;;
+        Nura-OLED-Obsidian) CHOICE="Nura-Cinema-Amber" ;;
+        Nura-Cinema-Amber) CHOICE="Nura-Nord-Slate" ;;
         *) CHOICE="Nura-CyberDark" ;;
     esac
 fi

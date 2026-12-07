@@ -55,7 +55,7 @@ pub fn patch_estuary_variables_xml(xml: &str, card_thumb_var: &str) -> Result<St
         "<variable name=\"LinuxBoxCardSubVar\"", "<variable name=\"AlpineCardSubVar\"",
         "<variable name=\"LinuxBoxHeroMetaVar\"", "<variable name=\"AlpineHeroMetaVar\"",
         "<variable name=\"LinuxBoxHeroBadgeVar\"", "<variable name=\"LinuxBoxHubLogoVar\"",
-        "<variable name=\"LinuxBoxHeroThumbVar\"",
+        "<variable name=\"LinuxBoxHeroThumbVar\"", "<variable name=\"LinuxBoxSectionIconVar\"",
     ];
     let mut cleaned = xml.to_string();
     for pat in prefixes {
@@ -150,8 +150,6 @@ pub fn patch_topbar_clock_xml(xml: &str) -> String {
             out.push(format!("{ind}<right>48</right>"));
         } else if t == "<width>900</width>" && prev == "<orientation>horizontal</orientation>" && p3 == "<right>20</right>" {
             out.push(format!("{ind}<width>960</width>"));
-        } else if t == "<width>auto</width>" && p3 == "<font>font_clock</font>" {
-            out.push(format!("{ind}<width>280</width>\n{ind}<align>right</align>"));
         } else if t == "<width>600</width>" && p2 == "<right>20</right>" && next == "<align>right</align>" {
             out.push(format!("{ind}<width>280</width>"));
         } else {
@@ -210,7 +208,7 @@ mod tests {
         assert!(po.contains("msgctxt \"#32001\"") && po.contains("msgstr \"Ola\""));
         let inc = "<control type=\"grouplist\">\n\t<top>0</top>\n\t<align>right</align>\n\t<right>20</right>\n\t<height>200</height>\n\t<orientation>horizontal</orientation>\n\t<width>900</width>\n\t<control type=\"label\">\n\t\t<font>font_clock</font>\n\t\t<shadowcolor>text_shadow</shadowcolor>\n\t\t<height>200</height>\n\t\t<width>auto</width>\n\t\t<label>$INFO[System.Time]</label>\n\t</control>\n</control>\n<control type=\"grouplist\">\n\t<right>10</right>\n\t<top>70</top>\n</control>\n";
         let inc1 = patch_topbar_clock_xml(inc);
-        assert!(inc1.contains("<right>48</right>") && inc1.contains("<width>960</width>") && inc1.contains("<width>280</width>\n\t\t<align>right</align>") && inc1.matches("<right>48</right>").count() == 2);
+        assert!(inc1.contains("<right>48</right>") && inc1.contains("<width>960</width>") && inc1.contains("<width>auto</width>") && !inc1.contains("<width>280</width>") && inc1.matches("<right>48</right>").count() == 2);
         assert_eq!(inc1, patch_topbar_clock_xml(&inc1));
         let ov = "<control type=\"label\">\n\t<font>font_clock</font>\n\t<top>0</top>\n\t<right>20</right>\n\t<height>200</height>\n\t<width>600</width>\n\t<align>right</align>\n\t<label>$INFO[System.Time]</label>\n</control>\n<control type=\"grouplist\">\n\t<right>24</right>\n\t<top>74</top>\n</control>\n";
         let ov1 = patch_topbar_clock_xml(ov);

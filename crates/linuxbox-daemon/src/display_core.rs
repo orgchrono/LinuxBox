@@ -9,6 +9,7 @@ pub struct DisplayConfig {
     pub contrast: u8,
     pub night_mode: String,
     pub dim_pct: u8,
+    pub theme: String,
 }
 
 impl DisplayConfig {
@@ -18,6 +19,9 @@ impl DisplayConfig {
         let mut next = validate_and_merge_display(&def, obj).unwrap_or(def);
         if next.night_mode.is_empty() {
             next.night_mode = "off".to_string();
+        }
+        if next.theme.is_empty() {
+            next.theme = "cyberdark".to_string();
         }
         next
     }
@@ -30,7 +34,20 @@ impl Default for DisplayConfig {
             contrast: 50,
             night_mode: "off".to_string(),
             dim_pct: 0,
+            theme: "cyberdark".to_string(),
         }
+    }
+}
+
+/// Normalizes declarative dark-theme aliases to canonical SSOT theme IDs.
+#[must_use]
+pub fn normalize_theme_id(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "cyberdark" | "nura-cyberdark" | "skindefault" | "defaults" => Some("cyberdark"),
+        "oled-obsidian" | "oled" | "obsidian" | "nura-oled-obsidian" => Some("oled-obsidian"),
+        "midnight-amber" | "cinema-amber" | "amber" | "nura-cinema-amber" => Some("midnight-amber"),
+        "nord-slate" | "nord" | "slate" | "nura-nord-slate" => Some("nord-slate"),
+        _ => None,
     }
 }
 
@@ -75,6 +92,12 @@ pub fn validate_and_merge_display(
         }
         next.night_mode = low;
     }
+    if let Some(th) = patch.get("theme").and_then(Value::as_str) {
+        let Some(norm) = normalize_theme_id(th) else {
+            return Err(format!("Unsupported theme '{th}'"));
+        };
+        next.theme = norm.to_string();
+    }
     Ok(next)
 }
 
@@ -84,6 +107,7 @@ pub fn display_status_json(cfg: &DisplayConfig) -> Value {
         "contrast": cfg.contrast,
         "night_mode": cfg.night_mode,
         "dim_pct": cfg.dim_pct,
+        "theme": cfg.theme,
         "tint_argb": night_tint_argb(&cfg.night_mode),
         "dim_argb": dim_overlay_argb(cfg.dim_pct),
     })
@@ -133,6 +157,26 @@ pub fn patch_guisettings_display_values(xml: &str, brightness: u8, contrast: u8)
     (out, true)
 }
 
+/// Updates `<setting id="lookandfeel.skincolors" ...>` in Kodi `guisettings.xml` cleanly.
+pub fn patch_guisettings_skin_colors(xml: &str, kodi_colors_val: &str) -> (String, bool) {
+    let needle = "id=\"lookandfeel.skincolors\"";
+    let Some(pos) = xml.find(needle) else { return (xml.to_string(), false) };
+    let Some(rel_gt) = xml[pos..].find('>') else { return (xml.to_string(), false) };
+    let tag_start = xml[..pos].rfind("<setting").unwrap_or(pos);
+    let inner_start = pos + rel_gt + 1;
+    let Some(rel_close) = xml[inner_start..].find("</setting>") else { return (xml.to_string(), false) };
+    let close_end = inner_start + rel_close + "</setting>".len();
+    let replacement = format!("<setting id=\"lookandfeel.skincolors\" default=\"false\">{kodi_colors_val}</setting>");
+    if xml[tag_start..close_end] == replacement {
+        return (xml.to_string(), false);
+    }
+    let mut out = String::with_capacity(xml.len() + 32);
+    out.push_str(&xml[..tag_start]);
+    out.push_str(&replacement);
+    out.push_str(&xml[close_end..]);
+    (out, true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,5 +203,8 @@ mod tests {
         assert!(out.contains("<brightness>65.000000</brightness>"));
         assert!(out.contains("<contrast>55.000000</contrast>"));
         assert!(!patch_guisettings_display_values(&out, next.brightness, next.contrast).1);
+        let (gs, gch) = patch_guisettings_skin_colors("<settings><setting id=\"lookandfeel.skincolors\" default=\"true\">SKINDEFAULT</setting></settings>", "oled-obsidian.xml");
+        assert!(gch && gs.contains(">oled-obsidian.xml</setting>"));
+        assert!(!patch_guisettings_skin_colors(&gs, "oled-obsidian.xml").1);
     }
 }

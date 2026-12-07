@@ -6,7 +6,7 @@
 
 typedef struct {
     GtkApi *g;
-    void *cmb_loc, *cmb_km, *cmb_tz, *cmb_sens, *chk_ok_right, *chk_dev, *chk_adb, *lbl_msg;
+    void *win, *cmb_loc, *cmb_km, *cmb_tz, *cmb_sens, *cmb_theme, *chk_ok_right, *chk_dev, *chk_adb, *lbl_msg;
     int syncing;
 } SysTabCtx;
 
@@ -25,6 +25,9 @@ static void sys_refresh(SysTabCtx *s) {
         if (tz[0]) s->g->combo_set_active_id(s->cmb_tz, tz);
         s->g->combo_set_active_id(s->cmb_sens, sens[0] ? sens : "normal");
         s->g->toggle_set_active(s->chk_ok_right, ok_r);
+        char th[32];
+        lb_json_str(out, "theme", th, sizeof(th));
+        if (s->cmb_theme) s->g->combo_set_active_id(s->cmb_theme, th[0] ? th : "cyberdark");
     }
     const char *d_argv[] = {"sudo", "-n", LB_DAEMON_BIN, "hw-probe", "--dev-status", NULL};
     if (lb_run_cmd(d_argv, NULL, out, sizeof(out)) == 0) {
@@ -60,6 +63,18 @@ static void on_sys_save_locale(void *b, void *data) {
     const char *argv[] = {"sudo", "-n", LB_DAEMON_BIN, "settings-ctl", "apply", payload, NULL};
     int rc = lb_run_cmd(argv, NULL, out, sizeof(out));
     lb_set_status_markup(s->g, s->lbl_msg, rc == 0, rc == 0 ? "Language & keyboard saved." : "Failed saving language.");
+}
+
+static void on_sys_save_theme(void *b, void *data) {
+    (void)b;
+    SysTabCtx *s = (SysTabCtx *)data;
+    const char *th = s->g->combo_get_active_id(s->cmb_theme);
+    const char *chosen = th ? th : "cyberdark";
+    char out[1024];
+    const char *argv[] = {"sudo", "-n", LB_DAEMON_BIN, "display-ctl", "set", "--theme", chosen, NULL};
+    int rc = lb_run_cmd(argv, NULL, out, sizeof(out));
+    if (rc == 0 && s->win) lb_apply_cyber_css(s->g, s->win);
+    lb_set_status_markup(s->g, s->lbl_msg, rc == 0, rc == 0 ? "Dark theme applied across PCBox & LinuxTV." : "Failed applying theme.");
 }
 
 static void on_dev_toggled(void *b, void *data) {
@@ -122,6 +137,18 @@ static void *build_sys_tab(GtkApi *g, SysTabCtx *s) {
     g->box_pack_start(lrow, s->cmb_loc, 1, 1, 0); g->box_pack_start(lrow, s->cmb_km, 0, 1, 0);
     g->box_pack_start(lrow, s->cmb_tz, 1, 1, 0); g->box_pack_start(lrow, bl, 0, 0, 0);
     g->box_pack_start(lf, lrow, 0, 1, 0);
+
+    void *tf = lb_frame_box(g, root, "Appearance & Dark Theme", 6);
+    s->cmb_theme = g->combo_new();
+    g->combo_append(s->cmb_theme, "cyberdark", "Nura CyberDark");
+    g->combo_append(s->cmb_theme, "oled-obsidian", "OLED Obsidian");
+    g->combo_append(s->cmb_theme, "midnight-amber", "Cinema Amber");
+    g->combo_append(s->cmb_theme, "nord-slate", "Nord Slate");
+    void *bt = g->button_new_with_label("Apply Dark Theme");
+    lb_connect(g, bt, "clicked", (uintptr_t)on_sys_save_theme, s);
+    void *trow = g->box_new(0, 8);
+    g->box_pack_start(trow, s->cmb_theme, 1, 1, 0); g->box_pack_start(trow, bt, 0, 0, 0);
+    g->box_pack_start(tf, trow, 0, 1, 0);
 
     void *df = lb_frame_box(g, root, "Developer Mode & Power", 6);
     void *drow = g->box_new(0, 8);

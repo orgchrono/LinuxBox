@@ -1,155 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
-	<include name="LinuxBoxPerfHudBody">
-		<control type="image">
-			<left>0</left>
-			<top>0</top>
-			<width>1872</width>
-			<height>112</height>
-			<texture colordiffuse="F2070A10">colors/black.png</texture>
-		</control>
-		<control type="image">
-			<left>0</left>
-			<top>0</top>
-			<width>1872</width>
-			<height>4</height>
-			<texture colordiffuse="button_focus">colors/white.png</texture>
-		</control>
-		<control type="label">
-			<description>Render frame rate</description>
-			<left>18</left>
-			<top>10</top>
-			<width>180</width>
-			<height>44</height>
-			<font>font25_title</font>
-			<textcolor>FF38D399</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[System.FPS,, FPS]</label>
-		</control>
-		<control type="label">
-			<description>CPU frequency and temperature</description>
-			<left>205</left>
-			<top>10</top>
-			<width>480</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>white</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.CpuMeta)]</label>
-		</control>
-		<control type="label">
-			<description>CPU core 0 fixed column</description>
-			<left>690</left>
-			<top>10</top>
-			<width>155</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>blue</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Core0)]</label>
-		</control>
-		<control type="label">
-			<description>CPU core 1 fixed column</description>
-			<left>850</left>
-			<top>10</top>
-			<width>155</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>blue</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Core1)]</label>
-		</control>
-		<control type="label">
-			<description>CPU core 2 fixed column</description>
-			<left>1010</left>
-			<top>10</top>
-			<width>155</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>blue</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Core2)]</label>
-		</control>
-		<control type="label">
-			<description>CPU core 3 fixed column</description>
-			<left>1170</left>
-			<top>10</top>
-			<width>155</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>blue</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Core3)]</label>
-		</control>
-		<control type="label">
-			<description>GPU load and frequency</description>
-			<left>1340</left>
-			<top>10</top>
-			<width>514</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>white</textcolor>
-			<scroll>false</scroll>
-			<align>right</align>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Gpu)]</label>
-		</control>
-		<control type="label">
-			<description>Uptime and load average</description>
-			<left>18</left>
-			<top>58</top>
-			<width>222</width>
-			<height>44</height>
-			<font>font12</font>
-			<textcolor>grey</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Uptime)]</label>
-		</control>
-		<control type="label">
-			<description>Hardware video decoder pipeline status</description>
-			<left>246</left>
-			<top>58</top>
-			<width>438</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>selected</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Vpu)]</label>
-		</control>
-		<control type="label">
-			<description>Active network interface and live throughput</description>
-			<left>690</left>
-			<top>58</top>
-			<width>630</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>FF38D399</textcolor>
-			<scroll>false</scroll>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Net)]</label>
-		</control>
-		<control type="label">
-			<description>System RAM and zRAM swap usage</description>
-			<left>1330</left>
-			<top>58</top>
-			<width>524</width>
-			<height>44</height>
-			<font>font13</font>
-			<textcolor>white</textcolor>
-			<scroll>false</scroll>
-			<align>right</align>
-			<aligny>center</aligny>
-			<label>$INFO[Window(Home).Property(LinuxBoxPerf.Mem)]</label>
-		</control>
-	</include>
 	<include name="LinuxBoxPerfHud">
 		<control type="image" id="1197">
 			<depth>DepthMax</depth>
@@ -169,25 +19,27 @@
 			<texture colordiffuse="$INFO[Window(Home).Property(LinuxBoxDisplay.DimColor)]">colors/black.png</texture>
 			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxDisplay.DimColor))</visible>
 		</control>
-		<control type="group" id="1199">
-			<description>Developer performance telemetry overlay (menus and Home)</description>
+		<control type="image" id="1199">
+			<description>Unified SSOT graphical performance HUD (menus and Home)</description>
 			<depth>DepthMax</depth>
-			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Visible)) + !Window.IsVisible(fullscreenvideo)</visible>
-			<left>24</left>
-			<top>956</top>
-			<width>1872</width>
-			<height>112</height>
-			<include>LinuxBoxPerfHudBody</include>
+			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Visible)) + !String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Img)) + !Window.IsVisible(fullscreenvideo)</visible>
+			<left>1356</left>
+			<top>608</top>
+			<width>540</width>
+			<height>448</height>
+			<aspectratio>keep</aspectratio>
+			<texture background="false">$INFO[Window(Home).Property(LinuxBoxPerf.Img)]</texture>
 		</control>
-		<control type="group" id="1200">
-			<description>Developer performance telemetry overlay (top dock during fullscreen video)</description>
+		<control type="image" id="1200">
+			<description>Unified SSOT graphical performance HUD (fullscreen video)</description>
 			<depth>DepthMax</depth>
-			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Visible)) + Window.IsVisible(fullscreenvideo)</visible>
-			<left>24</left>
-			<top>10</top>
-			<width>1872</width>
-			<height>112</height>
-			<include>LinuxBoxPerfHudBody</include>
+			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Visible)) + !String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Img)) + Window.IsVisible(fullscreenvideo)</visible>
+			<left>1356</left>
+			<top>24</top>
+			<width>540</width>
+			<height>448</height>
+			<aspectratio>keep</aspectratio>
+			<texture background="false">$INFO[Window(Home).Property(LinuxBoxPerf.Img)]</texture>
 		</control>
 	</include>
 </includes>

@@ -13,7 +13,6 @@ use crate::common::{RuntimeConfig, STOP_REQUESTED};
 
 const SPINNER: [char; 4] = ['|', '/', '-', '\\'];
 const BAR_WIDTH: usize = 24;
-const BAR_BLOCK: usize = 6;
 const FRAME_MS: u64 = 100;
 const MAX_SHOW: Duration = Duration::from_secs(90);
 const LINGER: Duration = Duration::from_millis(500);
@@ -58,16 +57,15 @@ impl SplashTarget {
     }
 }
 
-/// Bouncing progress bar, always exactly `BAR_WIDTH + 2` characters wide.
+/// Strictly monotonic forward progress bar, always `BAR_WIDTH + 2` characters wide.
 pub fn bar_frame(tick: usize) -> String {
-    let range = BAR_WIDTH - BAR_BLOCK;
-    let cycle = range * 2;
-    let phase = tick % cycle;
-    let pos = if phase > range { cycle - phase } else { phase };
+    let cap = (BAR_WIDTH * 92) / 100;
+    let fill = ((BAR_WIDTH * 92 * (tick + 1)) / ((tick + 26) * 100)).clamp(1, cap);
+    let sheen = tick % (BAR_WIDTH + 2);
     let mut out = String::with_capacity(BAR_WIDTH + 2);
     out.push('[');
     for i in 0..BAR_WIDTH {
-        out.push(if i >= pos && i < pos + BAR_BLOCK { '=' } else { ' ' });
+        out.push(if i < fill { if i == sheen { '>' } else { '=' } } else { ' ' });
     }
     out.push(']');
     out
@@ -197,18 +195,17 @@ mod tests {
     }
 
     #[test]
-    fn bar_keeps_constant_width_and_bounces() {
-        let mut seen_start = false;
-        let mut seen_end = false;
-        for tick in 0..(BAR_WIDTH * 4) {
+    fn bar_keeps_constant_width_and_advances_monotonically() {
+        let filled = |s: &str| s.chars().filter(|&c| c == '=' || c == '>').count();
+        let mut prev = 0usize;
+        for tick in 0..120 {
             let bar = bar_frame(tick);
             assert_eq!(bar.chars().count(), BAR_WIDTH + 2);
-            assert_eq!(bar.matches('=').count(), BAR_BLOCK);
-            let inner: Vec<char> = bar.chars().skip(1).take(BAR_WIDTH).collect();
-            seen_start |= inner[0] == '=';
-            seen_end |= inner[BAR_WIDTH - 1] == '=';
+            let cur = filled(&bar);
+            assert!(cur >= prev && (1..=BAR_WIDTH).contains(&cur));
+            prev = cur;
         }
-        assert!(seen_start && seen_end, "bar must reach both edges");
+        assert!(prev > BAR_WIDTH / 2);
     }
 
     #[test]

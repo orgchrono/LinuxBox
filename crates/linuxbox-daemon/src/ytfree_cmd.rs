@@ -221,6 +221,23 @@ pub fn try_run_cli(cfg: &RuntimeConfig, home: &Path, args: &[String]) -> Option<
         println!("ok");
         return Some(0);
     }
+    if args.iter().any(|a| a == "--ytfree-labels") {
+        let pairs = [
+            ("title", "ytfree_title", "YouTube Free"), ("search", "ytfree_search", "Search Videos"),
+            ("trending", "ytfree_trending", "Trending"), ("music", "ytfree_music", "Music"),
+            ("gaming", "ytfree_gaming", "Gaming"), ("news", "ytfree_news", "News"),
+            ("sports", "ytfree_sports", "Sports"), ("history", "ytfree_history", "Recent Searches"),
+            ("favorites", "ytfree_favorites", "Local Favorites"), ("fav_menu", "ytfree_fav_menu", "Add / Remove favorite"),
+            ("fav_add", "ytfree_fav_add", "Added to favorites"), ("fav_del", "ytfree_fav_del", "Removed from favorites"),
+            ("search_prompt", "ytfree_search_prompt", "Search YouTube (No API)"), ("no_yt", "ytfree_no_yt", "Add-on plugin.video.youtube not found."),
+        ];
+        let mut out = serde_json::Map::new();
+        for (k, ik, def) in pairs {
+            out.insert(k.into(), json!(cfg.i18n_msg("accounts", ik, def)));
+        }
+        println!("{}", Value::Object(out));
+        return Some(0);
+    }
     if args.iter().any(|a| a == "--ytfree-state") {
         println!("{}", load_ytfree_state(home));
         return Some(0);
@@ -248,7 +265,7 @@ pub fn try_run_cli(cfg: &RuntimeConfig, home: &Path, args: &[String]) -> Option<
                 "title": item.get("title").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(vid),
                 "channel": item.get("channel").and_then(Value::as_str).unwrap_or(""),
                 "duration": item.get("duration").and_then(Value::as_str).unwrap_or(""),
-                "thumb": format!("https://i.ytimg.com/vi/{vid}/hq720.jpg"),
+                "thumb": format!("https://i.ytimg.com/vi/{vid}/hqdefault.jpg"),
             }));
         }
         favs.truncate(100);

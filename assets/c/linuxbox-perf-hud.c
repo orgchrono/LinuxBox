@@ -24,17 +24,52 @@ static void spawn_daemon_cmd(const char *arg1, const char *arg2) {
     }
 }
 
-static unsigned long alloc_hex_color(HudApp *a, const char *hex, unsigned short r, unsigned short g, unsigned short b, HudXftColor *xft_c) {
+#define HUD_THEME_PATH "/etc/linuxbox/theme.json"
+
+static int hex_nibble(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static unsigned long alloc_theme_hex(HudApp *a, const char *th, const char *key, const char *def_hex, HudXftColor *xft_c) {
+    char hex[16];
+    lb_json_str(th, key, hex, sizeof(hex));
+    const char *src = (hex[0] == '#' && strlen(hex) == 7) ? hex : def_hex;
+    int r0 = hex_nibble(src[1]), r1 = hex_nibble(src[2]);
+    int g0 = hex_nibble(src[3]), g1 = hex_nibble(src[4]);
+    int b0 = hex_nibble(src[5]), b1 = hex_nibble(src[6]);
+    unsigned int r8 = (r0 >= 0 && r1 >= 0) ? (unsigned int)(r0 * 16 + r1) : 255u;
+    unsigned int g8 = (g0 >= 0 && g1 >= 0) ? (unsigned int)(g0 * 16 + g1) : 255u;
+    unsigned int b8 = (b0 >= 0 && b1 >= 0) ? (unsigned int)(b0 * 16 + b1) : 255u;
     HudXColor xc;
     memset(&xc, 0, sizeof(xc));
-    if (a->x.parse_color(a->dpy, a->cmap, hex, &xc) && a->x.alloc_color(a->dpy, a->cmap, &xc)) {
+    if (a->x.parse_color(a->dpy, a->cmap, src, &xc) && a->x.alloc_color(a->dpy, a->cmap, &xc)) {
         if (a->xft_ok && xft_c) {
-            HudRenderColor rc = {r, g, b, 65535};
+            HudRenderColor rc = {(unsigned short)(r8 * 257u), (unsigned short)(g8 * 257u), (unsigned short)(b8 * 257u), 65535};
             a->x.xft_color_alloc_value(a->dpy, a->x.default_visual(a->dpy, a->scr), a->cmap, &rc, xft_c);
         }
         return xc.pixel;
     }
     return 0;
+}
+
+static void apply_hud_theme(HudApp *a) {
+    char th[1024];
+    th[0] = '\0';
+    (void)lb_read_small_file(HUD_THEME_PATH, th, sizeof(th));
+    a->px_bg = alloc_theme_hex(a, th, "bg", "#070A10", NULL);
+    a->px_panel = alloc_theme_hex(a, th, "panel", "#0D1320", NULL);
+    a->px_track = alloc_theme_hex(a, th, "track", "#111A2C", NULL);
+    a->px_bar = alloc_theme_hex(a, th, "accent", "#38BDF8", NULL);
+    a->px_border = alloc_theme_hex(a, th, "border", "#1E293B", NULL);
+    a->px_fg = alloc_theme_hex(a, th, "fg", "#F8FAFC", &a->xc_fg);
+    a->px_muted = alloc_theme_hex(a, th, "muted", "#94A3B8", &a->xc_muted);
+    a->px_green = alloc_theme_hex(a, th, "secondary", "#38D399", &a->xc_green);
+    a->px_cyan = alloc_theme_hex(a, th, "accent", "#38BDF8", &a->xc_cyan);
+    a->px_amber = alloc_theme_hex(a, th, "amber", "#FBBF24", &a->xc_amber);
+    a->px_red = alloc_theme_hex(a, th, "red", "#EF4444", &a->xc_red);
 }
 
 static unsigned char scale_net_kbs(int kbs) {
@@ -144,28 +179,23 @@ int main(void) {
         app.font_bold = app.x.xft_font_open_name(app.dpy, app.scr, (sw >= 1800) ? "DejaVu Sans Mono:bold-12" : "DejaVu Sans Mono:bold-10");
         app.xft_ok = (app.font != NULL && app.font_bold != NULL);
     }
-    app.px_bg = alloc_hex_color(&app, "#070A10", 1799, 2570, 4112, NULL);
-    app.px_panel = alloc_hex_color(&app, "#0D1320", 3341, 4883, 8224, NULL);
-    app.px_track = alloc_hex_color(&app, "#111A2C", 4369, 6682, 11308, NULL);
-    app.px_bar = alloc_hex_color(&app, "#38BDF8", 14392, 48573, 63736, NULL);
-    app.px_border = alloc_hex_color(&app, "#1E293B", 7710, 10537, 15163, NULL);
-    app.px_fg = alloc_hex_color(&app, "#F8FAFC", 63736, 64250, 64764, &app.xc_fg);
-    app.px_muted = alloc_hex_color(&app, "#94A3B8", 38036, 41891, 47288, &app.xc_muted);
-    app.px_green = alloc_hex_color(&app, "#38D399", 14392, 54227, 39321, &app.xc_green);
-    app.px_cyan = alloc_hex_color(&app, "#38BDF8", 14392, 48573, 63736, &app.xc_cyan);
-    app.px_amber = alloc_hex_color(&app, "#FBBF24", 64507, 49087, 9252, &app.xc_amber);
-    app.px_red = alloc_hex_color(&app, "#EF4444", 61423, 17476, 17476, &app.xc_red);
+    apply_hud_theme(&app);
 
     HudTelemetry tel;
     memset(&tel, 0, sizeof(tel));
     int xfd = app.x.connection_number(app.dpy);
-    time_t last_mtime = 0; off_t last_size = -1; int last_flag = -1;
+    time_t last_mtime = 0, last_th_mtime = 0; ino_t last_th_ino = 0; off_t last_size = -1, last_th_size = -1; int last_flag = -1;
 
     while (!g_quit) {
         while (waitpid(-1, NULL, WNOHANG) > 0) {}
         int dirty = (g_wakeup != 0);
         g_wakeup = 0;
-        struct stat fst, jst;
+        struct stat fst, jst, tst;
+        if (stat(HUD_THEME_PATH, &tst) == 0 && (tst.st_ino != last_th_ino || tst.st_mtime != last_th_mtime || tst.st_size != last_th_size)) {
+            last_th_ino = tst.st_ino; last_th_mtime = tst.st_mtime; last_th_size = tst.st_size;
+            apply_hud_theme(&app);
+            dirty = 1;
+        }
         int cur_flag = (stat(HUD_FLAG_PATH, &fst) == 0);
         if (cur_flag != last_flag) { last_flag = cur_flag; dirty = 1; }
         int json_changed = (stat(HUD_JSON_PATH, &jst) == 0 && (jst.st_mtime != last_mtime || jst.st_size != last_size));
@@ -185,7 +215,7 @@ int main(void) {
         while (app.x.pending(app.dpy) > 0) {
             HudXEvent ev;
             app.x.next_event(app.dpy, &ev);
-            if (ev.type == HUD_EV_EXPOSE) render_hud(&app, &tel);
+            if (ev.type == HUD_EV_EXPOSE || ev.type == HUD_EV_MAP_NOTIFY || ev.type == HUD_EV_REPARENT_NOTIFY) render_hud(&app, &tel);
             else if (ev.type == HUD_EV_CONFIGURE && ev.xconfigure.width > 120 && ev.xconfigure.height > 20) {
                 app.w = (unsigned int)ev.xconfigure.width; app.h = (unsigned int)ev.xconfigure.height; render_hud(&app, &tel);
             } else if (ev.type == HUD_EV_BUTTON_PRESS) {

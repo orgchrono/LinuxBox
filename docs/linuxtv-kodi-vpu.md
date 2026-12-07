@@ -3,7 +3,7 @@
 > Language: **English** · [Português (Brasil)](i18n/pt-BR/README.md) · [Español](i18n/es/README.md) · [Blueprint](ABOUT.md)
 
 **LinuxTV** is LinuxBox's primary 10-foot full-screen media center mode powered by **Kodi 21 Omega (DRM/GBM)** running natively on mainline Rockchip RK322x drivers. In **`LinuxBox`**, **LinuxTV** is the default boot session (`DEFAULT LinuxTV_Kodi`) sharing the same single-rootfs eMMC install with **PCBox (`Nura OS E16 + Native Control + C11 HUD`)**, switching on demand in ~3 seconds (`mode-switch pcbox` / `linuxtv`, Kodi Home/Power menu, or IR `KEY_F6` / `KEY_TV`).
-Also includes the unified **SSOT Performance HUD** (`Includes_PerfHud.xml` fed from `/run/linuxbox-perf-hud.json` with fixed-width `%3d%%` core columns, auto-anchored at bottom on Home/menus and top during fullscreen video playback so subtitles/SeekBar stay clear).
+Also includes the unified graphical **SSOT Performance HUD** (`/run/linuxbox-perf-hud-{0,1}.png`, `540x448` 4-bit indexed PNG sharing the same SSOT telemetry and `/etc/linuxbox/theme.json` dark-mode palette — `cyberdark`, `oled-obsidian`, `midnight-amber`, `nord-slate` — as PCBox `linuxbox-perf-hud`, auto-anchored bottom-right on Home/menus and top-right during fullscreen playback) plus `Shorts`/`Ao vivo`/section-icon card layouts without nested frames.
 
 ---
 

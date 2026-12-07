@@ -85,10 +85,10 @@ fn e2e_staging_renders_ssot_leds_wifi_cast_and_zero_netsurf() {
 
     let rt_env = fs::read_to_string(rfs.join("etc/linuxbox/runtime.env")).unwrap();
     assert!(rt_env.contains("LINUXBOX_ZRAM_SIZE_MB=\"512\""));
-    assert!(rt_env.contains("LINUXBOX_SWAPPINESS=\"80\""));
+    assert!(rt_env.contains("LINUXBOX_SWAPPINESS=\"100\""));
 
     let sysctl = fs::read_to_string(rfs.join("etc/sysctl.conf")).unwrap();
-    assert!(sysctl.contains("vm.swappiness=80") && sysctl.contains("vm.vfs_cache_pressure=65"));
+    assert!(sysctl.contains("vm.swappiness=100") && sysctl.contains("vm.vfs_cache_pressure=65"));
 
     let open_url = fs::read_to_string(rfs.join("usr/local/bin/open-url")).unwrap();
     assert!(!open_url.to_ascii_lowercase().contains("netsurf"));

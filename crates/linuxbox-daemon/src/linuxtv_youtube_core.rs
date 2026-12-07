@@ -81,6 +81,46 @@ const YT_NEW_LOOP: &str = concat!(
     "                        break",
 );
 
+const YT_PARTIAL_MARKER: &str = "# linuxbox-yt-partial-fix";
+const YT_V3_GUARD_MARKER: &str = "# linuxbox-yt-v3-guard";
+const YT_CHANNEL_V3_MARKER: &str = "# linuxbox-yt-channel-v3-guard";
+
+const YT_OLD_CHANNEL_MINE: &str = concat!(
+    "        if self.logged_in:\n",
+    "            context = self._context\n",
+    "            function_cache = context.get_function_cache()",
+);
+
+const YT_NEW_CHANNEL_MINE: &str = concat!(
+    "        if self.logged_in and bool(getattr(self, '_configs', {}).get('user', {}).get('key')):  # linuxbox-yt-channel-v3-guard\n",
+    "            context = self._context\n",
+    "            function_cache = context.get_function_cache()",
+);
+
+const YT_OLD_TOKEN_STATUS: &str = concat!(
+    "                if token:\n",
+    "                    token_status |= 2\n",
+    "                elif token_type != 'dev':\n",
+    "                    token_status |= 1",
+);
+
+const YT_NEW_TOKEN_STATUS: &str = concat!(
+    "                if token:\n",
+    "                    token_status |= 2\n",
+    "                elif token_type != 'dev' and (token_type != 'user' or bool(type(self)._configs.get('user', {}).get('key'))):  # linuxbox-yt-partial-fix\n",
+    "                    token_status |= 1",
+);
+
+const YT_V3_MENUS: [&str; 7] = [
+    "SHOW_MY_CHANNEL",
+    "SHOW_LIKED",
+    "SHOW_DISLIKED",
+    "SHOW_PLAYLISTS",
+    "SHOW_SAVED_PLAYLISTS",
+    "SHOW_SUBSCRIPTIONS",
+    "SHOW_BROWSE_CHANNELS",
+];
+
 /// Patches `plugin.video.youtube`'s `yt_login.py` to wait `interval` before polling and handle `slow_down`.
 #[must_use]
 pub fn patch_youtube_yt_login_py(src: &str) -> Option<String> {
@@ -88,6 +128,55 @@ pub fn patch_youtube_yt_login_py(src: &str) -> Option<String> {
         return None;
     }
     Some(src.replacen(YT_OLD_LOOP, YT_NEW_LOOP, 1))
+}
+
+/// Treats `YouTube` as logged in when TV/VR OAuth tokens are active without a personal Data API v3 key.
+#[must_use]
+pub fn patch_youtube_login_client_py(src: &str) -> Option<String> {
+    if src.contains(YT_PARTIAL_MARKER) || !src.contains(YT_OLD_TOKEN_STATUS) {
+        return None;
+    }
+    Some(src.replacen(YT_OLD_TOKEN_STATUS, YT_NEW_TOKEN_STATUS, 1))
+}
+
+/// Skips `get_channel_by_identifier('mine')` when no Data API v3 user key is configured.
+#[must_use]
+pub fn patch_youtube_data_client_py(src: &str) -> Option<String> {
+    if src.contains(YT_CHANNEL_V3_MARKER) || !src.contains(YT_OLD_CHANNEL_MINE) {
+        return None;
+    }
+    Some(src.replacen(YT_OLD_CHANNEL_MINE, YT_NEW_CHANNEL_MINE, 1))
+}
+
+/// Routes `Watch Later` and `History` locally and hides Data API v3-only root items when no v3 key is set.
+#[must_use]
+pub fn patch_youtube_provider_py(src: &str) -> Option<String> {
+    if src.contains(YT_V3_GUARD_MARKER) {
+        return None;
+    }
+    let old_root = "        logged_in = provider.get_client(context).logged_in";
+    if !src.contains(old_root) {
+        return None;
+    }
+    let new_root = concat!(
+        "        _yt_client = provider.get_client(context)\n",
+        "        logged_in = _yt_client.logged_in\n",
+        "        _has_v3 = bool(getattr(_yt_client, '_configs', {}).get('user', {}).get('key'))  # linuxbox-yt-v3-guard\n",
+        "        _v3_logged_in = bool(logged_in and _has_v3)",
+    );
+    let mut out = src
+        .replacen(old_root, new_root, 1)
+        .replacen(
+            "        watch_later_id = logged_in and access_manager.get_watch_later_id()\n        history_id = logged_in and access_manager.get_watch_history_id()",
+            "        watch_later_id = _v3_logged_in and access_manager.get_watch_later_id()\n        history_id = _v3_logged_in and access_manager.get_watch_history_id()",
+            1,
+        );
+    for key in YT_V3_MENUS {
+        let old_if = format!("        if logged_in and settings_bool(settings.{key}, True):");
+        let new_if = format!("        if _v3_logged_in and settings_bool(settings.{key}, True):");
+        out = out.replace(&old_if, &new_if);
+    }
+    Some(out)
 }
 
 fn po_translations(lang: &str) -> Option<[(&'static str, &'static str); 3]> {
@@ -179,5 +268,40 @@ mod tests {
         let en = patch_youtube_strings_po(po, "en_us").unwrap();
         assert!(en.contains("msgstr \"Authorization process failed."));
         assert!(patch_youtube_strings_po(&en, "en_us").is_none());
+    }
+
+    #[test]
+    fn patches_login_client_and_provider_v3_guards_idempotently() {
+        let lc = format!("class C:\n    def f(self):\n{YT_OLD_TOKEN_STATUS}\n");
+        let lc1 = patch_youtube_login_client_py(&lc).expect("should patch login_client");
+        assert!(lc1.contains("# linuxbox-yt-partial-fix") && lc1.contains("_configs.get('user', {}).get('key')"));
+        assert!(patch_youtube_login_client_py(&lc1).is_none());
+
+        let prov = concat!(
+            "def on_root(provider, context, re_match):\n",
+            "        logged_in = provider.get_client(context).logged_in\n",
+            "        watch_later_id = logged_in and access_manager.get_watch_later_id()\n",
+            "        history_id = logged_in and access_manager.get_watch_history_id()\n",
+            "        if logged_in and settings_bool(settings.SHOW_MY_CHANNEL, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_LIKED, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_DISLIKED, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_PLAYLISTS, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_SAVED_PLAYLISTS, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_SUBSCRIPTIONS, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_BROWSE_CHANNELS, True): pass\n",
+            "        if logged_in and settings_bool(settings.SHOW_SIGN_OUT, True): pass\n",
+        );
+        let p1 = patch_youtube_provider_py(prov).expect("should patch provider");
+        assert!(p1.contains("# linuxbox-yt-v3-guard"));
+        assert!(p1.contains("watch_later_id = _v3_logged_in and access_manager.get_watch_later_id()"));
+        assert!(p1.contains("history_id = _v3_logged_in and access_manager.get_watch_history_id()"));
+        assert_eq!(p1.matches("_v3_logged_in and settings_bool").count(), 7);
+        assert!(p1.contains("if logged_in and settings_bool(settings.SHOW_SIGN_OUT, True):"));
+        assert!(patch_youtube_provider_py(&p1).is_none());
+
+        let dc = format!("class YouTubeDataClient:\n    def set_access_token(self):\n{YT_OLD_CHANNEL_MINE}\n");
+        let dc1 = patch_youtube_data_client_py(&dc).expect("should patch data_client");
+        assert!(dc1.contains("# linuxbox-yt-channel-v3-guard"));
+        assert!(patch_youtube_data_client_py(&dc1).is_none());
     }
 }

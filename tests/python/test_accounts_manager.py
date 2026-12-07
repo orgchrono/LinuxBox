@@ -308,6 +308,95 @@ class TestAccountsManagerDispatch(unittest.TestCase):
         finally:
             _restore(old_mods, old_path)
 
+    def test_sync_login_qr_props_extracts_youtube_qr_and_clears_on_close(self) -> None:
+        _manager, old_mods, old_path = _load_manager()
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                qr_demo = str(Path(td) / "linuxbox-qr-login-demo.png")
+                props: dict[str, str] = {}
+                daemon_calls: list[list[str]] = []
+
+                class _FakeWin:
+                    def getProperty(self, k: str) -> str:
+                        return props.get(k, "")
+
+                    def setProperty(self, k: str, v: str) -> None:
+                        props[k] = v
+
+                    def clearProperty(self, k: str) -> None:
+                        props.pop(k, None)
+
+                labels = {
+                    "Control.GetLabel(1)": "Logar",
+                    "Control.GetLabel(9)": (
+                        "Ir para [B]google.com/device[/B][CR]e entre com o seguinte codigo: [B]GSG-VDN-PXX[/B]"
+                    ),
+                }
+                fake_xbmc = _fake_module(
+                    "xbmc", LOGWARNING=2, log=lambda *_a: None, getInfoLabel=lambda k: labels.get(k, "")
+                )
+                sys.modules["xbmc"] = fake_xbmc
+                import accounts_ui
+                import bridge_common
+
+                def fake_out(args: list[str], **_kw: Any) -> str:
+                    daemon_calls.append(args)
+                    if "--extract-login" in args:
+                        return json.dumps({
+                            "image_path": qr_demo,
+                            "url": "google.com/device",
+                            "code": "GSG-VDN-PXX",
+                            "heading": "Logar",
+                            "hint": "Step 1/2: YouTube on TV",
+                            "kind": "youtube_oauth",
+                        })
+                    return "ok"
+
+                win = _FakeWin()
+                client = {"out": fake_out}
+                hub_url = "http://192.168.100.21:8080"
+                with (
+                    mock.patch.object(accounts_ui, "xbmc", fake_xbmc),
+                    mock.patch.object(bridge_common, "xbmc", fake_xbmc),
+                ):
+                    key = accounts_ui.sync_login_qr_props(win, Path(td), client, hub_url, None, True)
+                    self.assertEqual(key, (labels["Control.GetLabel(1)"], labels["Control.GetLabel(9)"], hub_url))
+                    self.assertIn("--hub-url", daemon_calls[0])
+                    self.assertEqual(daemon_calls[0][daemon_calls[0].index("--hub-url") + 1], hub_url)
+                    self.assertEqual(props["LinuxBoxQR.Image"], qr_demo)
+                    self.assertEqual(props["LinuxBoxQR.Code"], "GSG-VDN-PXX")
+
+                    # Memoized repeat tick must not re-invoke the daemon.
+                    key2 = accounts_ui.sync_login_qr_props(win, Path(td), client, hub_url, key, True)
+                    self.assertEqual(key2, key)
+                    self.assertEqual(len(daemon_calls), 1)
+
+                    # Closing the dialog clears LinuxBoxQR.* properties and daemon active-qr file.
+                    key3 = accounts_ui.sync_login_qr_props(win, Path(td), client, hub_url, key2, False)
+                    self.assertIsNone(key3)
+                    self.assertEqual(daemon_calls[1], ["account-hub", "--clear-qr"])
+                    self.assertNotIn("LinuxBoxQR.Image", props)
+
+                service_src = (ADDON_DIR / "service.py").read_text(encoding="utf-8")
+                self.assertNotIn('state["last_hub_url"]', service_src)
+                self.assertIn("sync_login_qr_props", service_src)
+
+                # Graphical Perf HUD property sync sets Img path & Visible without per-core text spam.
+                perf_props: dict[str, str] = {}
+                perf_win = types.SimpleNamespace(
+                    setProperty=lambda k, v: perf_props.__setitem__(k, v),
+                    clearProperty=lambda k: perf_props.pop(k, None),
+                )
+                bridge_common.sync_perf_props(
+                    perf_win, {"visible": True, "img_path": "/run/linuxbox-perf-hud-0.png"}
+                )
+                self.assertEqual(perf_props["LinuxBoxPerf.Visible"], "1")
+                self.assertEqual(perf_props["LinuxBoxPerf.Img"], "/run/linuxbox-perf-hud-0.png")
+                bridge_common.clear_perf_props(perf_win)
+                self.assertEqual(perf_props, {})
+        finally:
+            _restore(old_mods, old_path)
+
 
 if __name__ == "__main__":
     unittest.main()

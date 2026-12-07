@@ -47,6 +47,7 @@ int main(int argc, char **argv) {
     QrTabCtx qr; WifiTabCtx wf; CastTabCtx cs; LedsTabCtx ld; SysTabCtx sy;
     memset(&qr, 0, sizeof(qr)); memset(&wf, 0, sizeof(wf));
     memset(&cs, 0, sizeof(cs)); memset(&ld, 0, sizeof(ld)); memset(&sy, 0, sizeof(sy));
+    sy.win = win;
 
     const char *titles[5] = {"Phone & QR", "Wi-Fi", "Mirror & Cast", "LEDs", "System & Mouse"};
     void *pages[5] = {

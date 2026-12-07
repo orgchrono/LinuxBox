@@ -71,7 +71,7 @@ sdio_pwrseq_delay_ms = 200
 [memory]
 default_zram_mb = 512
 zram_algo = "lz4"
-swappiness = 80
+swappiness = 100
 disable_emmc_swap = true
 
 [buttons]
