@@ -143,6 +143,7 @@
         "irq_pattern_usb_dma",
         "kodi_cache_mb",
         "kodi_hdmi_profile",
+        "kodi_ramcache_max_mb",
         "legacy_capture_max_pclk_khz",
         "maskrom_hold_sec",
         "saradc_threshold",
@@ -222,6 +223,11 @@
         },
         "kodi_hdmi_profile": {
           "type": "string"
+        },
+        "kodi_ramcache_max_mb": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
         },
         "legacy_capture_max_pclk_khz": {
           "type": "integer",
@@ -571,6 +577,7 @@
         "kodi_autofill_file",
         "kodi_db_bin",
         "kodi_ipc_dir",
+        "kodi_ramcache_dir",
         "led_ctl_bin",
         "leds_conf",
         "logs_relpath",
@@ -698,6 +705,9 @@
           "type": "string"
         },
         "kodi_ipc_dir": {
+          "type": "string"
+        },
+        "kodi_ramcache_dir": {
           "type": "string"
         },
         "led_ctl_bin": {

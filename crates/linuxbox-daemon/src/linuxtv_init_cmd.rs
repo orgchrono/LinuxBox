@@ -11,6 +11,7 @@ use crate::linuxtv_assets::{
     OBSOLETE_ADDONS, REMOTE_KEYMAP_XML, YOUTUBE_SETTINGS_XML,
 };
 use crate::linuxtv_setup_cmd::resolve_default_home;
+use crate::linuxtv_ramcache::sync_kodi_ramcache;
 use crate::linuxtv_skin_fs::{
     sync_linuxbox_accounts_addon, sync_linuxbox_skin, sync_linuxbox_ytfree_addon,
 };
@@ -263,6 +264,7 @@ fn sync_userdata_trees(
     summary.push(("guisettings".into(), patch_guisettings_for_home(cfg, home_dir).into()));
     summary.push(("addons_db".into(), sync_addons_db_via_helper(home_dir)));
     summary.push(("bytecode".into(), compile_addon_bytecode(home_dir)));
+    summary.push(("ramcache".into(), sync_kodi_ramcache(cfg, home_dir).into()));
 
     chown_userdata_trees(home_dir, videos_dir, music_dir);
     summary

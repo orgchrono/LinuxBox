@@ -42,7 +42,8 @@ prewarm_linuxtv_cache() {
             "$HOME/.kodi/addons/service.linuxbox.accounts" \
             "$HOME/.kodi/addons/script.module.slyguy" \
             "$HOME/.kodi/addons/slyguy.dependencies" \
-            "$HOME/.kodi/addons/slyguy.disney.plus"; do
+            "$HOME/.kodi/addons/slyguy.disney.plus" \
+            "$HOME/.kodi/addons/plugin.video.youtube"; do
             [ -e "$_d" ] && set -- "$@" "$_d"
         done
         if [ "$#" -gt 0 ]; then
@@ -52,6 +53,8 @@ prewarm_linuxtv_cache() {
                 nice -n 5 find "$@" -maxdepth 4 -type f \( -name '*.pyc' -o -name '*.so*' \) -exec cat {} + >/dev/null 2>&1 || true
             fi
         fi
+        sleep 3
+        nice -n 10 /usr/local/bin/linuxbox-daemon account-hub --ytfree-feed trending >/dev/null 2>&1 || true
     ) >/dev/null 2>&1 &
 }
 

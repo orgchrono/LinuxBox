@@ -84,6 +84,8 @@ const YT_NEW_LOOP: &str = concat!(
 const YT_PARTIAL_MARKER: &str = "# linuxbox-yt-partial-fix";
 const YT_V3_GUARD_MARKER: &str = "# linuxbox-yt-v3-guard";
 const YT_CHANNEL_V3_MARKER: &str = "# linuxbox-yt-channel-v3-guard";
+const YT_RAMCACHE_BACK_MARKER: &str = "# linuxbox-yt-ramcache-back";
+const YT_URI_GUARD_MARKER: &str = "# linuxbox-yt-uri-guard";
 
 const YT_OLD_CHANNEL_MINE: &str = concat!(
     "        if self.logged_in:\n",
@@ -148,35 +150,88 @@ pub fn patch_youtube_data_client_py(src: &str) -> Option<String> {
     Some(src.replacen(YT_OLD_CHANNEL_MINE, YT_NEW_CHANNEL_MINE, 1))
 }
 
-/// Routes `Watch Later` and `History` locally and hides Data API v3-only root items when no v3 key is set.
+/// Guards `xbmc_context.py::is_plugin_path` when `Container.FolderPath` returns a boolean instead of `str`.
+#[must_use]
+pub fn patch_youtube_xbmc_context_py(src: &str) -> Option<String> {
+    if src.contains(YT_URI_GUARD_MARKER) {
+        return None;
+    }
+    let mut out = src.to_string();
+    let mut changed = false;
+    for (old, new) in [
+        (
+            "            return uri.startswith(tuple(paths))",
+            "            return isinstance(uri, str) and uri.startswith(tuple(paths))  # linuxbox-yt-uri-guard",
+        ),
+        (
+            "        return uri.startswith(uri_path)",
+            "        return isinstance(uri, str) and uri.startswith(uri_path)  # linuxbox-yt-uri-guard",
+        ),
+    ] {
+        if out.contains(old) {
+            out = out.replacen(old, new, 1);
+            changed = true;
+        }
+    }
+    changed.then_some(out)
+}
+
+/// Routes `Watch Later` and `History` locally, hides API-v3-only menus, and enables Back RAM cache.
 #[must_use]
 pub fn patch_youtube_provider_py(src: &str) -> Option<String> {
-    if src.contains(YT_V3_GUARD_MARKER) {
-        return None;
-    }
+    let mut out = src.to_string();
+    let mut changed = false;
     let old_root = "        logged_in = provider.get_client(context).logged_in";
-    if !src.contains(old_root) {
-        return None;
-    }
-    let new_root = concat!(
-        "        _yt_client = provider.get_client(context)\n",
-        "        logged_in = _yt_client.logged_in\n",
-        "        _has_v3 = bool(getattr(_yt_client, '_configs', {}).get('user', {}).get('key'))  # linuxbox-yt-v3-guard\n",
-        "        _v3_logged_in = bool(logged_in and _has_v3)",
-    );
-    let mut out = src
-        .replacen(old_root, new_root, 1)
-        .replacen(
-            "        watch_later_id = logged_in and access_manager.get_watch_later_id()\n        history_id = logged_in and access_manager.get_watch_history_id()",
-            "        watch_later_id = _v3_logged_in and access_manager.get_watch_later_id()\n        history_id = _v3_logged_in and access_manager.get_watch_history_id()",
-            1,
+    if !out.contains(YT_V3_GUARD_MARKER) && out.contains(old_root) {
+        let new_root = concat!(
+            "        _yt_client = provider.get_client(context)\n",
+            "        logged_in = _yt_client.logged_in\n",
+            "        _has_v3 = bool(getattr(_yt_client, '_configs', {}).get('user', {}).get('key'))  # linuxbox-yt-v3-guard\n",
+            "        _v3_logged_in = bool(logged_in and _has_v3)",
         );
-    for key in YT_V3_MENUS {
-        let old_if = format!("        if logged_in and settings_bool(settings.{key}, True):");
-        let new_if = format!("        if _v3_logged_in and settings_bool(settings.{key}, True):");
-        out = out.replace(&old_if, &new_if);
+        out = out
+            .replacen(old_root, new_root, 1)
+            .replacen(
+                "        watch_later_id = logged_in and access_manager.get_watch_later_id()\n        history_id = logged_in and access_manager.get_watch_history_id()",
+                "        watch_later_id = _v3_logged_in and access_manager.get_watch_later_id()\n        history_id = _v3_logged_in and access_manager.get_watch_history_id()",
+                1,
+            );
+        for key in YT_V3_MENUS {
+            let old_if = format!("        if logged_in and settings_bool(settings.{key}, True):");
+            let new_if = format!("        if _v3_logged_in and settings_bool(settings.{key}, True):");
+            out = out.replace(&old_if, &new_if);
+        }
+        changed = true;
     }
-    Some(out)
+    if !out.contains(YT_RAMCACHE_BACK_MARKER) {
+        let old_root_c = "            provider.CACHE_TO_DISC: False,\n        }";
+        let new_root_c = "            provider.CACHE_TO_DISC: True,  # linuxbox-yt-ramcache-back\n        }";
+        if out.contains(old_root_c) {
+            out = out.replacen(old_root_c, new_root_c, 1);
+            changed = true;
+        }
+        let old_search_c = concat!(
+            "        options = {\n",
+            "            self.CACHE_TO_DISC: False,\n",
+            "            self.CONTENT_TYPE: {\n",
+            "                'content_type': (\n",
+            "                    CONTENT.VIDEO_CONTENT\n",
+            "                    if search_type == 'video' else",
+        );
+        let new_search_c = concat!(
+            "        options = {\n",
+            "            self.CACHE_TO_DISC: search_type == 'video',  # linuxbox-yt-ramcache-back\n",
+            "            self.CONTENT_TYPE: {\n",
+            "                'content_type': (\n",
+            "                    CONTENT.VIDEO_CONTENT\n",
+            "                    if search_type == 'video' else",
+        );
+        if out.contains(old_search_c) {
+            out = out.replacen(old_search_c, new_search_c, 1);
+            changed = true;
+        }
+    }
+    changed.then_some(out)
 }
 
 fn po_translations(lang: &str) -> Option<[(&'static str, &'static str); 3]> {
@@ -303,5 +358,9 @@ mod tests {
         let dc1 = patch_youtube_data_client_py(&dc).expect("should patch data_client");
         assert!(dc1.contains("# linuxbox-yt-channel-v3-guard"));
         assert!(patch_youtube_data_client_py(&dc1).is_none());
+
+        let xc = "def f(uri, paths, uri_path):\n            return uri.startswith(tuple(paths))\n        return uri.startswith(uri_path)\n";
+        let xc1 = patch_youtube_xbmc_context_py(xc).expect("should guard uri.startswith");
+        assert!(xc1.contains("isinstance(uri, str)") && patch_youtube_xbmc_context_py(&xc1).is_none());
     }
 }

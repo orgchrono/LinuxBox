@@ -122,13 +122,13 @@ def main():
         items = json.loads(_daemon(["--ytfree-search", q], timeout=12.0) or "[]")
         xbmcplugin.setContent(handle, "videos")
         _add_videos(handle, base_url, items, lbl)
-        xbmcplugin.endOfDirectory(handle, cacheToDisc=False)
+        xbmcplugin.endOfDirectory(handle, cacheToDisc=True)
         return
     if action == "feed":
         items = json.loads(_daemon(["--ytfree-feed", params.get("feed", "trending")], timeout=12.0) or "[]")
         xbmcplugin.setContent(handle, "videos")
         _add_videos(handle, base_url, items, lbl)
-        xbmcplugin.endOfDirectory(handle, cacheToDisc=False)
+        xbmcplugin.endOfDirectory(handle, cacheToDisc=True)
         return
     if action in ("history", "favorites"):
         st = json.loads(_daemon(["--ytfree-state"]) or "{}")

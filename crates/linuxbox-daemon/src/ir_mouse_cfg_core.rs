@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::ir_uinput::{BTN_LEFT_CODE, BTN_RIGHT_CODE};
 
 pub const OK_HOLD_RIGHT_CLICK_MS: u64 = 480;
-pub const IR_OK_TAP_GAP_MS: u64 = 165;
+pub const IR_OK_TAP_GAP_MS: u64 = 220;
 
 pub const MOUSE_SENSITIVITY_PRESETS: &[(&str, f64, &str)] = &[
     ("slow", 0.65, "Slow (0.65x)"),
@@ -196,12 +196,12 @@ mod tests {
 
         let mut ir = OkHoldState::default();
         assert_eq!(ir.on_ok_event(1, 0, false, true), None);
-        assert_eq!(ir.tick(180), Some(BTN_LEFT_CODE));
+        assert_eq!(ir.tick(240), Some(BTN_LEFT_CODE));
         assert!(!ir.is_pending());
 
         assert_eq!(ir.on_ok_event(1, 300, false, true), None);
         assert_eq!(ir.on_ok_event(1, 410, false, true), Some(BTN_LEFT_CODE));
-        assert_eq!(ir.tick(590), Some(BTN_LEFT_CODE));
+        assert_eq!(ir.tick(650), Some(BTN_LEFT_CODE));
 
         assert_eq!(ir.on_ok_event(1, 1000, false, true), None);
         for ts in [1110, 1220, 1330, 1440] {

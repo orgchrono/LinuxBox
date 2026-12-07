@@ -73,6 +73,7 @@ pub struct PathsDefaultsSpec {
     pub ir_learning_lock_file: String,
     pub dev_mode_file: String,
     pub kodi_ipc_dir: String,
+    pub kodi_ramcache_dir: String,
     pub kodi_action_file: String,
     pub kodi_active_qr_file: String,
     pub kodi_autofill_file: String,
@@ -185,6 +186,7 @@ pub struct LedsDefaultsSpec {
 pub struct HardwareDefaultsSpec {
     pub cma_mb: u32,
     pub kodi_cache_mb: u32,
+    pub kodi_ramcache_max_mb: u32,
     pub zram_mb: u32,
     pub zram_algo: String,
     pub swappiness: u32,

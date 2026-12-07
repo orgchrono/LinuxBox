@@ -1,27 +1,24 @@
 	<variable name="LinuxBoxCardThumbVar">
-		<value condition="ListItem.IsParentFolder">DefaultFolderBack.png</value>
-		<value condition="!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)">$INFO[ListItem.Art(landscape)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(banner))">$INFO[ListItem.Art(banner)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),plugin.video.youtube/resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),icon.png)">$INFO[ListItem.Art(thumb)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)">$INFO[ListItem.Art(poster)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(fanart))">$INFO[ListItem.Art(fanart)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(icon))">$INFO[ListItem.Art(icon)]</value>
-		<value>$INFO[ListItem.Icon]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),DefaultFile) + !String.Contains(ListItem.Art(landscape),DefaultVideo) + !String.Contains(ListItem.Art(landscape),icon.png)">$INFO[ListItem.Art(landscape)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(banner)) + !String.Contains(ListItem.Art(banner),DefaultFolder) + !String.Contains(ListItem.Art(banner),DefaultFile)">$INFO[ListItem.Art(banner)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),plugin.video.youtube/resources/media/) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack) + !String.Contains(ListItem.Art(thumb),icon.png)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),DefaultFolder) + !String.Contains(ListItem.Art(poster),DefaultFile) + !String.Contains(ListItem.Art(poster),icon.png)">$INFO[ListItem.Art(poster)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(fanart)) + !String.Contains(ListItem.Art(fanart),DefaultFolder)">$INFO[ListItem.Art(fanart)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)">$INFO[ListItem.Art(icon)]</value>
+		<value condition="!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)">$INFO[ListItem.Icon]</value>
 	</variable>
 	<variable name="LinuxBoxSectionIconVar">
-		<value condition="ListItem.IsParentFolder">DefaultFolderBack.png</value>
-		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)">$INFO[ListItem.Art(thumb)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder)">$INFO[ListItem.Art(icon)]</value>
-		<value condition="!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder)">$INFO[ListItem.Icon]</value>
-		<value>DefaultFolder.png</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)">$INFO[ListItem.Art(icon)]</value>
+		<value condition="!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)">$INFO[ListItem.Icon]</value>
 	</variable>
 	<variable name="LinuxBoxHeroThumbVar">
 		<value condition="!String.IsEmpty(ListItem.Art(clearlogo))">$INFO[ListItem.Art(clearlogo)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)">$INFO[ListItem.Art(landscape)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(banner))">$INFO[ListItem.Art(banner)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)">$INFO[ListItem.Art(thumb)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)">$INFO[ListItem.Art(poster)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),DefaultFile) + !String.Contains(ListItem.Art(landscape),DefaultVideo) + !String.Contains(ListItem.Art(landscape),icon.png)">$INFO[ListItem.Art(landscape)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(banner)) + !String.Contains(ListItem.Art(banner),DefaultFolder)">$INFO[ListItem.Art(banner)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),DefaultFolder) + !String.Contains(ListItem.Art(poster),icon.png)">$INFO[ListItem.Art(poster)]</value>
 	</variable>
 	<variable name="LinuxBoxHubLogoVar">
 		<value condition="!String.IsEmpty(ListItem.Art(clearlogo))">$INFO[ListItem.Art(clearlogo)]</value>
@@ -29,12 +26,11 @@
 		<value>$VAR[LinuxBoxCardThumbVar]</value>
 	</variable>
 	<variable name="LinuxBoxIconThumbVar">
-		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(icon))">$INFO[ListItem.Art(icon)]</value>
-		<value>$INFO[ListItem.Icon]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)">$INFO[ListItem.Art(thumb)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)">$INFO[ListItem.Art(icon)]</value>
+		<value condition="!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)">$INFO[ListItem.Icon]</value>
 	</variable>
 	<variable name="LinuxBoxCardSubVar">
-		<value condition="ListItem.IsParentFolder">$LOCALIZE[32006]</value>
 		<value condition="!String.IsEmpty(ListItem.Year) + !String.IsEmpty(ListItem.Rating)">$INFO[ListItem.Year] • ★ $INFO[ListItem.Rating]</value>
 		<value condition="!String.IsEmpty(ListItem.Year)">$INFO[ListItem.Year]</value>
 		<value condition="!String.IsEmpty(ListItem.Rating)">★ $INFO[ListItem.Rating]</value>

@@ -76,6 +76,7 @@ mod linuxtv_assets;
 mod linuxtv_dialog_skin_core;
 mod linuxtv_init_cmd;
 mod linuxtv_po_core;
+mod linuxtv_ramcache;
 mod linuxtv_setup_cmd;
 mod linuxtv_setup_core;
 mod linuxtv_skin_core;

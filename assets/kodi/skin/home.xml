@@ -1631,7 +1631,7 @@
 									<width>140</width>
 									<height>130</height>
 									<aspectratio>keep</aspectratio>
-									<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+									<texture background="true">$VAR[LinuxBoxIconThumbVar]</texture>
 								</control>
 								<control type="textbox">
 									<left>22</left>
@@ -1670,7 +1670,7 @@
 									<width>140</width>
 									<height>130</height>
 									<aspectratio>keep</aspectratio>
-									<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxIconThumbVar]</texture>
+									<texture background="true">$VAR[LinuxBoxIconThumbVar]</texture>
 								</control>
 								<control type="textbox">
 									<left>22</left>

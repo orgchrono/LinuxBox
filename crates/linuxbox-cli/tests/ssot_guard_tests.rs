@@ -145,10 +145,15 @@ fn skin_and_splash_respect_ssot_layout_and_monotonic_contracts() {
     let root = repo_root();
     let wall = fs::read_to_string(root.join("assets/kodi/skin/view_500_wall.xml")).unwrap();
     assert!(!wall.contains("fallback=\"DefaultVideo.png\""), "View_500_Wall cards must use calm dark-slate fallback");
+    assert!(!wall.contains("DefaultFolder.png") && !wall.contains("DefaultFolderBack.png"), "View_500_Wall must never render repetitive folder/back placeholders");
     assert!(!wall.contains("<width>330</width>\n\t\t\t\t<height>185</height>"), "Parent card must not render giant white arrow");
     assert!(wall.contains("<top>108</top>") && wall.contains("<height>88</height>") && wall.contains("<top>216</top>"));
 
+    let home = fs::read_to_string(root.join("assets/kodi/skin/home.xml")).unwrap();
+    assert!(!home.contains("DefaultFolder.png"), "home.xml must not fall back to DefaultFolder.png");
+
     let vars = fs::read_to_string(root.join("assets/kodi/skin/card_thumb_var.xml")).unwrap();
+    assert!(!vars.contains("DefaultFolder.png") && !vars.contains("DefaultFolderBack.png"), "card_thumb_var.xml must never fall back to folder/back placeholders");
     let badge_sec = vars.split("name=\"LinuxBoxHeroBadgeVar\"").nth(1).unwrap_or("");
     assert!(!badge_sec.contains("Container.NumItems"), "LinuxBoxHeroBadgeVar must not duplicate TopBar item count");
     assert!(vars.contains("LinuxBoxSectionIconVar"), "Variables must expose section icons for Wall tiles");

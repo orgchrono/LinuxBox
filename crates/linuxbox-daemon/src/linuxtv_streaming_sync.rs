@@ -15,7 +15,7 @@ use crate::linuxtv_xml_core::{
 };
 use crate::linuxtv_youtube_core::{
     patch_youtube_data_client_py, patch_youtube_login_client_py, patch_youtube_provider_py,
-    patch_youtube_strings_po, patch_youtube_yt_login_py,
+    patch_youtube_strings_po, patch_youtube_xbmc_context_py, patch_youtube_yt_login_py,
 };
 
 const KODI_DB_BIN: &str = "/usr/local/bin/linuxbox-kodi-db";
@@ -94,6 +94,7 @@ pub(crate) fn sync_youtube_all(home_dir: &Path) -> &'static str {
         ("lib/youtube_plugin/youtube/client/login_client.py", patch_youtube_login_client_py),
         ("lib/youtube_plugin/youtube/client/data_client.py", patch_youtube_data_client_py),
         ("lib/youtube_plugin/youtube/provider.py", patch_youtube_provider_py),
+        ("lib/youtube_plugin/kodion/context/xbmc/xbmc_context.py", patch_youtube_xbmc_context_py),
     ]);
     if patched_py > 0 && res != "err" { res = "patched"; }
     for lang in ["pt_br", "es_es", "en_us"] {

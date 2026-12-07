@@ -61,6 +61,7 @@ ir_mouse_file = "/etc/linuxbox/ir-mouse.json"
 ir_learning_lock_file = "/run/linuxbox-ir-learning.lock"
 dev_mode_file = "/etc/linuxbox/dev-mode.json"
 kodi_ipc_dir = "/tmp/linuxbox-kodi-ipc"
+kodi_ramcache_dir = "/tmp/linuxbox-kodi-ramcache"
 kodi_action_file = "/tmp/linuxbox-kodi-ipc/action.json"
 kodi_active_qr_file = "/tmp/linuxbox-kodi-ipc/active-qr.json"
 kodi_autofill_file = "/tmp/linuxbox-kodi-ipc/autofill.json"
@@ -191,6 +192,7 @@ window_phase_offset = 2.0
 [hardware]
 cma_mb = 128
 kodi_cache_mb = 24
+kodi_ramcache_max_mb = 24
 zram_mb = 512
 zram_algo = "lz4"
 swappiness = 100

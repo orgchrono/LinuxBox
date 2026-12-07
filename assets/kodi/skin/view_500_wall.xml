@@ -3,6 +3,8 @@
 	<include name="LinuxBoxStreamingCardLayout">
 		<param name="focused">false</param>
 		<definition>
+		<control type="group">
+			<visible>!ListItem.IsParentFolder + !String.IsEmpty(ListItem.Label) + !String.IsEqual(ListItem.Label,..) + !String.IsEqual(ListItem.Label,Go back...)</visible>
 			<control type="image">
 				<left>11</left>
 				<top>10</top>
@@ -60,17 +62,7 @@
 				<width>426</width>
 				<height>238</height>
 				<texture colordiffuse="background">colors/white.png</texture>
-				<visible>!ListItem.IsParentFolder + [!ListItem.IsFolder | ![String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]]]</visible>
-			</control>
-			<control type="image">
-				<left>198</left>
-				<top>102</top>
-				<width>54</width>
-				<height>54</height>
-				<texture>DefaultVideo.png</texture>
-				<aspectratio>keep</aspectratio>
-				<colordiffuse>48CBD5E1</colordiffuse>
-				<visible>!ListItem.IsParentFolder + !ListItem.IsFolder + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),icon.png)</visible>
+				<visible>[!ListItem.IsFolder | ![String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]]]</visible>
 			</control>
 			<control type="image">
 				<left>12</left>
@@ -79,7 +71,7 @@
 				<height>238</height>
 				<texture background="true">$VAR[LinuxBoxCardThumbVar]</texture>
 				<aspectratio>scale</aspectratio>
-				<visible>!ListItem.IsParentFolder + [[!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!ListItem.IsFolder + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),icon.png)]]</visible>
+				<visible>[[!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!ListItem.IsFolder + !String.Contains(ListItem.Art(thumb),resources/media/) + !String.Contains(ListItem.Art(thumb),icon.png)]]</visible>
 			</control>
 			<control type="image">
 				<left>177</left>
@@ -88,10 +80,10 @@
 				<height>96</height>
 				<texture background="true">$VAR[LinuxBoxSectionIconVar]</texture>
 				<aspectratio>keep</aspectratio>
-				<visible>!ListItem.IsParentFolder + !ListItem.IsFolder + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + String.IsEmpty(ListItem.Art(banner)) + [String.Contains(ListItem.Art(thumb),resources/media/) | String.Contains(ListItem.Art(thumb),icon.png)]</visible>
+				<visible>!ListItem.IsFolder + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + String.IsEmpty(ListItem.Art(banner)) + [String.Contains(ListItem.Art(thumb),resources/media/) | String.Contains(ListItem.Art(thumb),icon.png)]</visible>
 			</control>
 			<control type="group">
-				<visible>!ListItem.IsParentFolder + ListItem.IsFolder + String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]</visible>
+				<visible>ListItem.IsFolder + String.IsEmpty(ListItem.Art(banner)) + [String.IsEmpty(ListItem.Art(landscape)) | String.Contains(ListItem.Art(landscape),icon.png)] + [String.IsEmpty(ListItem.Art(thumb)) | String.Contains(ListItem.Art(thumb),icon.png) | String.Contains(ListItem.Art(thumb),resources/media/)]</visible>
 				<control type="image">
 					<left>11</left>
 					<top>10</top>
@@ -121,8 +113,9 @@
 					<top>70</top>
 					<width>96</width>
 					<height>96</height>
-					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxSectionIconVar]</texture>
+					<texture background="true">$VAR[LinuxBoxSectionIconVar]</texture>
 					<aspectratio align="center" aligny="center">keep</aspectratio>
+					<visible>[!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)]</visible>
 				</control>
 				<control type="textbox">
 					<left>28</left>
@@ -134,36 +127,19 @@
 					<align>center</align>
 					<aligny>center</aligny>
 					<label>$INFO[ListItem.Label]</label>
+					<visible>[!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)]</visible>
 				</control>
-			</control>
-			<control type="group">
-				<visible>ListItem.IsParentFolder</visible>
-				<control type="image">
-					<left>12</left>
-					<top>11</top>
-					<width>426</width>
-					<height>342</height>
-					<texture colordiffuse="hero_glass">colors/black.png</texture>
-				</control>
-				<control type="image">
-					<left>199</left>
-					<top>96</top>
-					<width>52</width>
-					<height>52</height>
-					<texture>DefaultFolderBack.png</texture>
-					<aspectratio>keep</aspectratio>
-					<colordiffuse>99CBD5E1</colordiffuse>
-				</control>
-				<control type="label">
+				<control type="textbox">
 					<left>28</left>
-					<top>180</top>
+					<top>28</top>
 					<width>394</width>
-					<height>44</height>
+					<height>264</height>
 					<font>font25_title</font>
-					<textcolor>grey</textcolor>
+					<textcolor>white</textcolor>
 					<align>center</align>
 					<aligny>center</aligny>
-					<label>$LOCALIZE[32006]</label>
+					<label>$INFO[ListItem.Label]</label>
+					<visible>![[!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)]]</visible>
 				</control>
 			</control>
 			<control type="group">
@@ -241,13 +217,15 @@
 				<aligny>center</aligny>
 				<scroll>false</scroll>
 				<label>$VAR[LinuxBoxCardSubVar]</label>
-				<visible>!ListItem.IsParentFolder</visible>
 			</control>
+		</control>
 		</definition>
 	</include>
 	<include name="LinuxBoxHubTileLayout">
 		<param name="focused">false</param>
 		<definition>
+		<control type="group">
+			<visible>!ListItem.IsParentFolder + !String.IsEmpty(ListItem.Label) + !String.IsEqual(ListItem.Label,..) + !String.IsEqual(ListItem.Label,Go back...)</visible>
 			<control type="image">
 				<left>11</left>
 				<top>10</top>
@@ -351,7 +329,7 @@
 					<width>372</width>
 					<height>144</height>
 					<animation effect="slide" end="40,0" time="0" condition="String.IsEqual(ListItem.Label,Marvel)">Conditional</animation>
-					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxHubLogoVar]</texture>
+					<texture background="true">$VAR[LinuxBoxHubLogoVar]</texture>
 					<aspectratio align="center" aligny="center">keep</aspectratio>
 				</control>
 				<control type="label">
@@ -368,15 +346,16 @@
 			</control>
 			<control type="group">
 				<description>Section icon / thumbnail card with title</description>
-				<visible>!ListItem.IsParentFolder + [String.Contains(ListItem.FolderPath,_=set) | [String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner))]]</visible>
+				<visible>String.Contains(ListItem.FolderPath,_=set) | [String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner))]</visible>
 				<control type="image">
 					<description>Item icon: $INFO[ListItem.Label]</description>
 					<left>34</left>
 					<top>56</top>
 					<width>76</width>
 					<height>76</height>
-					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxSectionIconVar]</texture>
+					<texture background="true">$VAR[LinuxBoxSectionIconVar]</texture>
 					<aspectratio align="center" aligny="center">keep</aspectratio>
+					<visible>[!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)]</visible>
 				</control>
 				<control type="textbox">
 					<description>Card title: $INFO[ListItem.Label]</description>
@@ -389,36 +368,30 @@
 					<align>left</align>
 					<aligny>center</aligny>
 					<label>$INFO[ListItem.Label]</label>
-				</control>
-			</control>
-			<control type="group">
-				<visible>ListItem.IsParentFolder</visible>
-				<control type="image">
-					<left>44</left>
-					<top>66</top>
-					<width>56</width>
-					<height>56</height>
-					<texture>DefaultFolderBack.png</texture>
-					<aspectratio>keep</aspectratio>
-					<colordiffuse>99CBD5E1</colordiffuse>
+					<visible>[!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)]</visible>
 				</control>
 				<control type="textbox">
-					<left>128</left>
-					<top>24</top>
-					<width>288</width>
-					<height>140</height>
-					<font>font13</font>
-					<textcolor>grey</textcolor>
-					<align>left</align>
+					<description>Centered title without folder icon: $INFO[ListItem.Label]</description>
+					<left>28</left>
+					<top>22</top>
+					<width>394</width>
+					<height>144</height>
+					<font>font25_title</font>
+					<textcolor>white</textcolor>
+					<align>center</align>
 					<aligny>center</aligny>
-					<label>$LOCALIZE[32006]</label>
+					<label>$INFO[ListItem.Label]</label>
+					<visible>![[!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone) + !String.Contains(ListItem.Art(thumb),DefaultBack)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo) + !String.Contains(ListItem.Art(icon),DefaultAddonsNone) + !String.Contains(ListItem.Art(icon),DefaultBack)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo) + !String.Contains(ListItem.Icon,DefaultAddonsNone) + !String.Contains(ListItem.Icon,DefaultBack)]]</visible>
 				</control>
 			</control>
+		</control>
 		</definition>
 	</include>
 	<include name="LinuxBoxHubTileWideLayout">
 		<param name="focused">false</param>
 		<definition>
+		<control type="group">
+			<visible>!ListItem.IsParentFolder + !String.IsEmpty(ListItem.Label) + !String.IsEqual(ListItem.Label,..) + !String.IsEqual(ListItem.Label,Go back...)</visible>
 			<control type="image">
 				<left>11</left>
 				<top>12</top>
@@ -489,7 +462,7 @@
 					<width>460</width>
 					<height>188</height>
 					<animation effect="slide" end="52,0" time="0" condition="String.IsEqual(ListItem.Label,Marvel)">Conditional</animation>
-					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxHubLogoVar]</texture>
+					<texture background="true">$VAR[LinuxBoxHubLogoVar]</texture>
 					<aspectratio align="center" aligny="center">keep</aspectratio>
 				</control>
 				<control type="label">
@@ -506,7 +479,7 @@
 			</control>
 			<control type="group">
 				<description>Balanced 3x2 fallback card with title</description>
-				<visible>ListItem.IsParentFolder | [String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner))] | String.Contains(ListItem.FolderPath,_=set)</visible>
+				<visible>[String.IsEmpty(ListItem.Art(clearlogo)) + String.IsEmpty(ListItem.Art(banner))] | String.Contains(ListItem.FolderPath,_=set)</visible>
 				<control type="image">
 					<left>12</left>
 					<top>13</top>
@@ -520,8 +493,9 @@
 					<top>52</top>
 					<width>160</width>
 					<height>160</height>
-					<texture fallback="DefaultFolder.png" background="true">$VAR[LinuxBoxHubLogoVar]</texture>
+					<texture background="true">$VAR[LinuxBoxHubLogoVar]</texture>
 					<aspectratio align="center" aligny="center">keep</aspectratio>
+					<visible>[!String.IsEmpty(ListItem.Art(clearlogo)) | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo)]]</visible>
 				</control>
 				<control type="textbox">
 					<description>Card title: $INFO[ListItem.Label]</description>
@@ -534,8 +508,23 @@
 					<align>left</align>
 					<aligny>center</aligny>
 					<label>$INFO[ListItem.Label]</label>
+					<visible>[!String.IsEmpty(ListItem.Art(clearlogo)) | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo)]]</visible>
+				</control>
+				<control type="textbox">
+					<description>Centered title without folder icon: $INFO[ListItem.Label]</description>
+					<left>34</left>
+					<top>32</top>
+					<width>532</width>
+					<height>200</height>
+					<font>font25_title</font>
+					<textcolor>white</textcolor>
+					<align>center</align>
+					<aligny>center</aligny>
+					<label>$INFO[ListItem.Label]</label>
+					<visible>![!String.IsEmpty(ListItem.Art(clearlogo)) | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder) + !String.Contains(ListItem.Art(thumb),DefaultFile) + !String.Contains(ListItem.Art(thumb),DefaultVideo) + !String.Contains(ListItem.Art(thumb),DefaultAddonsNone)] | [!String.IsEmpty(ListItem.Art(icon)) + !String.Contains(ListItem.Art(icon),DefaultFolder) + !String.Contains(ListItem.Art(icon),DefaultFile) + !String.Contains(ListItem.Art(icon),DefaultVideo)] | [!String.IsEmpty(ListItem.Icon) + !String.Contains(ListItem.Icon,DefaultFolder) + !String.Contains(ListItem.Icon,DefaultFile) + !String.Contains(ListItem.Icon,DefaultVideo)]]</visible>
 				</control>
 			</control>
+		</control>
 		</definition>
 	</include>
 	<include name="View_500_Wall">
@@ -546,6 +535,7 @@
 			<visible>Control.IsVisible(500)</visible>
 			<include>Visible_Right</include>
 			<control type="group">
+				<visible>!ListItem.IsParentFolder + !String.IsEmpty(ListItem.Label) + !String.IsEqual(ListItem.Label,..) + !String.IsEqual(ListItem.Label,Go back...)</visible>
 				<left>0</left>
 				<top>108</top>
 				<width>1800</width>
@@ -656,19 +646,7 @@
 					</control>
 				</control>
 				<control type="group">
-					<visible>ListItem.IsParentFolder | ![!String.IsEmpty(ListItem.Art(clearlogo)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)]]</visible>
-					<control type="label">
-						<left>26</left>
-						<top>26</top>
-						<width>1376</width>
-						<height>36</height>
-						<font>font25_title</font>
-						<textcolor>grey</textcolor>
-						<aligny>center</aligny>
-						<scroll>false</scroll>
-						<label>$LOCALIZE[32006]</label>
-						<visible>ListItem.IsParentFolder</visible>
-					</control>
+					<visible>![!String.IsEmpty(ListItem.Art(clearlogo)) | [!String.IsEmpty(ListItem.Art(landscape)) + !String.Contains(ListItem.Art(landscape),DefaultFolder) + !String.Contains(ListItem.Art(landscape),icon.png)] | !String.IsEmpty(ListItem.Art(banner)) | [!String.IsEmpty(ListItem.Art(thumb)) + !String.Contains(ListItem.Art(thumb),DefaultFolder)] | [!String.IsEmpty(ListItem.Art(poster)) + !String.Contains(ListItem.Art(poster),icon.png)]]</visible>
 					<control type="label">
 						<left>26</left>
 						<top>12</top>
