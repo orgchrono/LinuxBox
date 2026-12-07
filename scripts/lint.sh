@@ -88,32 +88,51 @@ EOF_CFG
     [ "$ready" = "1" ] || { echo "ERR: ephemeral web-hub failed at $target_url" >&2; return 1; }
   fi
 
-  cap_file="$work/capture.json"
-  ev_file="$work/evidence.json"
-  (cd "$work" && npx --yes @gyeonghokim/uxlint delegate capture >"$cap_file")
-  run_id=$("$PY" -B - "$cap_file" <<'EOF_ID'
+  attempt=1
+  while [ "$attempt" -le 2 ]; do
+    cap_file="$work/capture.json"
+    ev_file="$work/evidence.json"
+    (cd "$work" && npx --yes @gyeonghokim/uxlint delegate capture >"$cap_file")
+    run_id=$("$PY" -B - "$cap_file" <<'EOF_ID'
 import json, pathlib, sys
 raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 print(json.loads(raw[raw.find("{"):])["run"])
 EOF_ID
 )
-  (cd "$work" && npx --yes @gyeonghokim/uxlint delegate evidence --run "$run_id" >"$ev_file")
-  (cd "$work" && npx --yes @gyeonghokim/uxlint delegate discard --run "$run_id" >/dev/null 2>&1 || true)
+    (cd "$work" && npx --yes @gyeonghokim/uxlint delegate evidence --run "$run_id" >"$ev_file")
+    (cd "$work" && npx --yes @gyeonghokim/uxlint delegate discard --run "$run_id" >/dev/null 2>&1 || true)
 
-  "$PY" -B - "$ev_file" <<'EOF_EV'
+    rc=0
+    "$PY" -B - "$ev_file" <<'EOF_EV' || rc=$?
 import json, pathlib, re, sys
 raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 doc = json.loads(raw[raw.find("{"):])
-bad = []
+bad, timeout_only = [], True
 for p in doc.get("pages", []):
     dig = str(p.get("measurementDigest", ""))
+    reason = str(p.get("captureFailureReason", "") or "")
     score = re.search(r"Accessibility score:\s*(\d+)/100", dig)
     print(f"[uxlint] {p.get('pageUrl')} | {score.group(0) if score else 'no-score'}")
-    if (not score or score.group(1) != "100") or "These accessibility rules were verified as failing" in dig:
-        bad.append(f"{p.get('pageUrl')}:\n{dig}")
+    fail_rule = "These accessibility rules were verified as failing" in dig
+    if not score and not dig.strip():
+        bad.append(f"{p.get('pageUrl')}: {reason or 'empty measurementDigest (timeout)'}")
+    elif (not score or score.group(1) != "100") or fail_rule:
+        timeout_only = False
+        bad.append(f"{p.get('pageUrl')}: {reason}\n{dig}".strip())
 if bad:
-    raise SystemExit("uxlint accessibility check must score 100/100 with zero failing rules:\n" + "\n".join(bad))
+    print("uxlint accessibility check must score 100/100 with zero failing rules:\n" + "\n".join(bad), file=sys.stderr)
+    raise SystemExit(42 if timeout_only else 1)
 EOF_EV
+    if [ "$rc" -eq 0 ]; then
+      break
+    elif [ "$rc" -eq 42 ] && [ "$attempt" -lt 2 ]; then
+      echo "[uxlint] Transient empty measurementDigest timeout on attempt $attempt; retrying once..." >&2
+      attempt=$((attempt + 1))
+      continue
+    else
+      return 1
+    fi
+  done
 
   trap - EXIT INT TERM
   cleanup_uxlint

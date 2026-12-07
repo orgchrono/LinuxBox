@@ -48,6 +48,42 @@ window.addEventListener("DOMContentLoaded", function () {
       const toast = ctx.toast;
       const t = ctx.i18n.t;
       const byId = ctx.byId;
+      let simTimer = null;
+
+      function tickSim() {
+        const st = store.get();
+        const eff = st.effect || "solid";
+        const mode = st.state || "wake";
+        const p = byId("simPower"), n = byId("simNet");
+        if (!p || !n) return;
+        if (mode !== "wake" && mode !== "online") { p.style.opacity = "1"; n.style.opacity = "1"; return; }
+        const sec = Date.now() / 1000.0;
+        if (eff === "breathe") { p.style.opacity = (0.25 + 0.75 * (0.5 - 0.5 * Math.cos(sec * 2.0))).toFixed(2); n.style.opacity = "1"; }
+        else if (eff === "heartbeat") { p.style.opacity = String(((sec % 1.35) / 1.35) < 0.35 ? 1.0 : 0.25); n.style.opacity = "1"; }
+        else if (eff === "dual_wave") { const w = 0.5 + 0.5 * Math.cos(sec * 2.2); p.style.opacity = (0.25 + 0.75 * w).toFixed(2); n.style.opacity = (0.25 + 0.75 * (1 - w)).toFixed(2); }
+        else if (eff === "warm_shift") { const c = ["#22c55e", "#a3e635", "#fb923c", "#ef4444"][Math.floor(sec) % 4]; p.style.background = c; p.style.boxShadow = "0 0 14px " + c; p.style.opacity = "1"; }
+        else if (eff === "mali") { const c = ["#22c55e", "#facc15", "#ef4444", "#facc15"]; const i = Math.floor(sec * 0.9); const cp = c[i % 4]; const cn = c[(i + 1) % 4]; p.style.background = cp; p.style.boxShadow = "0 0 14px " + cp; p.style.opacity = "1"; n.style.background = cn; n.style.boxShadow = "0 0 14px " + cn; n.style.opacity = "1"; }
+        else if (eff === "candle") { p.style.background = "#fb923c"; p.style.boxShadow = "0 0 14px #fb923c"; p.style.opacity = (0.55 + 0.45 * Math.abs(Math.sin(sec * 5.0))).toFixed(2); }
+        else { p.style.opacity = "1"; n.style.opacity = "1"; }
+      }
+
+      function syncSimTimer(st) {
+        const eff = (st && st.effect) || "solid";
+        const mode = (st && st.state) || "wake";
+        const active = (mode === "wake" || mode === "online") && eff !== "solid";
+        if (active) {
+          tickSim();
+          if (!simTimer) simTimer = setInterval(tickSim, 140);
+          return;
+        }
+        if (simTimer) {
+          clearInterval(simTimer);
+          simTimer = null;
+        }
+        const p = byId("simPower"), n = byId("simNet");
+        if (p) p.style.opacity = "1";
+        if (n) n.style.opacity = "1";
+      }
 
       function buildSemGrid(st) {
         const box = byId("semGrid");
@@ -99,6 +135,7 @@ window.addEventListener("DOMContentLoaded", function () {
         byId("simPower").style.boxShadow = pc === "#1e293b" ? "none" : "0 0 14px " + pc;
         byId("simNet").style.background = nc;
         byId("simNet").style.boxShadow = nc === "#1e293b" ? "none" : "0 0 14px " + nc;
+        syncSimTimer(st);
       }
 
       async function applyPatch(patch) {
@@ -136,22 +173,6 @@ window.addEventListener("DOMContentLoaded", function () {
         });
         applyPatch({ semantics: sem });
       });
-
-      setInterval(function () {
-        const st = store.get();
-        const eff = st.effect || "solid";
-        const mode = st.state || "wake";
-        const p = byId("simPower"), n = byId("simNet");
-        if (mode !== "wake" && mode !== "online") { p.style.opacity = "1"; n.style.opacity = "1"; return; }
-        const sec = Date.now() / 1000.0;
-        if (eff === "breathe") { p.style.opacity = (0.25 + 0.75 * (0.5 - 0.5 * Math.cos(sec * 2.0))).toFixed(2); n.style.opacity = "1"; }
-        else if (eff === "heartbeat") { p.style.opacity = String(((sec % 1.35) / 1.35) < 0.35 ? 1.0 : 0.25); n.style.opacity = "1"; }
-        else if (eff === "dual_wave") { const w = 0.5 + 0.5 * Math.cos(sec * 2.2); p.style.opacity = (0.25 + 0.75 * w).toFixed(2); n.style.opacity = (0.25 + 0.75 * (1 - w)).toFixed(2); }
-        else if (eff === "warm_shift") { const c = ["#22c55e", "#a3e635", "#fb923c", "#ef4444"][Math.floor(sec) % 4]; p.style.background = c; p.style.boxShadow = "0 0 14px " + c; p.style.opacity = "1"; }
-        else if (eff === "mali") { const c = ["#22c55e", "#facc15", "#ef4444", "#facc15"]; const i = Math.floor(sec * 0.9); const cp = c[i % 4]; const cn = c[(i + 1) % 4]; p.style.background = cp; p.style.boxShadow = "0 0 14px " + cp; p.style.opacity = "1"; n.style.background = cn; n.style.boxShadow = "0 0 14px " + cn; n.style.opacity = "1"; }
-        else if (eff === "candle") { p.style.background = "#fb923c"; p.style.boxShadow = "0 0 14px #fb923c"; p.style.opacity = (0.55 + 0.45 * Math.abs(Math.sin(sec * 5.0))).toFixed(2); }
-        else { p.style.opacity = "1"; n.style.opacity = "1"; }
-      }, 140);
 
       store.subscribe(renderState);
       renderState(store.get());

@@ -57,18 +57,20 @@ pub fn collect_wifi_status(cfg: &RuntimeConfig, rescan: bool) -> Value {
         &["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"],
         None,
     );
-    let dev = if rc_dev == 0 {
-        parse_nmcli_devices(&out_dev)
+    let (dev, radio_enabled, saved_profiles) = if rc_dev == 0 {
+        let parsed_dev = parse_nmcli_devices(&out_dev);
+        let (rc_rad, out_rad, _) = run_cmd(&["nmcli", "radio", "wifi"], None);
+        let rad_on = rc_rad == 0 && out_rad.trim().eq_ignore_ascii_case("enabled");
+        let (rc_con, out_con, _) =
+            run_cmd(&["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], None);
+        let profiles = if rc_con == 0 {
+            parse_nmcli_saved_wifi(&out_con)
+        } else {
+            Vec::new()
+        };
+        (parsed_dev, rad_on, profiles)
     } else {
-        WifiDeviceState::default()
-    };
-    let (rc_rad, out_rad, _) = run_cmd(&["nmcli", "radio", "wifi"], None);
-    let radio_enabled = rc_rad == 0 && out_rad.trim().eq_ignore_ascii_case("enabled");
-    let (rc_con, out_con, _) = run_cmd(&["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], None);
-    let saved_profiles = if rc_con == 0 {
-        parse_nmcli_saved_wifi(&out_con)
-    } else {
-        Vec::new()
+        (WifiDeviceState::default(), false, Vec::new())
     };
     let networks = if dev.wifi_hw_present && radio_enabled {
         let mut args = vec![

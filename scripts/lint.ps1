@@ -70,32 +70,47 @@ function Invoke-UxLintAudit {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
         try {
-            $capRaw = & npx --yes @gyeonghokim/uxlint delegate capture 2>&1 | Out-String
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host $capRaw
-                throw "uxlint delegate capture failed with exit code $LASTEXITCODE"
-            }
-            $jsonStart = $capRaw.IndexOf("{")
-            if ($jsonStart -lt 0) { throw "Unexpected uxlint capture output: $capRaw" }
-            $capJson = $capRaw.Substring($jsonStart) | ConvertFrom-Json
-            $runId = $capJson.run
-            $evRaw = & npx --yes @gyeonghokim/uxlint delegate evidence --run $runId 2>&1 | Out-String
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host $evRaw
-                throw "uxlint delegate evidence failed with exit code $LASTEXITCODE"
-            }
-            $evJson = $evRaw.Substring($evRaw.IndexOf("{")) | ConvertFrom-Json
-            $failures = @()
-            foreach ($p in $evJson.pages) {
-                $digest = [string]$p.measurementDigest
-                Write-Host "[uxlint] $($p.pageUrl)"
-                if ($digest -match '(Accessibility score:\s*\d+/100)') { Write-Host "         $($matches[1])" }
-                if (($digest -notmatch 'Accessibility score:\s*100/100') -or ($digest -match 'These accessibility rules were verified as failing')) {
-                    $failures += "$($p.pageUrl): $digest"
+            for ($attempt = 1; $attempt -le 2; $attempt++) {
+                $capRaw = & npx --yes @gyeonghokim/uxlint delegate capture 2>&1 | Out-String
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host $capRaw
+                    throw "uxlint delegate capture failed with exit code $LASTEXITCODE"
                 }
-            }
-            & npx --yes @gyeonghokim/uxlint delegate discard --run $runId 2>&1 | Out-Null
-            if ($failures.Count -gt 0) {
+                $jsonStart = $capRaw.IndexOf("{")
+                if ($jsonStart -lt 0) { throw "Unexpected uxlint capture output: $capRaw" }
+                $capJson = $capRaw.Substring($jsonStart) | ConvertFrom-Json
+                $runId = $capJson.run
+                $evRaw = & npx --yes @gyeonghokim/uxlint delegate evidence --run $runId 2>&1 | Out-String
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host $evRaw
+                    throw "uxlint delegate evidence failed with exit code $LASTEXITCODE"
+                }
+                $evJson = $evRaw.Substring($evRaw.IndexOf("{")) | ConvertFrom-Json
+                & npx --yes @gyeonghokim/uxlint delegate discard --run $runId 2>&1 | Out-Null
+
+                $failures = @()
+                $timeoutOnly = $true
+                foreach ($p in $evJson.pages) {
+                    $digest = [string]$p.measurementDigest
+                    $reason = [string]$p.captureFailureReason
+                    Write-Host "[uxlint] $($p.pageUrl)"
+                    if ($digest -match '(Accessibility score:\s*\d+/100)') { Write-Host "         $($matches[1])" }
+                    $hasFailRule = ($digest -match 'These accessibility rules were verified as failing')
+                    if (($digest -notmatch 'Accessibility score:\s*\d+/100') -and [string]::IsNullOrWhiteSpace($digest)) {
+                        $detail = if (-not [string]::IsNullOrWhiteSpace($reason)) { $reason } else { "empty measurementDigest (timeout)" }
+                        $failures += "$($p.pageUrl): $detail"
+                    } elseif (($digest -notmatch 'Accessibility score:\s*100/100') -or $hasFailRule) {
+                        $timeoutOnly = $false
+                        $failures += "$($p.pageUrl): $reason`n$digest".Trim()
+                    }
+                }
+                if ($failures.Count -eq 0) {
+                    break
+                }
+                if ($timeoutOnly -and ($attempt -lt 2)) {
+                    Write-Warning "[uxlint] Transient empty measurementDigest timeout on attempt $attempt; retrying once..."
+                    continue
+                }
                 throw "uxlint accessibility check must score 100/100 with zero failing rules:`n$($failures -join "`n")"
             }
         } finally {

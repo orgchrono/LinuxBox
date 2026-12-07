@@ -174,7 +174,7 @@ compress_output_image() {
     if [ "$COMPRESS_IMG" -eq 1 ] && [ -f "$OUT_IMG" ]; then
         echo "[build] Comprimindo imagem em ${OUT_IMG}.xz..."
         xz -T0 -6 -k -f "$OUT_IMG"
-        sha256sum "${OUT_IMG}.xz" > "${OUT_IMG}.xz.sha256"
+        (cd "$(dirname "$OUT_IMG")" && sha256sum "$(basename "${OUT_IMG}.xz")") > "${OUT_IMG}.xz.sha256"
         echo "[build] Imagem comprimida pronta em: ${OUT_IMG}.xz"
     fi
 }
@@ -559,9 +559,9 @@ EOF_WALL
     fi
 
     mkdir -p "$TARGET_ROOT/etc/runlevels/sysinit" "$TARGET_ROOT/etc/runlevels/boot" "$TARGET_ROOT/etc/runlevels/default"
-    for s in $SVC_SYSINIT; do [ -f "$TARGET_ROOT/etc/init.d/$s" ] && ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/sysinit/$s"; done
-    for s in $SVC_BOOT; do [ -f "$TARGET_ROOT/etc/init.d/$s" ] && ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/boot/$s"; done
-    for s in $SVC_DEFAULT; do [ -f "$TARGET_ROOT/etc/init.d/$s" ] && ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/default/$s"; done
+    for s in $SVC_SYSINIT; do if [ -f "$TARGET_ROOT/etc/init.d/$s" ]; then ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/sysinit/$s"; fi; done
+    for s in $SVC_BOOT; do if [ -f "$TARGET_ROOT/etc/init.d/$s" ]; then ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/boot/$s"; fi; done
+    for s in $SVC_DEFAULT; do if [ -f "$TARGET_ROOT/etc/init.d/$s" ]; then ln -sf "/etc/init.d/$s" "$TARGET_ROOT/etc/runlevels/default/$s"; fi; done
 
     mkdir -p "$TARGET_ROOT/etc/linuxbox"
     case "$TARGET" in
@@ -654,18 +654,25 @@ EOF_WALL
         find "$_rc_dir" -exec sh -c 'TZ=UTC touch -h -t 197001010000.01 "$@" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$@" 2>/dev/null || true' _ {} +
     done
     for _rc_file in "$TARGET_ROOT/etc/rc.conf" "$TARGET_ROOT/etc/conf.d/rc" "$TARGET_ROOT/etc/fstab" "$TARGET_ROOT/etc/pulse/system.pa"; do
-        [ -e "$_rc_file" ] && { TZ=UTC touch -h -t 197001010000.01 "$_rc_file" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$_rc_file" 2>/dev/null || true; }
+        if [ -e "$_rc_file" ]; then
+            TZ=UTC touch -h -t 197001010000.01 "$_rc_file" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$_rc_file" 2>/dev/null || true
+        fi
     done
     if [ -r "$TARGET_ROOT/var/cache/rc/depconfig" ]; then
         while IFS= read -r _dep_rel || [ -n "$_dep_rel" ]; do
             [ -n "$_dep_rel" ] || continue
             _dep_abs="$TARGET_ROOT/${_dep_rel#/}"
-            [ -e "$_dep_abs" ] && { TZ=UTC touch -h -t 197001010000.01 "$_dep_abs" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$_dep_abs" 2>/dev/null || true; }
+            if [ -e "$_dep_abs" ]; then
+                TZ=UTC touch -h -t 197001010000.01 "$_dep_abs" 2>/dev/null || TZ=UTC touch -t 197001010000.01 "$_dep_abs" 2>/dev/null || true
+            fi
         done < "$TARGET_ROOT/var/cache/rc/depconfig"
     fi
     for _rc_cache in "$TARGET_ROOT/var/cache/rc/deptree" "$TARGET_ROOT/var/cache/rc/depconfig"; do
-        [ -e "$_rc_cache" ] && { TZ=UTC touch -t 197001010000.02 "$_rc_cache" 2>/dev/null || true; }
+        if [ -e "$_rc_cache" ]; then
+            TZ=UTC touch -t 197001010000.02 "$_rc_cache" 2>/dev/null || true
+        fi
     done
+    return 0
 }
 
 if [ "$TARGET" = "libreelec" ]; then
@@ -784,14 +791,14 @@ if [ "$TARGET" != "armbian" ]; then
 
     K_BIN=$(find "$MNT_WORK/boot" -maxdepth 1 \( -name "vmlinuz-*" -o -name "Image" \) | head -n 1 || true)
     I_BIN=$(find "$MNT_WORK/boot" -maxdepth 1 -name "initrd.img-*" | head -n 1 || true)
-    [ -n "$K_BIN" ] && cp -L -f "$K_BIN" "$MNT_WORK/vmlinuz"
-    [ -n "$I_BIN" ] && cp -L -f "$I_BIN" "$MNT_WORK/initramfs"
+    if [ -n "$K_BIN" ]; then cp -L -f "$K_BIN" "$MNT_WORK/vmlinuz"; fi
+    if [ -n "$I_BIN" ]; then cp -L -f "$I_BIN" "$MNT_WORK/initramfs"; fi
 fi
 
 FALLBACK_SRC=$(find "$MNT_WORK/boot" -name "$FALLBACK_DTB" | head -n 1 || true)
 if [ -n "$FALLBACK_SRC" ]; then
-    [ ! -f "$MNT_WORK/$FALLBACK_DTB" ] && cp -f "$FALLBACK_SRC" "$MNT_WORK/$FALLBACK_DTB"
-    [ ! -f "$MNT_WORK/boot/$FALLBACK_DTB" ] && cp -f "$FALLBACK_SRC" "$MNT_WORK/boot/$FALLBACK_DTB"
+    if [ ! -f "$MNT_WORK/$FALLBACK_DTB" ]; then cp -f "$FALLBACK_SRC" "$MNT_WORK/$FALLBACK_DTB"; fi
+    if [ ! -f "$MNT_WORK/boot/$FALLBACK_DTB" ]; then cp -f "$FALLBACK_SRC" "$MNT_WORK/boot/$FALLBACK_DTB"; fi
 fi
 DTB_SRC=$(find "$MNT_WORK/boot" -name "$BOARD_DTB" | head -n 1 || true)
 if [ -n "$DTB_SRC" ]; then
@@ -800,9 +807,9 @@ if [ -n "$DTB_SRC" ]; then
     fi
     OV_DIR="$(dirname "$DTB_SRC")/overlays"
     OV_ARGS=()
-    [ -f "$OV_DIR/rk322x-emmc.dtbo" ] && OV_ARGS+=("$OV_DIR/rk322x-emmc.dtbo")
-    [ -f "$OV_DIR/rk322x-${LED_PROF}.dtbo" ] && OV_ARGS+=("$OV_DIR/rk322x-${LED_PROF}.dtbo")
-    [ -f "$LED_DTBO" ] && cp -f "$LED_DTBO" "$OV_DIR/linuxbox-leds-overlay.dtbo" 2>/dev/null || true
+    if [ -f "$OV_DIR/rk322x-emmc.dtbo" ]; then OV_ARGS+=("$OV_DIR/rk322x-emmc.dtbo"); fi
+    if [ -f "$OV_DIR/rk322x-${LED_PROF}.dtbo" ]; then OV_ARGS+=("$OV_DIR/rk322x-${LED_PROF}.dtbo"); fi
+    if [ -f "$LED_DTBO" ]; then cp -f "$LED_DTBO" "$OV_DIR/linuxbox-leds-overlay.dtbo" 2>/dev/null || true; fi
     if [ "${#OV_ARGS[@]}" -gt 0 ]; then
         fdtoverlay -i "$DTB_SRC" -o "${DTB_SRC}.merged" "${OV_ARGS[@]}" 2>/dev/null && mv -f "${DTB_SRC}.merged" "$DTB_SRC" || true
     fi
