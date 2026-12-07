@@ -486,6 +486,7 @@
       "enum": [
         "power",
         "net",
+        "ir",
         "all"
       ]
     },
@@ -524,7 +525,8 @@
         "power_ok",
         "power_standby",
         "net_link",
-        "net_err"
+        "net_err",
+        "ir_led"
       ]
     },
     "LedSemanticsSpec": {

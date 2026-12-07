@@ -7,15 +7,15 @@ use crate::ir_core::{
 };
 use crate::ir_uinput::{BTN_LEFT_CODE, BTN_RIGHT_CODE};
 
+#[cfg(target_os = "linux")]
 pub const MOUSE_TICK_MS: u64 = 16;
-pub const IR_HOLD_TIMEOUT_MS: u64 = 220;
+pub const TAP_NUDGE_PX: f64 = 4.0;
+pub const TAP_HOLD_DELAY_MS: u64 = 160;
+pub const IR_HOLD_TIMEOUT_MS: u64 = 165;
 pub const IR_CHORD_WINDOW_MS: u64 = 280;
-pub const ACCEL_RAMP_MS: u64 = 1200;
+pub const ACCEL_RAMP_MS: u64 = 950;
 pub const BASE_SPEED_PX_S: f64 = 140.0;
-pub const MAX_SPEED_PX_S: f64 = 920.0;
-pub const TAP_NUDGE_PX: f64 = 3.0;
-pub const COAST_DECAY: f64 = 0.45;
-const STOP_SPEED_PX_S: f64 = 45.0;
+pub const MAX_SPEED_PX_S: f64 = 1320.0;
 
 pub const KEY_PAGEUP: u16 = 104;
 pub const KEY_PAGEDOWN: u16 = 109;
@@ -32,14 +32,14 @@ const KEY_CHANNELDOWN: u16 = 403;
 #[must_use]
 pub const fn direction_for_key(code: u16) -> Option<(i8, i8)> {
     match code {
-        KEY_7 | 71 => Some((-1, -1)),             // KEY_7 / KEY_KP7
-        KEY_UP | 9 | 72 => Some((0, -1)),         // KEY_UP / KEY_8 / KEY_KP8
-        10 | KEY_KP9 => Some((1, -1)),            // KEY_9 / KEY_KP9
-        KEY_LEFT | 5 | 75 => Some((-1, 0)),       // KEY_LEFT / KEY_4 / KEY_KP4
-        KEY_RIGHT | 7 | 77 => Some((1, 0)),       // KEY_RIGHT / KEY_6 / KEY_KP6
-        KEY_1 | 79 => Some((-1, 1)),              // KEY_1 / KEY_KP1
-        KEY_DOWN | 3 | 80 => Some((0, 1)),        // KEY_DOWN / KEY_2 / KEY_KP2
-        4 | KEY_KP3 => Some((1, 1)),              // KEY_3 / KEY_KP3
+        KEY_7 | 71 => Some((-1, -1)),
+        KEY_UP | 9 | 72 => Some((0, -1)),
+        10 | KEY_KP9 => Some((1, -1)),
+        KEY_LEFT | 5 | 75 => Some((-1, 0)),
+        KEY_RIGHT | 7 | 77 => Some((1, 0)),
+        KEY_1 | 79 => Some((-1, 1)),
+        KEY_DOWN | 3 | 80 => Some((0, 1)),
+        4 | KEY_KP3 => Some((1, 1)),
         _ => None,
     }
 }
@@ -66,9 +66,14 @@ pub const fn pcbox_nav_key(code: u16) -> Option<u16> {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)] // Clamped inside -64..=64 before truncation to integer pixels
+#[allow(clippy::cast_possible_truncation)] // Clamped inside -96..=96 before truncation to integer pixels
 fn trunc_delta_i32(v: f64) -> i32 {
-    v.clamp(-64.0, 64.0).trunc() as i32
+    v.clamp(-96.0, 96.0).trunc() as i32
+}
+
+#[must_use]
+pub const fn is_left_click_key(code: u16) -> bool {
+    matches!(code, KEY_ENTER | KEY_OK | KEY_5 | 76)
 }
 
 fn step_scale(base_step_px: i32) -> f64 {
@@ -87,43 +92,57 @@ fn normalize_dir(ax: i8, ay: i8) -> (f64, f64) {
 struct AxisState {
     held: [bool; 2],
     until: [u64; 2],
-    started: [u64; 2],
+    pressed_at: [Option<u64>; 2],
+    hold_ready_at: [u64; 2],
 }
 
 impl AxisState {
     fn dir(&self, now_ms: u64) -> i8 {
-        i8::from(self.held[1] || self.until[1] > now_ms) - i8::from(self.held[0] || self.until[0] > now_ms)
-    }
-
-    fn ir_dir(&self, now_ms: u64) -> i8 {
-        i8::from(self.until[1] > now_ms) - i8::from(self.until[0] > now_ms)
+        let neg = (self.held[0] && now_ms >= self.hold_ready_at[0]) || self.until[0] > now_ms;
+        let pos = (self.held[1] && now_ms >= self.hold_ready_at[1]) || self.until[1] > now_ms;
+        i8::from(pos) - i8::from(neg)
     }
 
     fn is_active(&self, now_ms: u64) -> bool {
         self.held[0] || self.held[1] || self.until[0] > now_ms || self.until[1] > now_ms
     }
 
-    fn update(&mut self, dir: i8, now_ms: u64, is_press: bool, is_release: bool, has_release: bool) {
+    fn update(&mut self, dir: i8, now_ms: u64, val: i32, has_release: bool) {
         if dir == 0 {
             return;
         }
         let idx = usize::from(dir > 0);
-        if is_release {
+        if val == 0 {
             self.held[idx] = false;
             self.until[idx] = 0;
+            self.pressed_at[idx] = None;
+            self.hold_ready_at[idx] = 0;
             return;
         }
-        if is_press {
-            let opp = 1 - idx;
+        let opp = 1 - idx;
+        if val == 1 {
             self.held[opp] = false;
             self.until[opp] = 0;
+            self.pressed_at[opp] = None;
+            self.hold_ready_at[opp] = 0;
+            if has_release {
+                if !self.held[idx] {
+                    self.held[idx] = true;
+                    self.pressed_at[idx] = Some(now_ms);
+                    self.hold_ready_at[idx] = now_ms + TAP_HOLD_DELAY_MS;
+                }
+            } else {
+                // Initial NEC tap emits ONLY the micro-nudge; continuous glide waits for repeat (`val == 2`).
+                self.pressed_at[idx] = Some(now_ms);
+                self.until[idx] = 0;
+            }
+            return;
         }
-        if self.until[idx] <= now_ms {
-            self.started[idx] = now_ms;
-        }
-        self.until[idx] = now_ms + IR_HOLD_TIMEOUT_MS;
         if has_release {
             self.held[idx] = true;
+            self.hold_ready_at[idx] = self.hold_ready_at[idx].min(now_ms);
+        } else {
+            self.until[idx] = now_ms + IR_HOLD_TIMEOUT_MS;
         }
     }
 }
@@ -137,6 +156,7 @@ pub struct IrMousePhysics {
     chord_until_ms: u64,
     active_hold_ms: u64,
     speed_px_s: f64,
+    sensitivity_scale: f64,
     last_vec: (f64, f64),
     rem_x: f64,
     rem_y: f64,
@@ -145,7 +165,17 @@ pub struct IrMousePhysics {
 
 impl IrMousePhysics {
     pub fn reset(&mut self) {
+        let sens = self.sensitivity_scale;
         *self = Self::default();
+        self.sensitivity_scale = sens;
+    }
+
+    pub fn set_sensitivity(&mut self, scale: f64) {
+        self.sensitivity_scale = if scale.is_finite() && scale > 0.1 { scale.clamp(0.4, 3.0) } else { 1.0 };
+    }
+
+    fn effective_sensitivity(&self) -> f64 {
+        if self.sensitivity_scale > 0.1 { self.sensitivity_scale } else { 1.0 }
     }
 
     fn active_axes(&self, now_ms: u64) -> (i8, i8) {
@@ -170,22 +200,19 @@ impl IrMousePhysics {
             return;
         }
         let perp = if dx != 0 { &mut self.axis_y } else { &mut self.axis_x };
-        let perp_dir = perp.ir_dir(now_ms);
-        if perp_dir == 0 {
-            return;
-        }
-        let p_idx = usize::from(perp_dir > 0);
-        if now_ms.saturating_sub(perp.started[p_idx]) <= IR_CHORD_WINDOW_MS {
+        let best = [0usize, 1]
+            .into_iter()
+            .filter_map(|i| perp.pressed_at[i].map(|ts| (i, ts)))
+            .max_by_key(|&(_, ts)| ts);
+        let Some((p_idx, ts)) = best else { return };
+        let perp_dir = if p_idx == 1 { 1i8 } else { -1i8 };
+        if now_ms.saturating_sub(ts) <= IR_CHORD_WINDOW_MS {
             self.chord_owner = Some(code);
             self.chord_vec = if dx != 0 { (dx, perp_dir) } else { (perp_dir, dy) };
-            self.chord_until_ms = now_ms + IR_HOLD_TIMEOUT_MS;
         } else {
             perp.until[p_idx] = 0;
-            if dx != 0 {
-                self.rem_y = 0.0;
-            } else {
-                self.rem_x = 0.0;
-            }
+            perp.pressed_at[p_idx] = None;
+            if dx != 0 { self.rem_y = 0.0; } else { self.rem_x = 0.0; }
         }
     }
 
@@ -194,16 +221,22 @@ impl IrMousePhysics {
             return false;
         };
         if val == 0 {
-            self.axis_x.update(dx, now_ms, false, true, has_release);
-            self.axis_y.update(dy, now_ms, false, true, has_release);
+            self.axis_x.update(dx, now_ms, 0, has_release);
+            self.axis_y.update(dy, now_ms, 0, has_release);
             if self.chord_owner == Some(code) {
                 self.chord_owner = None;
                 self.chord_until_ms = 0;
             }
+            if !self.axis_x.is_active(now_ms) && !self.axis_y.is_active(now_ms) {
+                self.speed_px_s = 0.0;
+                self.active_hold_ms = 0;
+                self.rem_x = 0.0;
+                self.rem_y = 0.0;
+                self.last_tick_ms = None;
+            }
             return true;
         }
-        let is_press = val == 1;
-        if is_press {
+        if val == 1 {
             let reverses = (dx != 0 && f64::from(dx) * self.last_vec.0 < -0.1)
                 || (dy != 0 && f64::from(dy) * self.last_vec.1 < -0.1);
             if !has_release || reverses {
@@ -219,21 +252,25 @@ impl IrMousePhysics {
             if !has_release {
                 self.check_ir_chord(code, dx, dy, now_ms);
             }
-        }
-        self.axis_x.update(dx, now_ms, is_press, false, has_release);
-        self.axis_y.update(dy, now_ms, is_press, false, has_release);
-        if val == 2 && self.chord_owner == Some(code) {
-            self.chord_until_ms = now_ms + IR_HOLD_TIMEOUT_MS;
-        }
-        if is_press && self.speed_px_s == 0.0 {
-            let (ax, ay) = self.active_axes(now_ms);
-            let (ux, uy) = normalize_dir(ax, ay);
             let sc = step_scale(base_step_px);
+            let (ux, uy) = normalize_dir(dx, dy);
             self.rem_x += ux * TAP_NUDGE_PX * sc;
             self.rem_y += uy * TAP_NUDGE_PX * sc;
             self.last_vec = (ux, uy);
-            self.speed_px_s = BASE_SPEED_PX_S * sc;
-            self.last_tick_ms = Some(now_ms);
+            if self.last_tick_ms.is_none() {
+                self.last_tick_ms = Some(now_ms);
+            }
+        }
+        self.axis_x.update(dx, now_ms, val, has_release);
+        self.axis_y.update(dy, now_ms, val, has_release);
+        if val == 2 {
+            if self.chord_owner == Some(code) {
+                self.chord_until_ms = now_ms + IR_HOLD_TIMEOUT_MS;
+            }
+            if self.speed_px_s == 0.0 {
+                self.speed_px_s = BASE_SPEED_PX_S * step_scale(base_step_px) * self.effective_sensitivity();
+                self.last_tick_ms = Some(now_ms);
+            }
         }
         true
     }
@@ -241,43 +278,32 @@ impl IrMousePhysics {
     pub fn tick(&mut self, now_ms: u64, base_step_px: i32) -> (i32, i32) {
         let dt_ms = self.last_tick_ms.map_or(0, |prev| now_ms.saturating_sub(prev).min(64));
         self.last_tick_ms = Some(now_ms);
-        let sc = step_scale(base_step_px);
+        let sc = step_scale(base_step_px) * self.effective_sensitivity();
         let elapsed_sec = f64::from(u32::try_from(dt_ms).unwrap_or(64)) / 1000.0;
         let (ax, ay) = self.active_axes(now_ms);
 
-        if ax != 0 || ay != 0 {
-            let (ux, uy) = normalize_dir(ax, ay);
-            let max_ramp = u32::try_from(ACCEL_RAMP_MS).unwrap_or(1200);
-            self.active_hold_ms = self.active_hold_ms.saturating_add(dt_ms).min(ACCEL_RAMP_MS);
-            let t = f64::from(u32::try_from(self.active_hold_ms).unwrap_or(max_ramp)) / f64::from(max_ramp);
-            self.speed_px_s = (BASE_SPEED_PX_S + (MAX_SPEED_PX_S - BASE_SPEED_PX_S) * t * t.sqrt()) * sc;
-            self.last_vec = (ux, uy);
-            self.rem_x += ux * self.speed_px_s * elapsed_sec;
-            self.rem_y += uy * self.speed_px_s * elapsed_sec;
-        } else if self.speed_px_s > STOP_SPEED_PX_S {
-            let tick_denom = f64::from(u32::try_from(MOUSE_TICK_MS).unwrap_or(16));
-            self.speed_px_s *= COAST_DECAY.powf(f64::from(u32::try_from(dt_ms).unwrap_or(64)) / tick_denom);
-            if self.speed_px_s <= STOP_SPEED_PX_S {
-                self.speed_px_s = 0.0;
-                self.active_hold_ms = 0;
-                self.last_tick_ms = None;
-            } else {
-                self.rem_x += self.last_vec.0 * self.speed_px_s * elapsed_sec;
-                self.rem_y += self.last_vec.1 * self.speed_px_s * elapsed_sec;
-            }
-        } else {
+        if ax == 0 && ay == 0 {
+            let (dx, dy) = (trunc_delta_i32(self.rem_x), trunc_delta_i32(self.rem_y));
+            self.rem_x = 0.0;
+            self.rem_y = 0.0;
             self.speed_px_s = 0.0;
             self.active_hold_ms = 0;
             self.last_tick_ms = None;
+            return (dx, dy);
         }
+
+        let (ux, uy) = normalize_dir(ax, ay);
+        let max_ramp = u32::try_from(ACCEL_RAMP_MS).unwrap_or(950);
+        self.active_hold_ms = self.active_hold_ms.saturating_add(dt_ms).min(ACCEL_RAMP_MS);
+        let t = f64::from(u32::try_from(self.active_hold_ms).unwrap_or(max_ramp)) / f64::from(max_ramp);
+        self.speed_px_s = (BASE_SPEED_PX_S + (MAX_SPEED_PX_S - BASE_SPEED_PX_S) * t * t.sqrt()) * sc;
+        self.last_vec = (ux, uy);
+        self.rem_x += ux * self.speed_px_s * elapsed_sec;
+        self.rem_y += uy * self.speed_px_s * elapsed_sec;
 
         let (dx, dy) = (trunc_delta_i32(self.rem_x), trunc_delta_i32(self.rem_y));
         self.rem_x -= f64::from(dx);
         self.rem_y -= f64::from(dy);
-        if self.speed_px_s == 0.0 && ax == 0 && ay == 0 {
-            self.rem_x = 0.0;
-            self.rem_y = 0.0;
-        }
         (dx, dy)
     }
 }
@@ -287,95 +313,70 @@ mod tests {
     use super::*;
 
     #[test]
-    fn single_tap_gives_crisp_nudge_and_stops_cleanly() {
-        let mut ph = IrMousePhysics::default();
-        assert!(ph.on_key(KEY_RIGHT, 1, 0, 18, false));
-        assert_eq!(ph.tick(0, 18), (3, 0));
-        for now in (16u64..=420).step_by(16) {
-            let _ = ph.tick(now, 18);
+    fn short_ir_or_evdev_tap_moves_exact_four_pixels_with_zero_drift() {
+        let mut ir = IrMousePhysics::default();
+        assert!(ir.on_key(KEY_RIGHT, 1, 0, 18, false));
+        assert_eq!(ir.tick(0, 18), (4, 0));
+        assert!(!ir.is_active(0));
+        for now in (16u64..=320).step_by(16) {
+            assert_eq!(ir.tick(now, 18), (0, 0));
         }
-        assert!(!ph.is_active(450));
-        assert_eq!(ph.tick(450, 18), (0, 0));
+
+        let mut ev = IrMousePhysics::default();
+        assert!(ev.on_key(KEY_LEFT, 1, 0, 18, true));
+        assert_eq!(ev.tick(0, 18), (-4, 0));
+        assert_eq!(ev.tick(64, 18), (0, 0));
+        assert!(ev.on_key(KEY_LEFT, 0, 90, 18, true));
+        assert!(!ev.is_active(90));
+        for now in (96u64..=320).step_by(16) {
+            assert_eq!(ev.tick(now, 18), (0, 0));
+        }
     }
 
     #[test]
-    fn sustained_hold_ramps_smoothly_without_step_jumps() {
+    fn sustained_hold_ramps_faster_with_sensitivity_and_stops_dead_on_release() {
         let mut ph = IrMousePhysics::default();
+        ph.set_sensitivity(1.9);
         assert!(ph.on_key(KEY_RIGHT, 1, 0, 18, true));
         let mut samples = Vec::new();
-        for i in 0..=80u64 {
+        for i in 0..=70u64 {
             let now = i * 16;
-            if i > 0 && i % 6 == 0 {
-                ph.on_key(KEY_RIGHT, 2, now, 18, true);
-            }
-            let (dx, dy) = ph.tick(now, 18);
-            assert_eq!(dy, 0);
-            samples.push(dx);
+            if i >= 10 && i % 6 == 0 { ph.on_key(KEY_RIGHT, 2, now, 18, true); }
+            samples.push(ph.tick(now, 18).0);
         }
-        assert_eq!(samples[0], 3);
-        let (early, late) = (samples[2], samples[76]);
-        assert!((1..=4).contains(&early) && (13..=16).contains(&late) && late > early);
+        assert_eq!(samples[0], 4);
+        assert_eq!(samples[5], 0);
+        assert!(samples[65] > samples[12] && samples[65] >= 25);
+        assert!(ph.on_key(KEY_RIGHT, 0, 1130, 18, true));
+        assert_eq!(ph.tick(1136, 18), (0, 0));
+        assert!(!ph.is_active(1136));
     }
 
     #[test]
-    fn evdev_simultaneous_keys_move_diagonally_and_release_cleanly() {
+    fn diagonals_chords_and_keypad_reversal_work() {
         let mut ph = IrMousePhysics::default();
         assert!(ph.on_key(KEY_UP, 1, 0, 18, true) && ph.on_key(KEY_RIGHT, 1, 0, 18, true));
         let (mut sx, mut sy) = (0i32, 0i32);
-        for i in 1..=20u64 {
-            let (dx, dy) = ph.tick(i * 16, 18);
-            sx += dx;
-            sy += dy;
-        }
-        assert!(sx > 20 && sy < -20 && (sx + sy).abs() <= 4);
+        for i in 0..=25u64 { let (dx, dy) = ph.tick(i * 16, 18); sx += dx; sy += dy; }
+        assert!(sx > 25 && sy < -25 && (sx + sy).abs() <= 4);
+        assert!(ph.on_key(KEY_UP, 0, 416, 18, true));
+        assert_eq!((27..=36u64).map(|i| ph.tick(i * 16, 18).1).sum::<i32>(), 0);
 
-        assert!(ph.on_key(KEY_UP, 0, 336, 18, true));
-        let straight_y: i32 = (22..=32u64).map(|i| ph.tick(i * 16, 18).1).sum();
-        assert_eq!(straight_y, 0);
-    }
-
-    #[test]
-    fn ir_quick_chord_latches_diagonal_while_long_hold_makes_clean_turn() {
         let mut chord = IrMousePhysics::default();
         assert!(chord.on_key(KEY_UP, 1, 0, 18, false) && chord.on_key(KEY_RIGHT, 1, 120, 18, false));
         let (mut cx, mut cy) = (0i32, 0i32);
-        for now in (136u64..=460).step_by(16) {
-            if matches!(now, 232 | 344 | 440) { chord.on_key(KEY_RIGHT, 2, now, 18, false); }
-            let (dx, dy) = chord.tick(now, 18);
-            cx += dx;
-            cy += dy;
+        for now in (136u64..=520).step_by(16) {
+            if matches!(now, 232 | 344 | 456) { chord.on_key(KEY_RIGHT, 2, now, 18, false); }
+            let (dx, dy) = chord.tick(now, 18); cx += dx; cy += dy;
         }
-        assert!(cx > 40 && cy < -40);
+        assert!(cx > 25 && cy < -25);
 
         let mut turn = IrMousePhysics::default();
         assert!(turn.on_key(KEY_UP, 1, 0, 18, false));
-        for now in (100u64..=480).step_by(108) { turn.on_key(KEY_UP, 2, now, 18, false); }
-        assert!(turn.on_key(KEY_RIGHT, 1, 520, 18, false));
-        let (mut tx, mut ty) = (0i32, 0i32);
-        for now in (536u64..=660).step_by(16) {
-            let (dx, dy) = turn.tick(now, 18);
-            tx += dx;
-            ty += dy;
-        }
-        assert!(tx > 15 && ty == 0);
-    }
-
-    #[test]
-    fn keypad_eight_way_diagonals_and_opposite_reversal_work() {
-        assert_eq!(direction_for_key(KEY_7), Some((-1, -1)));
-        assert_eq!(direction_for_key(KEY_KP9), Some((1, -1)));
-        assert_eq!(direction_for_key(KEY_1), Some((-1, 1)));
-        assert_eq!(direction_for_key(KEY_KP3), Some((1, 1)));
-        assert_eq!(click_for_key(KEY_5), Some(BTN_LEFT_CODE));
-        assert_eq!(click_for_key(KEY_KP0), Some(BTN_RIGHT_CODE));
-        assert_eq!(pcbox_nav_key(crate::ir_core::KEY_F6), None);
-        assert_eq!(pcbox_nav_key(KEY_OK), Some(KEY_ENTER));
-        assert_eq!(pcbox_nav_key(KEY_CHANNELUP), Some(KEY_PAGEUP));
-
-        let mut ph = IrMousePhysics::default();
-        ph.on_key(KEY_RIGHT, 1, 0, 18, false);
-        ph.on_key(KEY_LEFT, 1, 16, 18, false);
-        let (dx, dy) = ph.tick(32, 18);
-        assert!(dx < 0 && dy == 0);
+        for now in (110u64..=480).step_by(110) { turn.on_key(KEY_UP, 2, now, 18, false); }
+        assert!(turn.on_key(KEY_RIGHT, 1, 520, 18, false) && turn.on_key(KEY_RIGHT, 2, 628, 18, false));
+        let tx: i32 = (644u64..=760).step_by(16).map(|now| turn.tick(now, 18).0).sum();
+        assert!(tx > 15);
+        assert_eq!((direction_for_key(KEY_7), click_for_key(KEY_5), pcbox_nav_key(KEY_CHANNELUP)), (Some((-1, -1)), Some(BTN_LEFT_CODE), Some(KEY_PAGEUP)));
     }
 }

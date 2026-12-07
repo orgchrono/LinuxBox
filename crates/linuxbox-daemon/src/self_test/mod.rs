@@ -2,6 +2,8 @@
 
 mod desktop;
 mod desktop_core;
+mod e2e_core;
+mod e2e_suites;
 mod helpers;
 mod leds;
 mod linuxtv;
@@ -65,19 +67,42 @@ fn suite_checks(suite: &str) -> &'static [(&'static str, CheckFn)] {
             ("extlinux_boot_menu", linuxtv::check_extlinux_boot_menu),
             ("hevc_and_display_caps", linuxtv::check_hevc_and_display_caps),
         ],
+        "dev" => &[
+            ("dev_status_probe", e2e_suites::check_dev_status_probe),
+            ("settings_mouse_api", e2e_suites::check_settings_mouse_api),
+            ("perf_hud_snapshot", e2e_suites::check_perf_hud_snapshot),
+            ("wifi_status_api", e2e_suites::check_wifi_status_api),
+        ],
+        "cast" => &[
+            ("cast_status_api", e2e_suites::check_cast_status_api),
+            ("native_control_binary", e2e_suites::check_native_control_binary),
+            ("qr_png_generation", e2e_suites::check_qr_png_generation),
+        ],
+        "adb" => &[
+            ("adb_daemon_cli", e2e_suites::check_adb_daemon_cli),
+            ("adb_client_ready", e2e_suites::check_adb_client_ready),
+            ("scrcpy_ready", e2e_suites::check_scrcpy_ready),
+        ],
+        "ssh" => &[
+            ("sshd_running", e2e_suites::check_sshd_running),
+            ("sshd_config_valid", e2e_suites::check_sshd_config_valid),
+            ("sudoers_nopasswd_scoped", e2e_suites::check_sudoers_nopasswd_scoped),
+        ],
         _ => &[],
     }
 }
 
 pub fn select_all_suites(session_mode: &str, kodi_running: bool, xorg_running: bool) -> Vec<&'static str> {
-    match session_mode.trim().to_ascii_lowercase().as_str() {
+    let mut suites = match session_mode.trim().to_ascii_lowercase().as_str() {
         "linuxtv" => vec!["system", "services", "leds", "linuxtv"],
         "pcbox" | "desktop" => vec!["system", "desktop", "services", "leds"],
         "core" => vec!["system", "services", "leds"],
         _ if kodi_running => vec!["system", "services", "leds", "linuxtv"],
         _ if xorg_running => vec!["system", "desktop", "services", "leds"],
         _ => vec!["system", "services", "leds"],
-    }
+    };
+    suites.extend_from_slice(&["dev", "cast", "adb", "ssh"]);
+    suites
 }
 
 pub fn run_cli(args: &[String]) -> i32 {
@@ -160,31 +185,31 @@ mod tests {
     fn selects_all_suites_from_active_session_mode() {
         assert_eq!(
             select_all_suites("linuxtv", false, false),
-            vec!["system", "services", "leds", "linuxtv"]
+            vec!["system", "services", "leds", "linuxtv", "dev", "cast", "adb", "ssh"]
         );
         assert_eq!(
             select_all_suites("pcbox", false, false),
-            vec!["system", "desktop", "services", "leds"]
+            vec!["system", "desktop", "services", "leds", "dev", "cast", "adb", "ssh"]
         );
         assert_eq!(
             select_all_suites("desktop\n", false, false),
-            vec!["system", "desktop", "services", "leds"]
+            vec!["system", "desktop", "services", "leds", "dev", "cast", "adb", "ssh"]
         );
         assert_eq!(
             select_all_suites("core", false, false),
-            vec!["system", "services", "leds"]
+            vec!["system", "services", "leds", "dev", "cast", "adb", "ssh"]
         );
         assert_eq!(
             select_all_suites("", true, false),
-            vec!["system", "services", "leds", "linuxtv"]
+            vec!["system", "services", "leds", "linuxtv", "dev", "cast", "adb", "ssh"]
         );
         assert_eq!(
             select_all_suites("", false, true),
-            vec!["system", "desktop", "services", "leds"]
+            vec!["system", "desktop", "services", "leds", "dev", "cast", "adb", "ssh"]
         );
         assert_eq!(
             select_all_suites("", false, false),
-            vec!["system", "services", "leds"]
+            vec!["system", "services", "leds", "dev", "cast", "adb", "ssh"]
         );
     }
 }

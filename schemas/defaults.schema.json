@@ -349,6 +349,57 @@
         }
       }
     },
+    "LedEffectKind": {
+      "type": "string",
+      "enum": [
+        "interpolate",
+        "static_windows",
+        "candle_flicker",
+        "step_cycle"
+      ]
+    },
+    "LedEffectSpec": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "colors": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "$ref": "#/definitions/LedEffectKind"
+        },
+        "rate": {
+          "default": 1.0,
+          "type": "number",
+          "format": "double"
+        },
+        "single_channel_colors": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "window_colors": {
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "window_phase_offset": {
+          "default": 0.0,
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
     "LedsDefaultsSpec": {
       "type": "object",
       "required": [
@@ -363,6 +414,13 @@
       "properties": {
         "default_trigger": {
           "type": "string"
+        },
+        "effects": {
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/LedEffectSpec"
+          }
         },
         "gamma": {
           "type": "number",
@@ -497,6 +555,7 @@
         "ir_daemon_bin",
         "ir_last_events_file",
         "ir_learning_lock_file",
+        "ir_mouse_file",
         "ir_overrides_file",
         "irq_balance_bin",
         "irq_policy_conf",
@@ -605,6 +664,9 @@
         "ir_learning_lock_file": {
           "type": "string"
         },
+        "ir_mouse_file": {
+          "type": "string"
+        },
         "ir_overrides_file": {
           "type": "string"
         },
@@ -709,6 +771,44 @@
         }
       }
     },
+    "SocPinRef": {
+      "type": "object",
+      "required": [
+        "chip",
+        "line"
+      ],
+      "properties": {
+        "chip": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      }
+    },
+    "SocPinSpec": {
+      "type": "object",
+      "required": [
+        "chip",
+        "line"
+      ],
+      "properties": {
+        "chip": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "reason": {
+          "default": "",
+          "type": "string"
+        }
+      }
+    },
     "SocProfileSpec": {
       "type": "object",
       "required": [
@@ -726,6 +826,13 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "critical_bus_pins": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SocPinSpec"
           }
         },
         "default_cma_mb": {
@@ -761,6 +868,13 @@
         "family": {
           "type": "string"
         },
+        "known_led_candidates": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SocPinRef"
+          }
+        },
         "max_gpio_chips": {
           "type": "integer",
           "format": "uint32",
@@ -770,6 +884,13 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0.0
+        },
+        "probe_blocked_pins": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SocPinSpec"
+          }
         }
       }
     },

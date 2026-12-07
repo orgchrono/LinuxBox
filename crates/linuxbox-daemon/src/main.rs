@@ -45,6 +45,7 @@ mod ir_daemon;
 mod ir_dispatch;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod ir_hw;
+mod ir_mouse_cfg_core;
 mod ir_mouse_core;
 mod ir_overrides_core;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -61,7 +62,9 @@ mod led_rt;
 mod led_hw_cmd;
 mod led_ini_core;
 mod led_inspect_core;
+mod led_math_core;
 mod led_net;
+mod led_patterns_core;
 mod led_preset_core;
 mod led_rpc_cmd;
 mod led_state_core;
@@ -181,6 +184,11 @@ fn main() {
         "desktop-ctl" => desktop_ctl::run(&RuntimeConfig::load(), rest),
         "session-ctl" => session_ctl::run(&RuntimeConfig::load(), rest),
         "auth-ctl" => auth_ctl::run(&RuntimeConfig::load(), rest),
+        "settings-ctl" => match rest.first().map_or("status", String::as_str) {
+            "status" => web_settings::run_settings_status_json(&RuntimeConfig::load()),
+            "apply" => web_settings::run_apply_settings_json(&RuntimeConfig::load(), rest.get(1).map_or("{}", String::as_str)),
+            _ => { eprintln!("Usage: linuxbox-daemon settings-ctl <status|apply <json>>"); 2 }
+        },
         "display-ctl" => display_ctl::run_cli(&RuntimeConfig::load(), rest),
         "wifi-ctl" => wifi_ctl::run_cli(&RuntimeConfig::load(), rest),
         "cast-ctl" => cast_ctl::run_cli(&RuntimeConfig::load(), rest),
@@ -197,7 +205,7 @@ fn main() {
             0
         }
         _ => {
-            eprintln!("Usage: linuxbox-daemon <web-hub|led-daemon|led-ctl|ir-daemon|splash|expand-rootfs|extlinux-sync|hw-probe|adb-daemon|cast-ctl|input-bridge|self-test|kodi-ping|kodi-graceful-stop|linuxtv-sync|linuxtv-init|linuxtv-setup|profile-query|account-hub|perf-hud|desktop-ctl|session-ctl|auth-ctl|display-ctl|wifi-ctl|playback-plan|--version> [args]");
+            eprintln!("Usage: linuxbox-daemon <web-hub|led-daemon|led-ctl|ir-daemon|splash|expand-rootfs|extlinux-sync|hw-probe|adb-daemon|cast-ctl|input-bridge|self-test|kodi-ping|kodi-graceful-stop|linuxtv-sync|linuxtv-init|linuxtv-setup|profile-query|account-hub|perf-hud|desktop-ctl|session-ctl|auth-ctl|settings-ctl|display-ctl|wifi-ctl|playback-plan|--version> [args]");
             2
         }
     };

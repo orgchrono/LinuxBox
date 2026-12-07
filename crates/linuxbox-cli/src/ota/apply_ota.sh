@@ -169,7 +169,7 @@ if [ -d "$STAGE/usr/local/src/linuxbox" ]; then
     chown -R root:root /usr/local/src/linuxbox 2>/dev/null || true
     chmod 644 /usr/local/src/linuxbox/* 2>/dev/null || true
 fi
-for lb_bin in account-hub appliance-ctl autologin enter-loader expand-rootfs hdmi-init hw-probe ir-mouse-daemon irq-balance led-ctl linuxbox-daemon linuxtv-init linuxtv-setup mode-switch open-url start-desktop start-linuxtv streaming-validator theme-switcher tty-splash web-hub; do
+for lb_bin in account-hub appliance-ctl autologin enter-loader expand-rootfs hdmi-init hw-probe ir-mouse-daemon irq-balance led-ctl linuxbox-control linuxbox-daemon linuxbox-perf-hud linuxtv-init linuxtv-setup mode-switch open-url start-desktop start-linuxtv streaming-validator theme-switcher tty-splash web-hub; do
     [ -e "/usr/local/bin/$lb_bin" ] && chown root:root "/usr/local/bin/$lb_bin" && chmod 755 "/usr/local/bin/$lb_bin" 2>/dev/null || true
 done
 if [ -f /usr/local/lib/libbtv-wvcompat.so ] && [ ! -e /usr/local/lib/liblinuxbox-wvcompat.so ]; then
@@ -279,7 +279,7 @@ chmod 600 "/home/$LINUXBOX_USER/.config/linuxbox/accounts.json" 2>/dev/null || t
 rm -f "/etc/sudoers.d/$LINUXBOX_USER" 2>/dev/null || true
 mkdir -p /etc/sudoers.d
 cat << EOF_SUDO_APP > /etc/sudoers.d/linuxbox-appliance
-Cmnd_Alias LINUXBOX_APPLIANCE = /usr/local/bin/mode-switch, /usr/local/bin/mode-switch *, /usr/local/bin/hdmi-init, /usr/local/bin/led-ctl, /usr/local/bin/led-ctl *, /usr/local/bin/linuxbox-daemon led-ctl *, /usr/local/bin/linuxbox-daemon hw-probe *, /usr/local/bin/linuxbox-daemon ir-daemon *, /usr/local/bin/linuxbox-daemon perf-hud *, /usr/local/bin/linuxbox-daemon display-ctl *, /usr/local/bin/linuxbox-daemon wifi-ctl *, /usr/local/bin/linuxbox-daemon session-ctl *, /usr/local/bin/linuxbox-daemon input-bridge --send *, /usr/local/bin/linuxbox-daemon auth-ctl --status, /usr/local/bin/appliance-ctl *, /sbin/reboot, /sbin/reboot loader, /sbin/poweroff
+Cmnd_Alias LINUXBOX_APPLIANCE = /usr/local/bin/mode-switch, /usr/local/bin/mode-switch *, /usr/local/bin/hdmi-init, /usr/local/bin/led-ctl, /usr/local/bin/led-ctl *, /usr/local/bin/linuxbox-daemon led-ctl *, /usr/local/bin/linuxbox-daemon hw-probe *, /usr/local/bin/linuxbox-daemon ir-daemon *, /usr/local/bin/linuxbox-daemon perf-hud *, /usr/local/bin/linuxbox-daemon display-ctl *, /usr/local/bin/linuxbox-daemon wifi-ctl *, /usr/local/bin/linuxbox-daemon cast-ctl *, /usr/local/bin/linuxbox-daemon settings-ctl *, /usr/local/bin/linuxbox-daemon session-ctl *, /usr/local/bin/linuxbox-daemon input-bridge --send *, /usr/local/bin/linuxbox-daemon auth-ctl --status, /usr/local/bin/appliance-ctl *, /sbin/reboot, /sbin/reboot loader, /sbin/poweroff
 $LINUXBOX_USER ALL=(root) NOPASSWD: LINUXBOX_APPLIANCE
 EOF_SUDO_APP
 printf '%%wheel ALL=(ALL:ALL) ALL\n' > /etc/sudoers.d/linuxbox-admin
@@ -500,13 +500,15 @@ if command -v apk >/dev/null 2>&1; then
         "/usr/local/src/linuxbox/linuxbox-wvcheck.c:/usr/local/bin/linuxbox-wvcheck:/usr/local/lib/linuxbox-wvcheck.sha256" \
         "/usr/local/src/linuxbox/linuxbox-kodi-db.c:/usr/local/bin/linuxbox-kodi-db:/usr/local/lib/linuxbox-kodi-db.sha256" \
         "/usr/local/src/linuxbox/linuxbox-cursor.c:/usr/local/bin/linuxbox-cursor:/usr/local/lib/linuxbox-cursor.sha256" \
-        "/usr/local/src/linuxbox/linuxbox-perf-hud.c:/usr/local/bin/linuxbox-perf-hud:/usr/local/lib/linuxbox-perf-hud.sha256"; do
+        "/usr/local/src/linuxbox/linuxbox-perf-hud.c:/usr/local/bin/linuxbox-perf-hud:/usr/local/lib/linuxbox-perf-hud.sha256" \
+        "/usr/local/src/linuxbox/linuxbox-control.c:/usr/local/bin/linuxbox-control:/usr/local/lib/linuxbox-control.sha256"; do
         C_SRC="${_c_spec%%:*}"
         _c_rest="${_c_spec#*:}"
         C_BIN="${_c_rest%%:*}"
         C_SHA="${_c_rest#*:}"
         [ -f "$C_SRC" ] || continue
         C_HDRS=""
+        [ -f /usr/local/src/linuxbox/linuxbox-json-util.h ] && C_HDRS="/usr/local/src/linuxbox/linuxbox-json-util.h"
         for _h in "${C_SRC%.c}"-*.h; do [ -f "$_h" ] && C_HDRS="$C_HDRS $_h"; done
         # shellcheck disable=SC2086
         SRC_SHA=$(cat "$C_SRC" $C_HDRS 2>/dev/null | sha256sum | cut -d' ' -f1)
@@ -535,7 +537,7 @@ if command -v apk >/dev/null 2>&1; then
             mkdir -p "$(dirname "$c_bin")" "$(dirname "$c_sha")" 2>/dev/null || true
             c_extra=""
             case "$c_src" in
-                *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c) c_extra="-ldl" ;;
+                *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c|*linuxbox-control.c) c_extra="-ldl" ;;
             esac
             c_err="/tmp/lb_c_err_$(basename "$c_bin").log"
             # shellcheck disable=SC2086
@@ -672,9 +674,16 @@ if { [ -e /etc/runlevels/default/nftables ] || [ -e /etc/runlevels/boot/nftables
         rc-service nftables reload >/dev/null 2>&1 || true
     fi
 fi
+for nmf in /etc/NetworkManager/system-connections/*.nmconnection; do
+    [ -f "$nmf" ] || continue
+    if grep -q '^psk-flags=1$' "$nmf" 2>/dev/null && ! grep -q '^psk=' "$nmf" 2>/dev/null; then
+        rm -f "$nmf" 2>/dev/null || true
+    fi
+done
 if command -v nmcli >/dev/null 2>&1 && pidof NetworkManager >/dev/null 2>&1; then
     nmcli general reload conf >/dev/null 2>&1 || true
     nmcli connection reload >/dev/null 2>&1 || true
+    [ -e /sys/class/net/wlan0 ] && nmcli device set wlan0 managed yes >/dev/null 2>&1 || true
 fi
 killall -HUP dbus-daemon 2>/dev/null || true
 if [ "$WAS_LINUXTV" -eq 1 ] && ! pgrep -x Xorg >/dev/null 2>&1; then
@@ -760,6 +769,10 @@ elif [ "$WAS_LINUXTV" -eq 0 ] && (pidof Xorg >/dev/null 2>&1 || pidof X >/dev/nu
         fi
         if [ -x /usr/local/bin/linuxbox-perf-hud ]; then
             XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup /usr/local/bin/linuxbox-perf-hud </dev/null >/dev/null 2>&1 &
+        fi
+        killall conky 2>/dev/null || true
+        if command -v conky >/dev/null 2>&1 && [ -f "/home/$LINUXBOX_USER/.config/conky/conky.conf" ]; then
+            XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup conky -c "/home/$LINUXBOX_USER/.config/conky/conky.conf" </dev/null >/tmp/linuxbox-conky.log 2>&1 &
         fi
         if [ -x /usr/local/bin/linuxbox-cursor ]; then
             XAUTHORITY="/home/$LINUXBOX_USER/.Xauthority" XDG_RUNTIME_DIR="$XRT" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" su-exec "$LINUXBOX_USER" nohup /usr/local/bin/linuxbox-cursor </dev/null >/dev/null 2>&1 &

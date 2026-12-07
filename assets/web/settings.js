@@ -47,6 +47,10 @@ window.LinuxBox.onReady(function (ctx) {
     byId("nmOff").className = "opt" + (nm === "off" ? " active" : "");
     byId("nmWarm").className = "opt" + (nm === "warm" ? " active" : "");
     byId("nmNight").className = "opt" + (nm === "night" ? " active" : "");
+
+    const ms = st.mouse || {};
+    if (byId("selMouseSens")) byId("selMouseSens").value = ms.sensitivity || "normal";
+    if (byId("chkOkRight")) byId("chkOkRight").checked = ms.ok_hold_right_click !== false;
   }
 
   document.body.addEventListener("click", function (ev) {
@@ -69,6 +73,18 @@ window.LinuxBox.onReady(function (ctx) {
   byId("rngContrast").addEventListener("change", function () { applySettings({ display: { contrast: Number(this.value) } }); });
   byId("rngDim").addEventListener("input", function () { byId("lblDim").textContent = this.value + "%"; });
   byId("rngDim").addEventListener("change", function () { applySettings({ display: { dim_pct: Number(this.value) } }); });
+
+  const btnSaveMouse = byId("btnSaveMouse");
+  if (btnSaveMouse) {
+    btnSaveMouse.addEventListener("click", function () {
+      applySettings({
+        mouse: {
+          sensitivity: byId("selMouseSens").value,
+          ok_hold_right_click: !!byId("chkOkRight").checked
+        }
+      });
+    });
+  }
 
   function renderSecStatus(sec) {
     const s = sec || {};

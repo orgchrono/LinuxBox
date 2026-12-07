@@ -120,6 +120,7 @@ pub enum LedRole {
     PowerStandby,
     NetLink,
     NetErr,
+    IrLed,
 }
 
 impl LedRole {
@@ -130,6 +131,7 @@ impl LedRole {
             Self::PowerStandby => "power_standby",
             Self::NetLink => "net_link",
             Self::NetErr => "net_err",
+            Self::IrLed => "ir_led",
         }
     }
 
@@ -138,6 +140,7 @@ impl LedRole {
         match self {
             Self::PowerOk | Self::PowerStandby => LedGroup::Power,
             Self::NetLink | Self::NetErr => LedGroup::Net,
+            Self::IrLed => LedGroup::Ir,
         }
     }
 
@@ -145,7 +148,7 @@ impl LedRole {
     pub fn default_channel(self) -> &'static str {
         match self {
             Self::PowerOk | Self::NetLink => "green",
-            Self::PowerStandby | Self::NetErr => "red",
+            Self::PowerStandby | Self::NetErr | Self::IrLed => "red",
         }
     }
 }
@@ -241,6 +244,7 @@ pub enum LedGroup {
     #[default]
     Power,
     Net,
+    Ir,
     All,
 }
 
@@ -250,6 +254,7 @@ impl LedGroup {
         match self {
             Self::Power => "power",
             Self::Net => "net",
+            Self::Ir => "ir",
             Self::All => "all",
         }
     }

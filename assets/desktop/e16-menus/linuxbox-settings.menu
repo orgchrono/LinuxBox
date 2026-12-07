@@ -1,0 +1,8 @@
+"System & Settings"
+"System, IR Mouse & Sensitivity" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-settings --tab sys"
+"Audio Mixer (pavucontrol)" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-audio"
+"Bluetooth Devices" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-bluetooth"
+"Display & HDMI (ARandR)" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-display"
+"GTK Appearance & Icons" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-appearance"
+"Switch E16 Window Theme" NULL exec "/usr/local/bin/theme-switcher --next"
+"USB Recovery Loader" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-loader"

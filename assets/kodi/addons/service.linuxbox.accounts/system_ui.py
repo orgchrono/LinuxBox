@@ -16,16 +16,19 @@ import xbmcgui
 from accounts_ui import default_hub_url, fetch_status
 from bridge_common import (
     clean_user_error,
+    clear_perf_props,
     create_daemon_client,
     create_i18n,
     daemon_bin_path,
     detect_lan_ip,
     load_constants,
+    load_json,
     parse_json_object,
     root_cmd,
     run_root_json,
     run_root_text,
     ssot_paths,
+    sync_perf_props,
 )
 
 
@@ -62,10 +65,7 @@ def _capture_ir_with_progress(func_label: str, t: Any) -> dict[str, Any]:
     prog.create(title, t("ir", "learn_prompt", func=func_label, sec=int(timeout_sec)))
 
     proc = subprocess.Popen(
-        root_cmd(_ir_cmd("--capture-one", str(timeout_sec))),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
+        root_cmd(_ir_cmd("--capture-one", str(timeout_sec))), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
     )
     deadline = time.monotonic() + timeout_sec + 1.5
     canceled = False
@@ -267,11 +267,18 @@ def run_mode_switch(target: str) -> None:
 
 
 def run_perf_hud_toggle() -> None:
-    """Toggle real-time performance HUD overlay in Kodi."""
+    """Toggle real-time performance HUD overlay in Kodi immediately (< 100 ms)."""
     t = create_i18n()
+    paths = ssot_paths()
     rc, res = _daemon_json(["perf-hud", "toggle"], timeout=3.0)
-    perf_flag = str(ssot_paths().get("perf_hud_flag") or "/run/linuxbox-perf-hud.on")
+    perf_flag = str(paths.get("perf_hud_flag") or "/run/linuxbox-perf-hud.on")
+    perf_json = str(paths.get("perf_hud_json") or "/run/linuxbox-perf-hud.json")
     enabled = bool(res.get("enabled", False)) if rc == 0 else os.path.exists(perf_flag)
+    home_win = xbmcgui.Window(10000)
+    if enabled:
+        sync_perf_props(home_win, load_json(perf_json) or {"visible": True})
+    else:
+        clear_perf_props(home_win)
     msg = t("accounts", "perf_hud_on" if enabled else "perf_hud_off")
     xbmcgui.Dialog().notification("LinuxBox", msg, xbmcgui.NOTIFICATION_INFO, 1800)
 
@@ -287,11 +294,8 @@ def run_display_menu() -> None:
     while True:
         opts = [
             t("accounts", "display_night_row", mode=("OFF" if cur_nm == "off" else cur_nm.upper())),
-            t("accounts", "display_dim_row", val=cur_dim),
-            t("accounts", "display_brightness", val=cur_b),
-            t("accounts", "display_contrast", val=cur_c),
-            t("accounts", "display_osd"),
-            t("accounts", "display_reset"),
+            t("accounts", "display_dim_row", val=cur_dim), t("accounts", "display_brightness", val=cur_b),
+            t("accounts", "display_contrast", val=cur_c), t("accounts", "display_osd"), t("accounts", "display_reset"),
         ]
         idx = dlg.select(t("accounts", "display_title"), opts)
         if idx < 0:
@@ -340,10 +344,7 @@ def run_player_menu() -> None:
     actions = [
         lambda: xbmc.executebuiltin("ActivateWindow(osdaudiosettings)"),
         lambda: xbmc.executebuiltin("ActivateWindow(osdsubtitlesettings)"),
-        _toggle_aspect,
-        run_display_menu,
-        lambda: xbmc.executebuiltin("ActivateWindow(videoosd)"),
-        run_perf_hud_toggle,
+        _toggle_aspect, run_display_menu, lambda: xbmc.executebuiltin("ActivateWindow(videoosd)"), run_perf_hud_toggle,
     ]
     if 0 <= idx < len(actions):
         actions[idx]()

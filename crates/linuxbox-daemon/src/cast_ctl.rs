@@ -16,7 +16,8 @@ use crate::common::{
     resolve_user_ids, spawn_as_user,
 };
 use crate::hw_probe_cmd::load_dev_mode_value;
-use crate::web_qr_core::build_companion_pair_uri;
+use crate::qr_core::render_qr_png;
+use crate::web_qr_core::{build_companion_pair_uri, build_hub_lan_url};
 
 const AVAHI_SERVICES_DIR: &str = "/etc/avahi/services";
 const AVAHI_REMOTE_XML: &str = "/etc/avahi/services/linuxbox-remote.service";
@@ -261,27 +262,48 @@ fn generate_six_digits() -> String {
     format!("{:06}", num % 1_000_000)
 }
 
+fn write_qr_png_cmd(cfg: &RuntimeConfig, token: &str, out_path: &str, use_pair: bool) -> i32 {
+    let lan_ip = detect_lan_ip();
+    let hub_url = build_hub_lan_url(&lan_ip, cfg.web_hub_port);
+    let host = if lan_ip.is_empty() { "linuxbox.local" } else { lan_ip.as_str() };
+    let pair_uri = build_companion_pair_uri(
+        host, cfg.web_hub_port, cfg.input_udp_port, cfg.adb_tcp_port, cfg.vnc_port, cfg.kodi_rpc_port, token,
+    );
+    let payload = if use_pair { &pair_uri } else { &hub_url };
+    match render_qr_png(payload, 6, 4).and_then(|bytes| atomic_write_file(out_path, &bytes, 0o644).map_err(|e| e.to_string())) {
+        Ok(()) => { println!("{}", json!({"ok": true, "path": out_path, "url": hub_url, "pair_uri": pair_uri})); 0 }
+        Err(e) => { println!("{}", json!({"ok": false, "error": e})); 1 }
+    }
+}
+
+fn print_cmd_res(res: Result<String, String>) -> i32 {
+    match res {
+        Ok(msg) => { println!("{}", json!({"ok": true, "message": msg})); 0 }
+        Err(e) => { println!("{}", json!({"ok": false, "error": e})); 1 }
+    }
+}
+
 pub fn run_cli(cfg: &RuntimeConfig, args: &[String]) -> i32 {
     let sub = args.first().map_or("status", String::as_str);
+    let rest = if args.len() > 1 { &args[1..] } else { &[] };
     let token = read_trimmed(&cfg.input_token_file).unwrap_or_default();
     match sub {
-        "status" => {
-            println!("{}", serde_json::to_string_pretty(&build_cast_status(cfg, &token)).unwrap_or_default());
-            0
-        }
-        "avahi-sync" => {
-            ensure_avahi_services(cfg, process_running("x11vnc"));
-            0
-        }
-        "airplay-start" => i32::from(start_airplay(cfg).is_err()),
-        "airplay-stop" => { stop_airplay(); 0 }
-        "vnc-start" => match start_vnc(cfg) {
-            Ok(pin) => { println!("{{\"ok\":true,\"pin\":\"{pin}\"}}"); 0 }
-            Err(e) => { eprintln!("ERR: {e}"); 1 }
+        "status" => { println!("{}", serde_json::to_string_pretty(&build_cast_status(cfg, &token)).unwrap_or_default()); 0 }
+        "avahi-sync" => { ensure_avahi_services(cfg, process_running("x11vnc")); 0 }
+        "airplay-start" => print_cmd_res(start_airplay(cfg).map(|()| "AirPlay receiver started".into())),
+        "airplay-stop" => { stop_airplay(); println!("{}", json!({"ok": true})); 0 }
+        "vnc-start" | "request-pin" => match start_vnc(cfg) {
+            Ok(pin) => { println!("{}", json!({"ok": true, "pin": pin})); 0 }
+            Err(e) => { println!("{}", json!({"ok": false, "error": e})); 1 }
         },
-        "vnc-stop" => { stop_vnc(cfg); 0 }
+        "vnc-stop" => { stop_vnc(cfg); println!("{}", json!({"ok": true})); 0 }
+        "adb-pair" => print_cmd_res(adb_pair(rest.first().map_or("", String::as_str), rest.get(1).map_or("", String::as_str))),
+        "adb-connect" => print_cmd_res(adb_connect(rest.first().map_or("", String::as_str))),
+        "scrcpy-start" => print_cmd_res(start_scrcpy(cfg, rest.first().map_or("", String::as_str)).map(|()| "scrcpy mirroring started".into())),
+        "scrcpy-stop" => { stop_scrcpy(); println!("{}", json!({"ok": true})); 0 }
+        "qr-png" => write_qr_png_cmd(cfg, &token, rest.first().filter(|s| !s.starts_with('-')).map_or("/tmp/linuxbox-ctrl-qr.png", String::as_str), rest.iter().any(|a| a == "--pair")),
         _ => {
-            eprintln!("Usage: linuxbox-daemon cast-ctl <status|avahi-sync|airplay-start|airplay-stop|vnc-start|vnc-stop>");
+            eprintln!("Usage: linuxbox-daemon cast-ctl <status|avahi-sync|airplay-start|airplay-stop|vnc-start|vnc-stop|request-pin|adb-pair|adb-connect|scrcpy-start|scrcpy-stop|qr-png>");
             2
         }
     }

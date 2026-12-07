@@ -67,6 +67,11 @@ pub fn apply_calibration_json_to_board_toml(
             &payload.synthesized_states,
             LedGroup::Power,
         ),
+        Some("ir") => merge_scoped_led_states(
+            &board.led_states,
+            &payload.synthesized_states,
+            LedGroup::Ir,
+        ),
         _ => payload.synthesized_states.clone(),
     };
     board.led_states.clone_from(&next_states);

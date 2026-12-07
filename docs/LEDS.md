@@ -2,7 +2,7 @@
 
 > Language: **English** · [README](../README.md) · [BTV E9 Hardware](hardware-btv-e9.md) · [Bench Debugging](HARDWARE-DEBUG.md)
 
-This document details the complete **LinuxBox** front-panel LED engineering stack: physical PCB topologies, GPIO constraints across TV box constructions, secondary color mixing physics, native `125 Hz` real-time PWM control, the runtime interactive state machine (`mali` flag wave, LinuxTV playback spectrum, IR feedback pulse, network TX/RX, thermal protection), and the live camera capture & optical calibration pipeline using **Android IP Webcam** or **e2eSoft iVCam**.
+This document details the complete **LinuxBox** front-panel LED engineering stack: physical PCB topologies, GPIO constraints across TV box constructions, secondary color mixing physics, native `125 Hz` real-time PWM control, the runtime interactive state machine (`mali_flag`, `semaphore`, `candle`, `xmas`, LinuxTV playback spectrum, IR feedback pulse, network TX/RX, thermal protection), and the live camera capture & optical calibration pipeline using **Android IP Webcam** or **e2eSoft iVCam**.
 
 ---
 
@@ -102,16 +102,18 @@ Human luminance perception follows roughly a square-root curve, so linear duty r
 | **`40%`** | `0.160` | `6%` | `4%` | `3%` |
 | **`20%`** | `0.040` | `1%` | `1%` | `1%` |
 
-### Visual Effects & the `mali` Tricolor Flag Wave
+### Visual Effects (`mali_flag`, `semaphore`, `candle`, `xmas`)
 
-Configured globally in `/etc/linuxbox/leds.conf` (`effect` + `effect_speed = slow | normal | fast`) and animated in Web Hub `/leds`:
+Configured declaratively in `catalog/defaults.toml` (`[leds.effects.*]`) -> `/etc/linuxbox/leds.conf` (`effect`, `effect_speed = slow | normal | fast`, and `[effect.<name>]`), controlled natively via `linuxbox-control --tab leds` (zero browser overhead), E16 menu, or Web Hub `/leds`:
 - `solid`: Calibrated static state with 0% PWM overhead when no duty scaling applies.
-- `breathe`: Smooth raised-cosine pulse (`12%..100%` amplitude, ~`3.5 s` normal cycle).
-- `heartbeat`: Bi-phasic Gaussian double pulse (`exp` twin peaks).
-- `dual_wave`: Out-of-phase crossfade between `POWER` and `NET` windows (floored at `30%` duty so neither window goes dark; also drives boot/OTA transitions).
-- `warm_shift`: Smooth linear 4-anchor RG cycle across `POWER` (`Green -> Lime -> Orange -> Red`).
-- `candle`: Multi-harmonic organic amber flicker (`2..12%` Green + `52..100%` Red).
-- **`mali` *(Mali Flag Tricolor Wave)* 🇲🇱**: Glides **both `POWER` and `NET` windows** through **Emerald Green (`max_g, 0`) -> Mali Gold (`0.72*max_g, 100`) -> Ruby Red (`0, 100`) -> Mali Gold -> Emerald Green** with a `120°` phase offset between windows (~`5.2 s` period at `normal` speed), scaled cleanly by Gamma 2.0 `intensity_pct` while honoring thermal warnings, standby, night mode, and protected GPIOs.
+- `breathe`: Smooth quadratic-contrast raised-cosine pulse (`12%..100%` amplitude, ~`3.5 s` normal cycle) applied symmetrically across `POWER`, `NET`, and optional `IR`.
+- `heartbeat`: Bi-phasic Gaussian double pulse (`exp` twin peaks) applied symmetrically across `POWER`, `NET`, and `IR`.
+- `dual_wave`: Out-of-phase crossfade between `POWER`, `NET`, and `IR` windows (floored at `30%` duty so no window goes dark; also drives boot/OTA transitions).
+- `warm_shift`: Smooth 4-anchor RG cycle (`green -> lime -> orange -> red_strong`) mirrored with phase offset across `POWER` and `NET` (and variable intensity on single-channel `IR`).
+- `candle` *(Candle Light)*: Counter-phased multi-harmonic flame moving **strictly between Golden Yellow (`25%/11%` Green + `100%/90%` Red) and Intense Crimson Red (`0%` Green + `100%` Red)** across both `POWER` and `NET`, plus variable intensity on `IR` — never exposing pure green or lime.
+- **`mali_flag` *(Static Mali Flag)***: Holds **`POWER` = Emerald Green**, **`NET` = Golden Amber-Yellow (`net_yellow`: `11%` Green + `90%` Red)**, and optional 3rd **`ir_led` = Red (`100%`)** on 3-LED boards (note: BTV E9 physically has 2 optical LED windows — `POWER` and `NET` — while its IR window houses an unlit TSOP receiver).
+- **`semaphore` *(Tricolor Wave, legacy aliases `mali` / `tricolor_wave` / `semaphor`)***: Glides **both `POWER` and `NET` windows** through **Emerald Green (`max_g, 0`) -> Golden Yellow -> Ruby Red (`0, 100`) -> Golden Yellow -> Emerald Green** with a `120°` phase offset between windows (~`5.2 s` period at `normal` speed), scaled cleanly by Gamma 2.0 `intensity_pct` while honoring thermal warnings, standby, night mode, and protected GPIOs.
+- **`xmas` *(Xmas / Natal Alternation, legacy aliases `natal` / `christmas`)***: Crisp `step_cycle` (no breathe fade, no blackout) snapping cleanly through vibrant `green`, `red_strong`, `yellow`, `orange`, and `lime` in opposite phase across `POWER` and `NET` (and alternating `red_strong` / `red_weak` on single-channel `IR`).
 
 ---
 
@@ -127,7 +129,7 @@ flowchart LR
     BR --> RT{"Runtime State"}
     RT -- "Kodi GBM Playing / Paused / Idle" --> LT["Green / Yellow / Orange<br/>140 ms Gold IR Pulse"]
     RT -- "PCBox Eth / Wi-Fi" --> PC["Green/Lime Online + TX/RX Blink<br/>140 ms Gold IR Pulse"]
-    RT -- "Effect != solid (e.g. mali)" --> FX["25 Hz Smooth Effect Loop"]
+    RT -- "Animated effect (e.g. semaphore, candle, christmas)" --> FX["25 Hz Smooth Effect Loop"]
     RT -- "OTA / Mode Transition" --> OTA["Dual-Wave Loading Crossfade"]
     RT -- "SoC Temp >= 92 C" --> TH["Emergency blink:red_strong<br/>Clears <= 85 C"]
     RT -- "IR 1-tap Power" --> SB["Standby: red_weak @ standby_pct"]
@@ -138,9 +140,9 @@ flowchart LR
 ### Runtime Interactivity Sources
 
 `led-daemon` evaluates `/run/linuxbox_power_state`, `/etc/linuxbox/leds.conf` (instant `SIGHUP` hot-reload), `/sys/class/net/*` + `/proc/net/route`, `/sys/class/thermal/thermal_zone0/temp`, `/tmp/linuxbox-kodi-ipc/activity`, `/run/linuxbox-loading`, `/tmp/linuxbox-splash.pid`, and `/run/linuxbox-ir-pulse`:
-1. **Why Yellow/Green/Red Can Appear After OTA or Boot**: During OTA (`apply_ota.sh`) and mode switches, `/run/linuxbox-loading` triggers `activity == "boot"` (`apply_loading_dual_pulse()`). Once LinuxTV finishes loading, `service.linuxbox.accounts` updates `/tmp/linuxbox-kodi-ipc/activity` dynamically (`playing -> green`, `paused/loading -> yellow`, `idle -> orange`, default menu -> `lime`) while `NET` tracks `eth0` (`net_green`) vs `wlan0` (`net_lime`) vs `degraded` (`net_orange`) vs `down` (`net_red_strong`). Enabling the **`Mali Flag` (`mali`)** quick palette intentionally unifies that palette into a coordinated tricolor wave.
-2. **IR Remote Press Feedback Pulse**: Pressing any active non-standby key in `ir-daemon` (`ir_dispatch.rs`) throttles (`>= 120 ms`), writes `/run/linuxbox-ir-pulse` in tmpfs `/run`, and wakes `led-daemon` immediately via `SIGHUP`, injecting a crisp `140 ms` warm-gold confirmation accent via `apply_ir_ack_pulse()` without eMMC writes or UI distraction.
-3. **Web Hub `/leds` (`assets/web/leds.html` & `leds.js`)**: Provides live animated front-panel LED spheres, SoC thermal & network telemetry badges, 7 Quick Palettes (including **`Mali Flag`**, **`Emerald`**, **`Neon Lime`**, **`Amber Nixie`**, **`Night Ruby`**, **`Soft Cinema`**, **`Stealth`**), Gamma 2.0 active/standby sliders, 7 effects, manual POWER/NET selectors, semantic role matrix, and system state preview buttons over CSRF-protected `POST /api/leds`.
+1. **Why Yellow/Green/Red Can Appear After OTA or Boot**: During OTA (`apply_ota.sh`) and mode switches, `/run/linuxbox-loading` triggers `activity == "boot"` (`apply_loading_dual_pulse()`). Once LinuxTV finishes loading, `service.linuxbox.accounts` updates `/tmp/linuxbox-kodi-ipc/activity` dynamically (`playing -> green`, `paused/loading -> yellow`, `idle -> orange`, default menu -> `lime`) while `NET` tracks `eth0` (`net_green`) vs `wlan0` (`net_lime`) vs `degraded` (`net_orange`) vs `down` (`net_red_strong`). Enabling **`mali_flag`** holds static Mali colors, **`semaphore`** runs the coordinated tricolor wave, **`candle`** flickers red-orange-yellow across windows, and **`xmas`** snaps contrasting green/red/yellow/orange/lime steps across `POWER` and `NET`.
+2. **IR Remote Press Feedback Pulse**: Pressing any active non-standby key in `ir-daemon` (`ir_dispatch.rs`) throttles (`>= 120 ms`), writes `/run/linuxbox-ir-pulse` in tmpfs `/run`, and wakes `led-daemon` immediately via `SIGHUP`, injecting a crisp `140 ms` confirmation accent (plus `LedGroup::Ir` / `ir_led` pulse on boards with a populated IR window LED) via `apply_ir_ack_pulse()` without eMMC writes or UI distraction.
+3. **Zero-Browser Native Controls + Web Hub `/leds`**: On PCBox desktop, the **`Hardware LEDs`** menu opens **`linuxbox-control --tab leds`** natively over GTK3 (zero Chromium/Firefox memory overhead), while remote mobile/PC browsers can still use Web Hub `/leds` (`assets/web/leds.html` & `leds.js`) with live front-panel spheres, SoC thermal/network telemetry, Quick Palettes (`Mali Flag`, `Semaphore`, `Christmas`, `Candle`, `Emerald`, `Neon Lime`, `Amber Nixie`, `Night Ruby`, `Soft Cinema`, `Stealth`), Gamma 2.0 sliders, and CSRF-protected `POST /api/leds`.
 
 ---
 

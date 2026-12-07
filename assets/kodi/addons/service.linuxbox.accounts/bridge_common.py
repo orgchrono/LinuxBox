@@ -237,23 +237,12 @@ def create_kodi_rpc(port: int | None = None) -> Callable[..., dict[str, Any]]:
 
 def set_home_prop(win: Any, key: str, val: Any) -> None:
     """Set or clear a Kodi Home window property safely."""
-    if val:
-        win.setProperty(key, str(val))
-    else:
-        win.clearProperty(key)
-
+    win.setProperty(key, str(val)) if val else win.clearProperty(key)
 
 def clear_qr_props(home_win: Any) -> None:
     """Clear all LinuxBoxQR.* properties from Home window."""
-    for prop in (
-        "LinuxBoxQR.Image",
-        "LinuxBoxQR.Url",
-        "LinuxBoxQR.Code",
-        "LinuxBoxQR.Heading",
-        "LinuxBoxQR.Hint",
-        "LinuxBoxQR.Kind",
-    ):
-        home_win.clearProperty(prop)
+    for prop in ("Image", "Url", "Code", "Heading", "Hint", "Kind"):
+        home_win.clearProperty(f"LinuxBoxQR.{prop}")
 
 
 def extract_plugin_addon_id(builtin: str) -> str:
@@ -332,4 +321,21 @@ def run_root_json(cmd: list[str], timeout: float = 8.0) -> tuple[int, dict[str, 
     parsed = parse_json_object(out)
     if parsed is not None:
         return rc, parsed, err
-    return rc, {"ok": False, "error": (err or out).strip()}, err
+    return rc, parsed if parsed is not None else {"ok": False, "error": (err or out).strip()}, err
+
+def clear_perf_props(win: Any) -> None:
+    """Clear all LinuxBoxPerf.* Home window properties."""
+    for suffix in ("Visible", "CpuMeta", "Core0", "Core1", "Core2", "Core3", "Gpu", "Vpu", "Net", "Mem"):
+        win.clearProperty(f"LinuxBoxPerf.{suffix}")
+
+def sync_perf_props(win: Any, pdata: dict[str, Any]) -> None:
+    """Populate or clear LinuxBoxPerf.* Home properties from a perf-hud snapshot dict."""
+    if not pdata or not pdata.get("visible", True):
+        clear_perf_props(win)
+        return
+    set_home_prop(win, "LinuxBoxPerf.Visible", "1")
+    for prop, key in (("CpuMeta", "cpu_meta"), ("Gpu", "gpu"), ("Vpu", "vpu"), ("Net", "net"), ("Mem", "mem")):
+        set_home_prop(win, f"LinuxBoxPerf.{prop}", pdata.get(key, ""))
+    cores = pdata.get("cores") or []
+    for idx in range(4):
+        set_home_prop(win, f"LinuxBoxPerf.Core{idx}", cores[idx] if idx < len(cores) else "")

@@ -65,8 +65,8 @@ fn handle_calibrate_action(
     captured: &mut String,
 ) -> Result<()> {
     let win_norm = req.window.trim().to_ascii_lowercase();
-    if !matches!(win_norm.as_str(), "all" | "power" | "net") {
-        bail!("Invalid --window '{}': expected all, power, or net", req.window);
+    if !matches!(win_norm.as_str(), "all" | "power" | "net" | "ir") {
+        bail!("Invalid --window '{}': expected all, power, net, or ir", req.window);
     }
     let parsed_tuples = match req.pins.as_deref() {
         Some(raw) => Some(parse_pins_tuples(raw, &ctx.board.soc)?),

@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DesktopAction {
     Exec { prog: String, args: Vec<String>, fm_runtime_dir: bool },
-    OpenUrl(String),
 }
 
 fn svec(items: &[&str]) -> Vec<String> {
@@ -58,14 +57,66 @@ where
     fallback
 }
 
-/// Resolves a `desktop-ctl --...` invocation purely from available binaries and Web Hub port.
-pub(crate) fn resolve_desktop_action<F>(web_hub_port: u16, args: &[String], has_bin: &F) -> Option<DesktopAction>
+const CONTROL_BIN: &str = "/usr/local/bin/linuxbox-control";
+
+fn native_control_or<F>(tab: &str, fallback: DesktopAction, has_bin: &F) -> DesktopAction
+where
+    F: Fn(&str) -> bool,
+{
+    if has_bin(CONTROL_BIN) || has_bin("linuxbox-control") {
+        DesktopAction::Exec { prog: CONTROL_BIN.into(), args: svec(&["--tab", tab]), fm_runtime_dir: false }
+    } else {
+        fallback
+    }
+}
+
+fn resolve_appliance_action<F>(has: &dyn Fn(&str) -> bool, args: &[String], has_bin: &F) -> Option<DesktopAction>
+where
+    F: Fn(&str) -> bool,
+{
+    if has("--open-leds") {
+        return Some(native_control_or("leds", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "led-ctl", "--status-json"], has_bin), has_bin));
+    }
+    if has("--open-cast") {
+        return Some(native_control_or("cast", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "cast-ctl", "status"], has_bin), has_bin));
+    }
+    if has("--open-qr") || has("--open-hub") {
+        return Some(native_control_or("qr", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "cast-ctl", "status"], has_bin), has_bin));
+    }
+    if has("--open-dev") {
+        return Some(native_control_or("sys", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "hw-probe", "--summary"], has_bin), has_bin));
+    }
+    if !has("--open-settings") {
+        return None;
+    }
+    let tab = args.windows(2).find(|w| w[0] == "--tab").map(|w| w[1].trim().to_ascii_lowercase()).filter(|t| !t.is_empty());
+    Some(match tab.as_deref() {
+        Some("audio" | "som") => native_or_term("pavucontrol", &["alsamixer"], has_bin),
+        Some("network" | "wifi" | "rede") => native_control_or("wifi", native_or_term("nm-connection-editor", &["nmtui"], has_bin), has_bin),
+        Some("bluetooth" | "bt") => native_or_term("blueman-manager", &["bluetoothctl"], has_bin),
+        Some("display" | "tela") => DesktopAction::Exec { prog: "arandr".into(), args: Vec::new(), fm_runtime_dir: false },
+        Some("appearance" | "theme" | "tema") => DesktopAction::Exec { prog: "lxappearance".into(), args: Vec::new(), fm_runtime_dir: false },
+        Some("leds") => native_control_or("leds", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "led-ctl", "--status-json"], has_bin), has_bin),
+        Some("cast") => native_control_or("cast", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "cast-ctl", "status"], has_bin), has_bin),
+        Some("qr" | "hub") => native_control_or("qr", terminal_cmd(&["/usr/local/bin/linuxbox-daemon", "cast-ctl", "status"], has_bin), has_bin),
+        _ => {
+            let fb_bin = ["lxappearance", "arandr", "nm-connection-editor"].into_iter().find(|b| has_bin(b)).unwrap_or("lxappearance");
+            native_control_or("sys", DesktopAction::Exec { prog: fb_bin.into(), args: Vec::new(), fm_runtime_dir: false }, has_bin)
+        }
+    })
+}
+
+/// Resolves a `desktop-ctl --...` invocation purely from available native tools (never opens browser for appliance menus).
+pub(crate) fn resolve_desktop_action<F>(_web_hub_port: u16, args: &[String], has_bin: &F) -> Option<DesktopAction>
 where
     F: Fn(&str) -> bool,
 {
     let has = |f: &str| args.iter().any(|a| a == f);
+    if let Some(app_act) = resolve_appliance_action(&has, args, has_bin) {
+        return Some(app_act);
+    }
     if has("--open-network") {
-        return Some(native_or_term("nm-connection-editor", &["nmtui"], has_bin));
+        return Some(native_control_or("wifi", native_or_term("nm-connection-editor", &["nmtui"], has_bin), has_bin));
     }
     if has("--open-audio") {
         return Some(native_or_term("pavucontrol", &["alsamixer"], has_bin));
@@ -126,7 +177,7 @@ where
     if has("--open-screenshot") {
         return Some(first_gui_or(
             &[("xfce4-screenshooter", &[]), ("scrot", &[])],
-            DesktopAction::OpenUrl(format!("http://127.0.0.1:{web_hub_port}/")),
+            DesktopAction::Exec { prog: "/usr/local/bin/linuxbox-fbgrab".into(), args: svec(&["/tmp/linuxbox-shot.png"]), fm_runtime_dir: false },
             has_bin,
         ));
     }
@@ -136,37 +187,11 @@ where
     if has("--open-loader") {
         return Some(terminal_cmd(&["/usr/local/bin/enter-loader"], has_bin));
     }
-    if has("--open-leds") {
-        return Some(DesktopAction::OpenUrl(format!("http://127.0.0.1:{web_hub_port}/leds")));
-    }
-    if has("--open-cast") {
-        return Some(DesktopAction::OpenUrl(format!("http://127.0.0.1:{web_hub_port}/cast")));
-    }
-    if has("--open-hub") {
-        return Some(DesktopAction::OpenUrl(format!("http://127.0.0.1:{web_hub_port}/")));
-    }
-    if !has("--open-settings") {
-        return None;
-    }
-    let tab = args.windows(2).find(|w| w[0] == "--tab").map(|w| w[1].trim().to_ascii_lowercase()).filter(|t| !t.is_empty());
-    Some(match tab.as_deref() {
-        Some("audio" | "som") => native_or_term("pavucontrol", &["alsamixer"], has_bin),
-        Some("network" | "wifi" | "rede") => native_or_term("nm-connection-editor", &["nmtui"], has_bin),
-        Some("bluetooth" | "bt") => native_or_term("blueman-manager", &["bluetoothctl"], has_bin),
-        Some("display" | "tela") => DesktopAction::Exec { prog: "arandr".into(), args: Vec::new(), fm_runtime_dir: false },
-        Some("appearance" | "theme" | "tema") => DesktopAction::Exec { prog: "lxappearance".into(), args: Vec::new(), fm_runtime_dir: false },
-        Some("leds") => DesktopAction::OpenUrl(format!("http://127.0.0.1:{web_hub_port}/leds")),
-        Some("security" | "locale" | "idioma" | "contas" | "accounts") => DesktopAction::OpenUrl(format!("http://127.0.0.1:{web_hub_port}/settings")),
-        _ => {
-            let def = ["lxappearance", "arandr", "nm-connection-editor"].into_iter().find(|b| has_bin(b)).unwrap_or("lxappearance");
-            DesktopAction::Exec { prog: def.into(), args: Vec::new(), fm_runtime_dir: false }
-        }
-    })
+    None
 }
 
-/// Builds canonical Nura OS desktop launcher categories preferring native Linux tools.
-pub(crate) fn build_menu_catalog(web_hub_port: u16) -> Value {
-    let hub_url = format!("http://127.0.0.1:{web_hub_port}");
+/// Builds canonical Nura OS desktop launcher categories preferring native Linux & GTK3 tools.
+pub(crate) fn build_menu_catalog(_web_hub_port: u16) -> Value {
     let dctl = "/usr/local/bin/linuxbox-daemon";
     json!({
         "categories": [
@@ -174,7 +199,7 @@ pub(crate) fn build_menu_catalog(web_hub_port: u16) -> Value {
                 "id": "internet",
                 "items": [
                     {"id": "browser", "cmd": ["/usr/local/bin/open-url", "https://duckduckgo.com"]},
-                    {"id": "web_hub", "cmd": [dctl, "desktop-ctl", "--open-hub"]}
+                    {"id": "web_hub", "cmd": [dctl, "desktop-ctl", "--open-qr"]}
                 ]
             },
             {
@@ -217,7 +242,8 @@ pub(crate) fn build_menu_catalog(web_hub_port: u16) -> Value {
                 "items": [
                     {"id": "leds", "cmd": [dctl, "desktop-ctl", "--open-leds"]},
                     {"id": "cast_remote", "cmd": [dctl, "desktop-ctl", "--open-cast"]},
-                    {"id": "appliance_settings", "cmd": ["/usr/local/bin/open-url", format!("{hub_url}/settings")]},
+                    {"id": "phone_qr", "cmd": [dctl, "desktop-ctl", "--open-qr"]},
+                    {"id": "appliance_settings", "cmd": [dctl, "desktop-ctl", "--open-settings", "--tab", "sys"]},
                     {"id": "loader", "cmd": [dctl, "desktop-ctl", "--open-loader"]}
                 ]
             }
@@ -238,7 +264,8 @@ mod tests {
         let menu = build_menu_catalog(8085);
         let raw = menu.to_string();
         assert!(raw.contains("--open-network") && raw.contains("--open-monitor") && raw.contains("--perf-hud-mode"));
-        assert!(raw.contains("--open-leds") && !raw.contains("/#leds"));
+        assert!(raw.contains("--open-leds") && raw.contains("--open-qr") && !raw.contains("/#leds"));
+        assert!(!raw.contains("127.0.0.1:8085/settings"));
         assert!(raw.contains("\"/usr/local/bin/mode-switch\",\"linuxtv\""));
     }
 
@@ -248,11 +275,13 @@ mod tests {
         let all_gui = |_: &str| true;
         let term_only = |b: &str| b == "xterm";
 
-        assert_eq!(resolve_desktop_action(8080, &[s("--open-network")], &all_gui), Some(DesktopAction::Exec { prog: s("nm-connection-editor"), args: vec![], fm_runtime_dir: false }));
+        assert_eq!(resolve_desktop_action(8080, &[s("--open-network")], &all_gui), Some(DesktopAction::Exec { prog: s(CONTROL_BIN), args: svec(&["--tab", "wifi"]), fm_runtime_dir: false }));
         assert_eq!(resolve_desktop_action(8080, &[s("--open-network")], &term_only), Some(DesktopAction::Exec { prog: s("xterm"), args: svec(&["-fa", "DejaVu Sans Mono", "-fs", "11", "-bg", "#0f172a", "-fg", "#e2e8f0", "-e", "nmtui"]), fm_runtime_dir: false }));
         assert_eq!(resolve_desktop_action(8080, &[s("--open-monitor")], &all_gui), Some(DesktopAction::Exec { prog: s("xfce4-taskmanager"), args: vec![], fm_runtime_dir: false }));
         assert_eq!(resolve_desktop_action(8080, &[s("--open-editor")], &all_gui), Some(DesktopAction::Exec { prog: s("geany"), args: vec![], fm_runtime_dir: false }));
-        assert_eq!(resolve_desktop_action(8080, &[s("--open-settings"), s("--tab"), s("leds")], &all_gui), Some(DesktopAction::OpenUrl(s("http://127.0.0.1:8080/leds"))));
+        assert_eq!(resolve_desktop_action(8080, &[s("--open-settings"), s("--tab"), s("leds")], &all_gui), Some(DesktopAction::Exec { prog: s(CONTROL_BIN), args: svec(&["--tab", "leds"]), fm_runtime_dir: false }));
+        assert_eq!(resolve_desktop_action(8080, &[s("--open-qr")], &all_gui), Some(DesktopAction::Exec { prog: s(CONTROL_BIN), args: svec(&["--tab", "qr"]), fm_runtime_dir: false }));
+        assert_eq!(resolve_desktop_action(8080, &[s("--open-cast")], &all_gui), Some(DesktopAction::Exec { prog: s(CONTROL_BIN), args: svec(&["--tab", "cast"]), fm_runtime_dir: false }));
         assert_eq!(resolve_desktop_action(8080, &[s("--open-files")], &all_gui), Some(DesktopAction::Exec { prog: s("pcmanfm"), args: vec![], fm_runtime_dir: true }));
     }
 }

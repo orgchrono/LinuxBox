@@ -252,6 +252,9 @@ fn run_event_loop(state: &mut IrState) -> i32 {
                 if rc > 0 {
                     drain_ready_fds(state, &pollfds, &is_lirc_fd, &mut ctx);
                 }
+                if crate::common::take_reload_flag() {
+                    state.reload_mouse_settings();
+                }
                 if state.mouse_physics_active() {
                     state.tick_mouse_physics();
                 }

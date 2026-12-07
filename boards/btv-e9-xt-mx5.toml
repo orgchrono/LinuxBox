@@ -287,6 +287,16 @@ pins = [
 ]
 
 [[led_states]]
+name = "net_yellow"
+group = "net"
+color = "yellow"
+description = "Golden amber-yellow on Net (Mali Flag midpoint): 11% green PWM + 90% red PWM @ 8 mA"
+pins = [
+  { chip = "gpiochip2", line = 8, state = "high", duty = 11 },
+  { chip = "gpiochip2", line = 14, state = "high", duty = 90 },
+]
+
+[[led_states]]
 name = "net_orange"
 group = "net"
 color = "orange"

@@ -3,10 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::led_config_core::{DriveState, DriveTarget, LedConfig, LedDef, PinKey, ROLES, StatePinEntry};
+use crate::led_config_core::{DriveState, DriveTarget, LedConfig, LedDef, PinKey, StatePinEntry};
 use crate::led_effects_core::{
     NetHealth, apply_effect_modulation, apply_ir_ack_pulse, apply_loading_dual_pulse,
-    compute_effective_drive, parse_semantic_target,
+    compute_effective_drive, effective_effect, parse_semantic_target,
 };
 use crate::led_state_core::{resolve_net_state, resolve_power_state, state_group};
 
@@ -98,12 +98,13 @@ pub fn build_snapshot_targets(
         let st_duty = p_st.filter(|_| mode == "standby").and_then(|l| l.standby_duty);
         emit_role(&mut targets, cfg.leds.get("power_ok"), false, None, pct);
         emit_role(&mut targets, p_st, true, st_duty, pct);
-        emit_role(&mut targets, cfg.leds.get("net_link"), false, None, pct);
-        emit_role(&mut targets, cfg.leds.get("net_err"), false, None, pct);
+        for led in cfg.leds.values().filter(|l| l.window != "power") {
+            emit_role(&mut targets, Some(led), false, None, pct);
+        }
         true
     } else if matches!(mode, "night" | "all_off") {
-        for r in ROLES {
-            emit_role(&mut targets, cfg.leds.get(*r), false, None, pct);
+        for led in cfg.leds.values() {
+            emit_role(&mut targets, Some(led), false, None, pct);
         }
         true
     } else if matches!(cfg.power_mode.as_str(), "light_green_mix" | "lime_mix")
@@ -150,6 +151,9 @@ pub fn build_snapshot_targets(
             let modulated = apply_effect_modulation(cfg, targets, phase_sec);
             return if flags.ir_pulse == IrPulse::Active { apply_ir_ack_pulse(cfg, modulated) } else { modulated };
         }
+    } else if !flags.power_warning && matches!(mode, "wake" | "online") && effective_effect(cfg) == "mali_flag" {
+        let modulated = apply_effect_modulation(cfg, targets, 0.0);
+        return if flags.ir_pulse == IrPulse::Active { apply_ir_ack_pulse(cfg, modulated) } else { modulated };
     }
     if flags.ir_pulse == IrPulse::Active && !flags.power_warning && matches!(mode, "wake" | "online") {
         return apply_ir_ack_pulse(cfg, targets);
@@ -213,7 +217,7 @@ fn populate_net_targets(
             emit_role(targets, link_led, false, None, pct);
             emit_role(targets, err_led, true, None, pct);
         }
-        "solid_orange" => {
+        "solid_orange" | "solid_yellow" => {
             emit_role(targets, link_led, true, None, pct);
             emit_role(targets, err_led, true, None, pct);
         }

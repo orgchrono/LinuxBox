@@ -107,6 +107,26 @@
   </div>
 
   <div class="card">
+    <h2 data-i18n="set_mouse_title">IR Remote Mouse</h2>
+    <p class="sub" data-i18n="set_mouse_sub">Configure pointer speed and long-press OK right-click behavior in PCBox mode.</p>
+    <div class="field">
+      <label for="selMouseSens" data-i18n="set_mouse_sens">Pointer Sensitivity</label>
+      <select id="selMouseSens">
+        <option value="slow">Slow (0.65x)</option>
+        <option value="normal">Normal (1.0x)</option>
+        <option value="fast">Fast (1.45x)</option>
+        <option value="turbo">Turbo (1.9x)</option>
+      </select>
+    </div>
+    <label class="chk-row">
+      <input type="checkbox" id="chkOkRight"> <span data-i18n="set_mouse_ok_right">Hold OK button for Right-Click (500 ms)</span>
+    </label>
+    <div class="row mt-10">
+      <button type="button" class="btn" id="btnSaveMouse" data-i18n="set_mouse_apply">Save Mouse Settings</button>
+    </div>
+  </div>
+
+  <div class="card">
     <h2 data-i18n="set_native_title">Native Nura OS Tools</h2>
     <p class="sub" data-i18n="set_native_sub">Audio, Network/Wi-Fi, Bluetooth, Display, and Themes are configured directly using native Linux desktop utilities in PCBox (E16) or Kodi settings — no localhost duplicate needed.</p>
     <div class="kv" id="nativeToolsList" data-i18n="set_native_items">Audio: pavucontrol / volumeicon • Network: nm-connection-editor / nm-applet • Bluetooth: blueman-manager • Display: ARandR • Appearance: LXAppearance</div>
@@ -114,7 +134,7 @@
 </div>
 
 <details>
-  <summary data-i18n="set_html_fallback">Basic HTML Mode (NetSurf / No-JS)</summary>
+  <summary data-i18n="set_html_fallback">Basic HTML Mode (No-JS)</summary>
   <form method="POST" action="/settings/apply" class="form-block">
     <input type="hidden" name="token" value="__CSRF_TOKEN__">
     <div class="grid">

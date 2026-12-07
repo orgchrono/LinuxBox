@@ -50,34 +50,37 @@ fn assign_windows_to_clusters(
     if clusters.is_empty() {
         return Vec::new();
     }
-    if target_window == "net" {
+    if matches!(target_window, "net" | "power" | "ir") {
+        let grp = match target_window {
+            "net" => LedGroup::Net,
+            "ir" => LedGroup::Ir,
+            _ => LedGroup::Power,
+        };
         let all_pins = clusters.into_iter().max_by_key(|c| c.pins.len()).map_or_default(|c| c.pins);
-        return vec![(LedGroup::Net, all_pins)];
-    }
-    if target_window == "power" {
-        let all_pins = clusters.into_iter().max_by_key(|c| c.pins.len()).map_or_default(|c| c.pins);
-        return vec![(LedGroup::Power, all_pins)];
+        return vec![(grp, all_pins)];
     }
 
-    let power_anchors: HashSet<(&str, u32)> = ctx
-        .board
-        .leds
-        .iter()
-        .filter(|l| matches!(l.role, LedRole::PowerOk | LedRole::PowerStandby))
-        .map(|l| (l.chip.as_str(), l.line))
-        .collect();
-    let net_anchors: HashSet<(&str, u32)> = ctx
-        .board
-        .leds
-        .iter()
-        .filter(|l| matches!(l.role, LedRole::NetLink | LedRole::NetErr))
-        .map(|l| (l.chip.as_str(), l.line))
-        .collect();
+    let role_anchors = |match_ir: bool, match_net: bool| -> HashSet<(&str, u32)> {
+        ctx.board
+            .leds
+            .iter()
+            .filter(|l| match (match_ir, match_net) {
+                (true, _) => l.role == LedRole::IrLed,
+                (false, false) => matches!(l.role, LedRole::PowerOk | LedRole::PowerStandby),
+                (false, true) => matches!(l.role, LedRole::NetLink | LedRole::NetErr),
+            })
+            .map(|l| (l.chip.as_str(), l.line))
+            .collect()
+    };
+    let power_anchors = role_anchors(false, false);
+    let net_anchors = role_anchors(false, true);
+    let ir_anchors = role_anchors(true, false);
 
     if clusters.len() == 1 {
         let c = clusters.into_iter().next().unwrap();
         let has_net = c.pins.iter().any(|(ch, ln)| net_anchors.contains(&(ch.as_str(), *ln)));
-        let grp = if has_net { LedGroup::Net } else { LedGroup::Power };
+        let has_ir = c.pins.iter().any(|(ch, ln)| ir_anchors.contains(&(ch.as_str(), *ln)));
+        let grp = if has_net { LedGroup::Net } else if has_ir { LedGroup::Ir } else { LedGroup::Power };
         return vec![(grp, c.pins)];
     }
 
@@ -87,7 +90,10 @@ fn assign_windows_to_clusters(
     for c in clusters {
         let p_hits = c.pins.iter().filter(|(ch, ln)| power_anchors.contains(&(ch.as_str(), *ln))).count();
         let n_hits = c.pins.iter().filter(|(ch, ln)| net_anchors.contains(&(ch.as_str(), *ln))).count();
-        if p_hits > n_hits && used_groups.insert(LedGroup::Power) {
+        let i_hits = c.pins.iter().filter(|(ch, ln)| ir_anchors.contains(&(ch.as_str(), *ln))).count();
+        if i_hits > p_hits && i_hits > n_hits && used_groups.insert(LedGroup::Ir) {
+            assigned.push((LedGroup::Ir, c.pins));
+        } else if p_hits > n_hits && used_groups.insert(LedGroup::Power) {
             assigned.push((LedGroup::Power, c.pins));
         } else if n_hits > p_hits && used_groups.insert(LedGroup::Net) {
             assigned.push((LedGroup::Net, c.pins));
@@ -102,6 +108,8 @@ fn assign_windows_to_clusters(
             LedGroup::Power
         } else if used_groups.insert(LedGroup::Net) {
             LedGroup::Net
+        } else if used_groups.insert(LedGroup::Ir) {
+            LedGroup::Ir
         } else {
             continue;
         };
@@ -140,9 +148,13 @@ fn discover_window_pin_groups(
     base_frame: &RgbImage,
 ) -> Result<WindowPinGroups> {
     if let Some(ref pins) = opts.explicit_pins
-        && matches!(env.win_norm, "power" | "net")
+        && matches!(env.win_norm, "power" | "net" | "ir")
     {
-        let grp = if env.win_norm == "net" { LedGroup::Net } else { LedGroup::Power };
+        let grp = match env.win_norm {
+            "net" => LedGroup::Net,
+            "ir" => LedGroup::Ir,
+            _ => LedGroup::Power,
+        };
         let lbl = pins.iter().map(|(c, l)| format!("{c}:{l}")).collect::<Vec<_>>().join(", ");
         env.emit(&format!("[discovery] Using explicit pins ({lbl}) directly in {} matrix", env.win_norm));
         return Ok(vec![(grp, pins.clone())]);

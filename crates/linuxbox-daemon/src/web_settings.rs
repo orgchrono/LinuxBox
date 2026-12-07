@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 
 use crate::common::{RuntimeConfig, atomic_write_file, ct_eq, parse_env_file, read_trimmed};
+use crate::ir_mouse_cfg_core::{IrMouseSettings, ir_mouse_settings_json, parse_ir_mouse_settings};
 use crate::web_core::{HttpRequest, parse_form_urlencoded};
 use crate::web_dash::render_screen;
 use crate::web_proxy::{handle_csrf_json_post, send_bytes};
@@ -121,10 +122,16 @@ fn locale_status_val(loc: &str, x11: &str, cons: &str) -> Value {
     })
 }
 
+pub fn load_ir_mouse_settings(cfg: &RuntimeConfig) -> IrMouseSettings {
+    fs::read_to_string(&cfg.ir_mouse_path)
+        .map_or_else(|_| IrMouseSettings::default(), |raw| parse_ir_mouse_settings(&raw))
+}
+
 pub fn build_settings_status(cfg: &RuntimeConfig) -> Value {
     json!({
         "locale": locale_status(cfg),
         "display": crate::display_ctl::build_display_status(),
+        "mouse": ir_mouse_settings_json(&load_ir_mouse_settings(cfg)),
     })
 }
 

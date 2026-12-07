@@ -66,6 +66,7 @@ pub struct PathsDefaultsSpec {
     pub cast_state_file: String,
     pub ir_last_events_file: String,
     pub ir_overrides_file: String,
+    pub ir_mouse_file: String,
     pub ir_learning_lock_file: String,
     pub dev_mode_file: String,
     pub kodi_ipc_dir: String,
@@ -122,6 +123,46 @@ pub struct IrDefaultsSpec {
     pub default_pcbox_actions: BTreeMap<String, String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LedEffectKind {
+    Interpolate,
+    StaticWindows,
+    CandleFlicker,
+    StepCycle,
+}
+
+impl LedEffectKind {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Interpolate => "interpolate",
+            Self::StaticWindows => "static_windows",
+            Self::CandleFlicker => "candle_flicker",
+            Self::StepCycle => "step_cycle",
+        }
+    }
+}
+
+fn default_effect_rate() -> f64 {
+    1.0
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct LedEffectSpec {
+    pub kind: LedEffectKind,
+    #[serde(default)]
+    pub colors: Vec<String>,
+    #[serde(default)]
+    pub single_channel_colors: Vec<String>,
+    #[serde(default)]
+    pub window_colors: BTreeMap<String, String>,
+    #[serde(default = "default_effect_rate")]
+    pub rate: f64,
+    #[serde(default)]
+    pub window_phase_offset: f64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct LedsDefaultsSpec {
     pub pwm_hz: u32,
@@ -131,6 +172,8 @@ pub struct LedsDefaultsSpec {
     pub intensity_max_pct: u8,
     pub night_dim_standby_pct: u8,
     pub default_trigger: String,
+    #[serde(default)]
+    pub effects: BTreeMap<String, LedEffectSpec>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -182,6 +225,20 @@ pub struct StreamingPlatformSpec {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SocPinSpec {
+    pub chip: String,
+    pub line: u32,
+    #[serde(default)]
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SocPinRef {
+    pub chip: String,
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SocProfileSpec {
     pub family: String,
     pub compatible_hints: Vec<String>,
@@ -195,6 +252,12 @@ pub struct SocProfileSpec {
     pub default_kernel_modules: Vec<String>,
     #[serde(default)]
     pub default_ir_modules: Vec<String>,
+    #[serde(default)]
+    pub critical_bus_pins: Vec<SocPinSpec>,
+    #[serde(default)]
+    pub probe_blocked_pins: Vec<SocPinSpec>,
+    #[serde(default)]
+    pub known_led_candidates: Vec<SocPinRef>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

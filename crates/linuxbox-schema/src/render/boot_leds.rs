@@ -4,6 +4,39 @@ use crate::config::LedBehaviorPreset;
 
 use super::ResolvedPlan;
 
+fn append_presets_and_effects(board: &crate::BoardSpec, out: &mut String) {
+    for preset in LedBehaviorPreset::ALL {
+        let _ = writeln!(out, "\n[preset.{}]", preset.as_str());
+        let _ = writeln!(out, "description = {}", preset.description());
+        if let Some(intensity) = preset.suggested_intensity_pct() {
+            let _ = writeln!(out, "intensity_pct = {intensity}");
+        }
+        if let Some(standby_intensity) = preset.suggested_standby_intensity_pct() {
+            let _ = writeln!(out, "standby_intensity_pct = {standby_intensity}");
+        }
+        let resolved = preset.apply_to(&board.led_semantics);
+        for (role, target) in resolved.entries() {
+            let _ = writeln!(out, "{role} = {target}");
+        }
+    }
+
+    for (name, eff) in &crate::defaults::DEFAULTS.leds.effects {
+        let _ = writeln!(out, "\n[effect.{name}]");
+        let _ = writeln!(out, "kind = {}", eff.kind.as_str());
+        if !eff.colors.is_empty() {
+            let _ = writeln!(out, "colors = {}", eff.colors.join(","));
+        }
+        if !eff.single_channel_colors.is_empty() {
+            let _ = writeln!(out, "single_channel_colors = {}", eff.single_channel_colors.join(","));
+        }
+        for (win, clr) in &eff.window_colors {
+            let _ = writeln!(out, "win_{win} = {clr}");
+        }
+        let _ = writeln!(out, "rate = {}", eff.rate);
+        let _ = writeln!(out, "window_phase_offset = {}", eff.window_phase_offset);
+    }
+}
+
 impl ResolvedPlan {
     #[must_use]
     pub fn render_leds_conf(&self) -> String {
@@ -27,6 +60,29 @@ impl ResolvedPlan {
             let _ = writeln!(out, "standby_intensity_pct = {standby_pct}");
         }
         let _ = write!(out, "\n[protected]\npins = {}\n", protected.join(","));
+
+        if let Some(prof) = crate::defaults::DEFAULTS.find_soc_profile(&self.board.soc) {
+            let fmt_reasons = |pins: &[crate::defaults::SocPinSpec]| -> String {
+                pins.iter()
+                    .map(|p| {
+                        let clean = p.reason.replace(',', ";").replace('|', "/");
+                        if clean.is_empty() {
+                            format!("{}:{}", p.chip, p.line)
+                        } else {
+                            format!("{}:{}|{clean}", p.chip, p.line)
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            let fmt_refs = |pins: &[crate::defaults::SocPinRef]| -> String {
+                pins.iter().map(|p| format!("{}:{}", p.chip, p.line)).collect::<Vec<_>>().join(",")
+            };
+            let _ = writeln!(out, "\n[soc_guardrails]");
+            let _ = writeln!(out, "critical_bus_pins = {}", fmt_reasons(&prof.critical_bus_pins));
+            let _ = writeln!(out, "probe_blocked_pins = {}", fmt_reasons(&prof.probe_blocked_pins));
+            let _ = writeln!(out, "known_led_candidates = {}", fmt_refs(&prof.known_led_candidates));
+        }
 
         for led in &self.board.leds {
             let _ = write!(
@@ -79,20 +135,7 @@ impl ResolvedPlan {
             let _ = writeln!(out, "{role} = {target}");
         }
 
-        for preset in LedBehaviorPreset::ALL {
-            let _ = writeln!(out, "\n[preset.{}]", preset.as_str());
-            let _ = writeln!(out, "description = {}", preset.description());
-            if let Some(intensity) = preset.suggested_intensity_pct() {
-                let _ = writeln!(out, "intensity_pct = {intensity}");
-            }
-            if let Some(standby_intensity) = preset.suggested_standby_intensity_pct() {
-                let _ = writeln!(out, "standby_intensity_pct = {standby_intensity}");
-            }
-            let resolved = preset.apply_to(&self.board.led_semantics);
-            for (role, target) in resolved.entries() {
-                let _ = writeln!(out, "{role} = {target}");
-            }
-        }
+        append_presets_and_effects(&self.board, &mut out);
         out
     }
 

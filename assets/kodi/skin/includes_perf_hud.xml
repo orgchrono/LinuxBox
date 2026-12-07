@@ -24,30 +24,30 @@
 			<depth>DepthMax</depth>
 			<visible>!String.IsEmpty(Window(Home).Property(LinuxBoxPerf.Visible))</visible>
 			<left>24</left>
-			<top>1022</top>
+			<top>976</top>
 			<width>1872</width>
-			<height>52</height>
+			<height>92</height>
 			<control type="image">
 				<left>0</left>
 				<top>0</top>
 				<width>1872</width>
-				<height>52</height>
-				<texture colordiffuse="EB070A10">colors/black.png</texture>
+				<height>92</height>
+				<texture colordiffuse="F2070A10">colors/black.png</texture>
 			</control>
 			<control type="image">
 				<left>0</left>
 				<top>0</top>
 				<width>1872</width>
-				<height>2</height>
+				<height>3</height>
 				<texture colordiffuse="button_focus">colors/white.png</texture>
 			</control>
 			<control type="label">
 				<description>Render frame rate</description>
-				<left>14</left>
-				<top>3</top>
-				<width>140</width>
-				<height>23</height>
-				<font>font10</font>
+				<left>18</left>
+				<top>8</top>
+				<width>160</width>
+				<height>36</height>
+				<font>font13</font>
 				<textcolor>FF38D399</textcolor>
 				<scroll>false</scroll>
 				<aligny>center</aligny>
@@ -55,11 +55,11 @@
 			</control>
 			<control type="label">
 				<description>CPU frequency and temperature</description>
-				<left>164</left>
-				<top>3</top>
-				<width>440</width>
-				<height>23</height>
-				<font>font10</font>
+				<left>188</left>
+				<top>8</top>
+				<width>450</width>
+				<height>36</height>
+				<font>font13</font>
 				<textcolor>white</textcolor>
 				<scroll>false</scroll>
 				<aligny>center</aligny>
@@ -67,11 +67,11 @@
 			</control>
 			<control type="label">
 				<description>Per-core CPU utilization</description>
-				<left>616</left>
-				<top>3</top>
+				<left>648</left>
+				<top>8</top>
 				<width>740</width>
-				<height>23</height>
-				<font>font10</font>
+				<height>36</height>
+				<font>font13</font>
 				<textcolor>blue</textcolor>
 				<scroll>false</scroll>
 				<aligny>center</aligny>
@@ -79,11 +79,11 @@
 			</control>
 			<control type="label">
 				<description>GPU load and frequency</description>
-				<left>1370</left>
-				<top>3</top>
-				<width>486</width>
-				<height>23</height>
-				<font>font10</font>
+				<left>1396</left>
+				<top>8</top>
+				<width>458</width>
+				<height>36</height>
+				<font>font13</font>
 				<textcolor>white</textcolor>
 				<scroll>false</scroll>
 				<align>right</align>
@@ -92,11 +92,11 @@
 			</control>
 			<control type="label">
 				<description>Hardware video decoder pipeline status</description>
-				<left>164</left>
-				<top>26</top>
-				<width>610</width>
-				<height>23</height>
-				<font>font10</font>
+				<left>188</left>
+				<top>48</top>
+				<width>600</width>
+				<height>36</height>
+				<font>font12</font>
 				<textcolor>selected</textcolor>
 				<scroll>false</scroll>
 				<aligny>center</aligny>
@@ -104,11 +104,11 @@
 			</control>
 			<control type="label">
 				<description>Active network interface and live throughput</description>
-				<left>784</left>
-				<top>26</top>
+				<left>798</left>
+				<top>48</top>
 				<width>520</width>
-				<height>23</height>
-				<font>font10</font>
+				<height>36</height>
+				<font>font12</font>
 				<textcolor>FF38D399</textcolor>
 				<scroll>false</scroll>
 				<aligny>center</aligny>
@@ -116,11 +116,11 @@
 			</control>
 			<control type="label">
 				<description>System RAM and zRAM swap usage</description>
-				<left>1316</left>
-				<top>26</top>
-				<width>540</width>
-				<height>23</height>
-				<font>font10</font>
+				<left>1326</left>
+				<top>48</top>
+				<width>528</width>
+				<height>36</height>
+				<font>font12</font>
 				<textcolor>grey</textcolor>
 				<scroll>false</scroll>
 				<align>right</align>

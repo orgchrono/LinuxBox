@@ -57,6 +57,7 @@ input_token_file = "/run/linuxbox-input-bridge.token"
 cast_state_file = "/run/linuxbox-cast-state.json"
 ir_last_events_file = "/run/linuxbox-ir-last.json"
 ir_overrides_file = "/etc/linuxbox/ir-overrides.json"
+ir_mouse_file = "/etc/linuxbox/ir-mouse.json"
 ir_learning_lock_file = "/run/linuxbox-ir-learning.lock"
 dev_mode_file = "/etc/linuxbox/dev-mode.json"
 kodi_ipc_dir = "/tmp/linuxbox-kodi-ipc"
@@ -150,6 +151,40 @@ intensity_min_pct = 5
 intensity_max_pct = 100
 night_dim_standby_pct = 35
 default_trigger = "none"
+
+[leds.effects.warm_shift]
+kind = "interpolate"
+colors = ["green", "lime", "orange", "red_strong"]
+single_channel_colors = ["red_weak", "red_strong"]
+rate = 0.65
+window_phase_offset = 0.35
+
+[leds.effects.semaphore]
+kind = "interpolate"
+colors = ["green", "yellow", "red_strong", "yellow"]
+single_channel_colors = ["red_weak", "red_strong"]
+rate = 0.75
+window_phase_offset = 1.33
+
+[leds.effects.mali_flag]
+kind = "static_windows"
+window_colors = { power = "green", net = "yellow", ir = "red_strong" }
+rate = 1.0
+window_phase_offset = 0.0
+
+[leds.effects.candle]
+kind = "candle_flicker"
+colors = ["red_strong", "orange", "yellow"]
+single_channel_colors = ["red_weak", "red_strong"]
+rate = 1.0
+window_phase_offset = 1.4
+
+[leds.effects.xmas]
+kind = "step_cycle"
+colors = ["green", "red_strong", "yellow", "orange", "lime"]
+single_channel_colors = ["red_strong", "red_weak"]
+rate = 1.6
+window_phase_offset = 2.0
 
 [hardware]
 cma_mb = 128
@@ -320,6 +355,50 @@ default_kernel_modules = [
   "uinput",
 ]
 default_ir_modules = ["rockchip_ir", "ir_nec_decoder", "uinput"]
+critical_bus_pins = [
+  { chip = "gpiochip1", line = 10, reason = "uart2_tx (GPIO1_B2)" },
+  { chip = "gpiochip1", line = 11, reason = "uart2_rx/ir (GPIO1_B3)" },
+  { chip = "gpiochip1", line = 16, reason = "sdmmc (GPIO1_C0)" },
+  { chip = "gpiochip1", line = 17, reason = "sdmmc (GPIO1_C1)" },
+  { chip = "gpiochip1", line = 18, reason = "sdmmc (GPIO1_C2)" },
+  { chip = "gpiochip1", line = 19, reason = "sdmmc (GPIO1_C3)" },
+  { chip = "gpiochip1", line = 20, reason = "sdmmc (GPIO1_C4)" },
+  { chip = "gpiochip1", line = 21, reason = "sdmmc (GPIO1_C5)" },
+  { chip = "gpiochip1", line = 22, reason = "emmc_cmd (GPIO1_C6)" },
+  { chip = "gpiochip1", line = 23, reason = "emmc_pwr_or_strobe (GPIO1_C7)" },
+  { chip = "gpiochip1", line = 24, reason = "emmc_bus8 D0 (GPIO1_D0)" },
+  { chip = "gpiochip1", line = 25, reason = "emmc_bus8 D1 (GPIO1_D1)" },
+  { chip = "gpiochip1", line = 26, reason = "emmc_bus8 D2 (GPIO1_D2)" },
+  { chip = "gpiochip1", line = 27, reason = "emmc_bus8 D3 (GPIO1_D3)" },
+  { chip = "gpiochip1", line = 28, reason = "emmc_bus8 D4 (GPIO1_D4)" },
+  { chip = "gpiochip1", line = 29, reason = "emmc_bus8 D5 (GPIO1_D5)" },
+  { chip = "gpiochip1", line = 30, reason = "emmc_bus8 D6 (GPIO1_D6)" },
+  { chip = "gpiochip1", line = 31, reason = "emmc_bus8 D7 (GPIO1_D7)" },
+  { chip = "gpiochip2", line = 7, reason = "emmc_clk (GPIO2_A7)" },
+]
+probe_blocked_pins = [
+  { chip = "gpiochip2", line = 0, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A0)" },
+  { chip = "gpiochip2", line = 1, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A1)" },
+  { chip = "gpiochip2", line = 2, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A2)" },
+  { chip = "gpiochip2", line = 3, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A3)" },
+  { chip = "gpiochip2", line = 4, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A4)" },
+  { chip = "gpiochip2", line = 5, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A5)" },
+  { chip = "gpiochip2", line = 6, reason = "emmc/nand adjacent input-only 8mA pad (GPIO2_A6)" },
+]
+known_led_candidates = [
+  { chip = "gpiochip3", line = 21 },
+  { chip = "gpiochip0", line = 1 },
+  { chip = "gpiochip2", line = 8 },
+  { chip = "gpiochip2", line = 14 },
+  { chip = "gpiochip1", line = 7 },
+  { chip = "gpiochip0", line = 0 },
+  { chip = "gpiochip0", line = 7 },
+  { chip = "gpiochip0", line = 8 },
+  { chip = "gpiochip0", line = 17 },
+  { chip = "gpiochip0", line = 25 },
+  { chip = "gpiochip1", line = 2 },
+  { chip = "gpiochip2", line = 9 },
+]
 
 [[soc_profiles]]
 family = "rockchip-arm64"

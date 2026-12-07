@@ -190,9 +190,12 @@ fn builds_ota_tar_with_expected_critical_files() {
         "rootfs/usr/local/bin/irq-balance",
         "rootfs/usr/local/src/linuxbox/linuxbox-led-pwm.c",
         "rootfs/usr/local/src/linuxbox/linuxbox-splash.c",
+        "rootfs/usr/local/src/linuxbox/linuxbox-control.c",
         "rootfs/usr/local/bin/theme-switcher",
         "rootfs/home/box/.xinitrc",
         "rootfs/home/box/.e16/menus/file.menu",
+        "rootfs/home/box/.e16/menus/linuxbox-leds.menu",
+        "rootfs/home/box/.e16/menus/linuxbox-cast.menu",
         "rootfs/home/box/.config/volumeicon/volumeicon",
         "rootfs/home/box/Desktop/01-linuxbox-linuxtv.desktop",
         "rootfs/home/box/Desktop/02-linuxbox-browser.desktop",
@@ -200,7 +203,9 @@ fn builds_ota_tar_with_expected_critical_files() {
         "rootfs/home/box/Desktop/04-linuxbox-media.desktop",
         "rootfs/home/box/Desktop/05-linuxbox-terminal.desktop",
         "rootfs/home/box/Desktop/06-linuxbox-leds.desktop",
+        "rootfs/home/box/Desktop/07-linuxbox-cast.desktop",
         "rootfs/usr/share/pixmaps/linuxbox_terminal.svg",
+        "rootfs/usr/share/pixmaps/linuxbox_cast.svg",
     ] {
         assert!(names.contains(required), "Missing '{required}' in OTA tarball");
     }
@@ -246,14 +251,32 @@ fn assert_curated_desktop_assets(root: &std::path::Path) {
     assert!(tint2rc.contains("/usr/local/bin/linuxbox-daemon desktop-ctl --open-files"));
     assert!(tint2rc.contains("/usr/local/bin/linuxbox-daemon desktop-ctl --open-terminal"));
     assert!(tint2rc.contains("/usr/local/bin/mode-switch linuxtv"));
+    assert!(tint2rc.contains("task_maximum_size = 155 30"));
+    assert!(tint2rc.contains("taskbar_distribute_size = 0"));
     assert!(!tint2rc.contains("http://localhost:8080/settings"));
     assert!(!tint2rc.contains("http://localhost:8080/clock"));
 
-    let e16_menu = fs::read_to_string(root.join("assets/desktop/e16-file.menu")).unwrap();
-    for flag in ["--open-network", "--open-audio", "--open-bluetooth", "--open-display", "--open-appearance"] {
-        assert!(e16_menu.contains(flag), "e16-file.menu missing '{flag}'");
+    let mut e16_all = fs::read_to_string(root.join("assets/desktop/e16-file.menu")).unwrap();
+    for entry in fs::read_dir(root.join("assets/desktop/e16-menus")).unwrap() {
+        let p = entry.unwrap().path();
+        if p.extension().and_then(|s| s.to_str()) == Some("menu") {
+            e16_all.push('\n');
+            e16_all.push_str(&fs::read_to_string(&p).unwrap());
+        }
     }
-    assert!(!e16_menu.contains("http://localhost:8080"));
+    for flag in [
+        "--open-network",
+        "--open-audio",
+        "--open-bluetooth",
+        "--open-display",
+        "--open-appearance",
+        "--open-leds",
+        "--open-cast",
+        "--open-qr",
+    ] {
+        assert!(e16_all.contains(flag), "E16 menus missing '{flag}'");
+    }
+    assert!(!e16_all.contains("http://localhost:8080"));
 }
 
 #[test]

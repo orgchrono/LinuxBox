@@ -8,10 +8,11 @@ window.addEventListener("DOMContentLoaded", function () {
     ["net_eth_idle", true], ["net_eth_txrx", true], ["net_wifi_idle", true], ["net_wifi_txrx", true], ["net_degraded", true], ["net_down", true]
   ];
   const POWER_OPTS = ["green", "lime", "orange", "red_weak", "red_strong", "power_off", "off"];
-  const NET_OPTS = ["net_green", "net_lime", "net_orange", "net_red_weak", "net_red_strong", "net_off", "off"];
+  const NET_OPTS = ["net_green", "net_lime", "net_yellow", "net_orange", "net_red_weak", "net_red_strong", "net_off", "off"];
   const COLOR_MAP = {
     green_pure: "#22c55e", green: "#22c55e", light_green_mix: "#4ade80",
     lime: "#a3e635", net_lime: "#a3e635", solid_lime: "#a3e635",
+    net_yellow: "#facc15", solid_yellow: "#facc15",
     orange: "#fb923c", net_orange: "#fb923c", solid_orange: "#fb923c", activity_orange: "#fb923c",
     red_weak: "#991b1b", solid_red_weak: "#991b1b", net_red_weak: "#991b1b",
     red_strong: "#ef4444", red_standby: "#ef4444", net_red_strong: "#ef4444", solid_red_strong: "#ef4444", solid_red: "#ef4444",
@@ -58,19 +59,19 @@ window.addEventListener("DOMContentLoaded", function () {
         if (!p || !n) return;
         if (mode !== "wake" && mode !== "online") { p.style.opacity = "1"; n.style.opacity = "1"; return; }
         const sec = Date.now() / 1000.0;
-        if (eff === "breathe") { p.style.opacity = (0.25 + 0.75 * (0.5 - 0.5 * Math.cos(sec * 2.0))).toFixed(2); n.style.opacity = "1"; }
-        else if (eff === "heartbeat") { p.style.opacity = String(((sec % 1.35) / 1.35) < 0.35 ? 1.0 : 0.25); n.style.opacity = "1"; }
-        else if (eff === "dual_wave") { const w = 0.5 + 0.5 * Math.cos(sec * 2.2); p.style.opacity = (0.25 + 0.75 * w).toFixed(2); n.style.opacity = (0.25 + 0.75 * (1 - w)).toFixed(2); }
-        else if (eff === "warm_shift") { const c = ["#22c55e", "#a3e635", "#fb923c", "#ef4444"][Math.floor(sec) % 4]; p.style.background = c; p.style.boxShadow = "0 0 14px " + c; p.style.opacity = "1"; }
-        else if (eff === "mali") { const c = ["#22c55e", "#facc15", "#ef4444", "#facc15"]; const i = Math.floor(sec * 0.9); const cp = c[i % 4]; const cn = c[(i + 1) % 4]; p.style.background = cp; p.style.boxShadow = "0 0 14px " + cp; p.style.opacity = "1"; n.style.background = cn; n.style.boxShadow = "0 0 14px " + cn; n.style.opacity = "1"; }
-        else if (eff === "candle") { p.style.background = "#fb923c"; p.style.boxShadow = "0 0 14px #fb923c"; p.style.opacity = (0.55 + 0.45 * Math.abs(Math.sin(sec * 5.0))).toFixed(2); }
+        if (eff === "dual_wave") { const w = 0.5 + 0.5 * Math.cos(sec * 2.2); p.style.opacity = (0.25 + 0.75 * w).toFixed(2); n.style.opacity = (0.25 + 0.75 * (1 - w)).toFixed(2); }
+        else if (eff === "semaphore" || eff === "tricolor_wave" || eff === "mali") { const c = ["#22c55e", "#facc15", "#ef4444", "#facc15"]; const i = Math.floor(sec * 0.9); const cp = c[i % 4]; const cn = c[(i + 1) % 4]; p.style.background = cp; p.style.boxShadow = "0 0 14px " + cp; p.style.opacity = "1"; n.style.background = cn; n.style.boxShadow = "0 0 14px " + cn; n.style.opacity = "1"; }
+        else if (eff === "xmas" || eff === "christmas" || eff === "natal") { const pal = ["#22c55e", "#ef4444", "#facc15", "#fb923c", "#a3e635"]; const i = Math.floor(sec * 1.6); const cp = pal[i % pal.length]; const cn = pal[(i + 2) % pal.length]; p.style.background = cp; p.style.boxShadow = "0 0 14px " + cp; p.style.opacity = "1"; n.style.background = cn; n.style.boxShadow = "0 0 14px " + cn; n.style.opacity = "1"; }
+        else if (eff === "warm_shift") { const w = ["#22c55e", "#a3e635", "#fb923c", "#ef4444"]; const i = Math.floor(sec * 0.65); const cp = w[i % 4]; const cn = w[(i + 1) % 4]; p.style.background = cp; p.style.boxShadow = "0 0 14px " + cp; p.style.opacity = "1"; n.style.background = cn; n.style.boxShadow = "0 0 14px " + cn; n.style.opacity = "1"; }
+        else if (eff === "breathe" || eff === "heartbeat") { const op = eff === "heartbeat" ? (0.18 + 0.82 * Math.pow(Math.abs(Math.sin(sec * 2.4)), 2)) : (0.15 + 0.85 * Math.pow(0.5 * (1 - Math.cos(sec * 1.8)), 2)); p.style.opacity = op.toFixed(2); n.style.opacity = op.toFixed(2); }
+        else if (eff === "candle") { const fl = 0.5 + 0.5 * Math.sin(sec * 4.5); p.style.background = fl > 0.5 ? "#facc15" : "#dc2626"; p.style.boxShadow = "0 0 14px " + p.style.background; p.style.opacity = (0.72 + 0.28 * fl).toFixed(2); n.style.background = fl <= 0.5 ? "#f59e0b" : "#ef4444"; n.style.boxShadow = "0 0 14px " + n.style.background; n.style.opacity = (0.98 - 0.24 * fl).toFixed(2); }
         else { p.style.opacity = "1"; n.style.opacity = "1"; }
       }
 
       function syncSimTimer(st) {
         const eff = (st && st.effect) || "solid";
         const mode = (st && st.state) || "wake";
-        const active = (mode === "wake" || mode === "online") && eff !== "solid";
+        const active = (mode === "wake" || mode === "online") && eff !== "solid" && eff !== "mali_flag";
         if (active) {
           tickSim();
           if (!simTimer) simTimer = setInterval(tickSim, 140);

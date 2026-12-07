@@ -147,13 +147,15 @@ fn dir_has_file(dir: &Path, pred: impl Fn(&str) -> bool) -> bool {
 
 fn is_amazon_configured(home_dir: &Path) -> bool {
     let base = home_dir.join(".kodi/userdata/addon_data/plugin.video.amazon-test");
-    dir_has_file(&base.join("config"), |n| n != "proxyaddress")
-        || dir_has_file(&base, |n| {
-            let low = n.to_ascii_lowercase();
-            low.contains("cookie")
-                || low.contains("account")
-                || Path::new(n).extension().is_some_and(|e| e.eq_ignore_ascii_case("lst"))
-        })
+    let is_session_file = |n: &str| {
+        let low = n.to_ascii_lowercase();
+        low.contains("cookie")
+            || low.contains("account")
+            || low.contains("token")
+            || low.contains("session")
+            || Path::new(n).extension().is_some_and(|e| e.eq_ignore_ascii_case("lst"))
+    };
+    dir_has_file(&base.join("config"), is_session_file) || dir_has_file(&base, is_session_file)
 }
 
 fn is_netflix_configured(home_dir: &Path) -> bool {
@@ -340,6 +342,8 @@ mod tests {
         fs::create_dir_all(&nf_dir).unwrap();
         fs::create_dir_all(&pvr_dir).unwrap();
         fs::write(amz_cfg.join("proxyaddress"), b"127.0.0.1:40795").unwrap();
+        fs::write(amz_cfg.join("loginlock"), b"0").unwrap();
+        fs::write(amz_cfg.join("deviceid"), b"anon-id").unwrap();
         fs::write(
             pvr_dir.join("instance-settings-1.xml"),
             "<settings><setting id=\"m3uUrl\" default=\"true\" /></settings>\n",

@@ -43,6 +43,7 @@ pub enum NetLedMode {
     ActivityOrange,
     SolidGreen,
     SolidLime,
+    SolidYellow,
     SolidOrange,
     SolidRedWeak,
     SolidRedStrong,
@@ -58,6 +59,7 @@ impl NetLedMode {
             Self::ActivityOrange => "activity_orange",
             Self::SolidGreen => "solid_green",
             Self::SolidLime => "solid_lime",
+            Self::SolidYellow => "solid_yellow",
             Self::SolidOrange => "solid_orange",
             Self::SolidRedWeak => "solid_red_weak",
             Self::SolidRedStrong => "solid_red_strong",
@@ -77,18 +79,22 @@ pub enum LedEffect {
     DualWave,
     WarmShift,
     Candle,
-    Mali,
+    Semaphore,
+    MaliFlag,
+    Xmas,
 }
 
 impl LedEffect {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Solid,
         Self::Breathe,
         Self::Heartbeat,
         Self::DualWave,
         Self::WarmShift,
         Self::Candle,
-        Self::Mali,
+        Self::Semaphore,
+        Self::MaliFlag,
+        Self::Xmas,
     ];
 
     #[must_use]
@@ -100,7 +106,9 @@ impl LedEffect {
             Self::DualWave => "dual_wave",
             Self::WarmShift => "warm_shift",
             Self::Candle => "candle",
-            Self::Mali => "mali",
+            Self::Semaphore => "semaphore",
+            Self::MaliFlag => "mali_flag",
+            Self::Xmas => "xmas",
         }
     }
 }

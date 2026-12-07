@@ -244,14 +244,88 @@ pub fn slugify_connection_id(ssid: &str) -> String {
 
 /// Renders an INI `NetworkManager` keyfile cleanly without passing secrets on command argv.
 #[must_use]
+pub fn uuid_v5_like(conn_id: &str) -> String {
+    let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut h2: u64 = 0xaf63_bd4c_8601_b7df;
+    for &b in conn_id.as_bytes() {
+        h1 ^= u64::from(b);
+        h1 = h1.wrapping_mul(0x0100_0000_01b3);
+        h2 = h2.wrapping_mul(0x0100_0000_01b3) ^ u64::from(b.wrapping_add(17));
+    }
+    let b1 = h1.to_be_bytes();
+    let b2 = h2.to_be_bytes();
+    let mut raw = [0u8; 16];
+    raw[..8].copy_from_slice(&b1);
+    raw[8..].copy_from_slice(&b2);
+    raw[6] = (raw[6] & 0x0f) | 0x40;
+    raw[8] = (raw[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
+        raw[8], raw[9], raw[10], raw[11], raw[12], raw[13], raw[14], raw[15],
+    )
+}
+
+/// Returns existing saved Wi-Fi connection profile names that match `ssid` or `conn_id`.
+#[must_use]
+pub fn matching_wifi_profiles(raw_nmcli: &str, ssid: &str, conn_id: &str) -> Vec<String> {
+    parse_nmcli_saved_wifi(raw_nmcli)
+        .into_iter()
+        .filter(|name| {
+            name == conn_id
+                || name == ssid
+                || name
+                    .strip_prefix(ssid)
+                    .is_some_and(|rest| {
+                        let t = rest.trim_start();
+                        !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())
+                    })
+        })
+        .collect()
+}
+
+/// Classifies `nmcli` Wi-Fi activation failures into clear English diagnostics.
+#[must_use]
+pub fn classify_nmcli_wifi_error(stdout: &str, stderr: &str) -> String {
+    let combined = format!("{stderr}\n{stdout}").to_ascii_lowercase();
+    if combined.contains("secrets were required")
+        || combined.contains("no secrets")
+        || combined.contains("802-11-wireless-security")
+        || combined.contains("wrong password")
+        || combined.contains("invalid key")
+        || combined.contains("4-way handshake")
+        || combined.contains("pre-shared key")
+        || combined.contains("bad password")
+    {
+        return "Authentication failed: incorrect Wi-Fi password".into();
+    }
+    if combined.contains("no network with ssid") || combined.contains("network could not be found") {
+        return "Wi-Fi network not found (out of range or 5 GHz only)".into();
+    }
+    if combined.contains("timed out") || combined.contains("timeout") {
+        return "Wi-Fi connection timed out (check password or router signal)".into();
+    }
+    let msg = stderr.trim();
+    if !msg.is_empty() {
+        msg.to_string()
+    } else if !stdout.trim().is_empty() {
+        stdout.trim().to_string()
+    } else {
+        "Failed to connect to Wi-Fi network".into()
+    }
+}
+
+/// Renders an INI `NetworkManager` keyfile cleanly without passing secrets on command argv.
+#[must_use]
 pub fn render_nmconnection_keyfile(conn_id: &str, ssid: &str, password: &str, open: bool) -> String {
+    let uuid = uuid_v5_like(conn_id);
     let sec = if open {
         String::new()
     } else {
-        format!("\n[wifi-security]\nauth-alg=open\nkey-mgmt=wpa-psk\npsk={password}\n")
+        format!("\n[wifi-security]\nauth-alg=open\nkey-mgmt=wpa-psk\npmf=1\npsk-flags=0\npsk={password}\n")
     };
     format!(
-        "[connection]\nid={conn_id}\ntype=wifi\nautoconnect=true\n\n[wifi]\nmode=infrastructure\nssid={ssid}\n{sec}\n[ipv4]\nmethod=auto\n\n[ipv6]\naddr-gen-mode=stable-privacy\nmethod=auto\n"
+        "[connection]\nid={conn_id}\nuuid={uuid}\ntype=wifi\nautoconnect=true\nautoconnect-priority=10\n\n[wifi]\nmode=infrastructure\nssid={ssid}\ncloned-mac-address=permanent\npowersave=2\n{sec}\n[ipv4]\nmethod=auto\n\n[ipv6]\naddr-gen-mode=stable-privacy\nmethod=auto\n"
     )
 }
 
@@ -293,7 +367,17 @@ mod tests {
         assert!(validate_wifi_credentials("Guest", "", true).is_ok());
         let id = slugify_connection_id("Home:5G");
         let kf = render_nmconnection_keyfile(&id, "Home:5G", "supersecret1", false);
-        assert!(kf.contains("ssid=Home:5G\n") && kf.contains("psk=supersecret1\n"));
+        assert!(kf.contains("uuid=") && kf.contains("autoconnect-priority=10\n"));
+        assert!(kf.contains("ssid=Home:5G\n") && kf.contains("cloned-mac-address=permanent\n"));
+        assert!(kf.contains("powersave=2\n") && kf.contains("pmf=1\n"));
+        assert!(kf.contains("psk-flags=0\n") && kf.contains("psk=supersecret1\n"));
+        assert_eq!(
+            matching_wifi_profiles("Home\\:5G:802-11-wireless\nHome\\:5G 1:802-11-wireless\nOther:802-11-wireless\n", "Home:5G", &id),
+            vec!["Home:5G", "Home:5G 1"]
+        );
+        assert!(classify_nmcli_wifi_error("", "Error: Connection activation failed: Secrets were required, but not provided.").contains("incorrect Wi-Fi password"));
+        assert!(classify_nmcli_wifi_error("", "Error: No network with SSID 'X' found.").contains("not found"));
+        assert!(classify_nmcli_wifi_error("", "Error: Timeout 25 sec expired.").contains("timed out"));
         assert_eq!(build_wifi_hint(false, "ssv6051p", true), "ssv6051_kernel_unsupported");
         assert_eq!(build_wifi_hint(false, "ssv6051p", false), "no_adapter");
         assert_eq!(build_wifi_hint(true, "ssv6051p", true), "ready");

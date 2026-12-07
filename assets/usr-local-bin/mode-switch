@@ -181,6 +181,12 @@ case "$cmd" in
         mkdir -p /run
         printf '%s\n' "$target" > "$SESSION_FILE"
         touch /run/linuxbox-loading 2>/dev/null || true
+        if [ -x /usr/local/bin/linuxbox-splash ] && [ ! -f /etc/linuxbox/no-splash ]; then
+            sp_pid=$(cat /tmp/linuxbox-splash.pid 2>/dev/null || true)
+            if [ -z "$sp_pid" ] || ! kill -0 "$sp_pid" 2>/dev/null; then
+                /usr/local/bin/linuxbox-splash "$target" >/dev/null 2>&1 &
+            fi
+        fi
         if [ "$target" = "linuxtv" ]; then
             xpid="$(find_xorg_pids)"
             xinit_pids="$(pgrep -x xinit 2>/dev/null | tr '\n' ' ' || true)"

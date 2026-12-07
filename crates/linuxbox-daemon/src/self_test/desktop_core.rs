@@ -13,6 +13,7 @@ pub const CURATED_DESKTOP_FILES: &[&str] = &[
     "04-linuxbox-media.desktop",
     "05-linuxbox-terminal.desktop",
     "06-linuxbox-leds.desktop",
+    "07-linuxbox-cast.desktop",
 ];
 
 /// Legacy cluttered shortcuts purged by OTA cleanup.
@@ -102,22 +103,26 @@ pub fn parse_desktop_entry(raw: &str) -> ParsedDesktopEntry {
     }
 }
 
-/// Extracts all double-quoted `exec "..."` commands from an E16 `file.menu`.
-#[must_use]
-pub fn parse_e16_menu_execs(raw: &str) -> Vec<String> {
+fn parse_e16_menu_quoted(raw: &str, verb: &str) -> Vec<String> {
     let mut out = Vec::new();
+    let markers = [
+        format!(" {verb} \""),
+        format!("\t{verb} \""),
+        format!(" {verb}\t\""),
+        format!("\t{verb}\t\""),
+    ];
     for line in raw.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        for marker in [" exec \"", "\texec \""] {
-            if let Some(idx) = trimmed.find(marker) {
+        for marker in &markers {
+            if let Some(idx) = trimmed.find(marker.as_str()) {
                 let rest = &trimmed[idx + marker.len()..];
                 if let Some(end) = rest.find('"') {
-                    let cmd = rest[..end].trim();
-                    if !cmd.is_empty() {
-                        out.push(cmd.to_string());
+                    let val = rest[..end].trim();
+                    if !val.is_empty() {
+                        out.push(val.to_string());
                     }
                 }
                 break;
@@ -125,6 +130,18 @@ pub fn parse_e16_menu_execs(raw: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Extracts all double-quoted `exec "..."` commands from an E16 `.menu` file.
+#[must_use]
+pub fn parse_e16_menu_execs(raw: &str) -> Vec<String> {
+    parse_e16_menu_quoted(raw, "exec")
+}
+
+/// Extracts all referenced `menu "..."` submenus from an E16 `file.menu`.
+#[must_use]
+pub fn parse_e16_menu_submenus(raw: &str) -> Vec<String> {
+    parse_e16_menu_quoted(raw, "menu")
 }
 
 /// Resolves the primary executable token from a command line, skipping `env`, `KEY=VAL`, and `sudo`.
@@ -294,6 +311,8 @@ Exec=/usr/bin/xterm
                 "sudo /sbin/reboot",
             ]
         );
+        let subs = parse_e16_menu_submenus("\"LEDs\" NULL menu \"linuxbox-leds.menu\"\n\"Cast\"\tNULL\tmenu\t\"linuxbox-cast.menu\"\n");
+        assert_eq!(subs, vec!["linuxbox-leds.menu", "linuxbox-cast.menu"]);
     }
 
     #[test]
@@ -315,7 +334,7 @@ Exec=/usr/bin/xterm
         let errs = validate_desktop_filename_set(&bad);
         assert_eq!(errs.len(), 2);
         assert!(errs.iter().any(|e| e.contains("11-linuxbox-settings.desktop")));
-        assert!(errs.iter().any(|e| e.contains("06-linuxbox-leds.desktop")));
+        assert!(errs.iter().any(|e| e.contains("07-linuxbox-cast.desktop")));
     }
 
     #[test]

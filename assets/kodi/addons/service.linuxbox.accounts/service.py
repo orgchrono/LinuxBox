@@ -16,6 +16,7 @@ from typing import Any
 import xbmc
 import xbmcgui
 from bridge_common import (
+    clear_perf_props,
     clear_qr_props,
     create_daemon_client,
     create_kodi_rpc,
@@ -25,14 +26,31 @@ from bridge_common import (
     load_constants,
     resolve_home,
     set_home_prop,
+    sync_perf_props,
 )
 from playback_prompt import PlaybackPromptController
 from playback_tracks import create_track_tracker
 
 
-def _clear_perf_props(win: Any) -> None:
-    for suffix in ("Visible", "CpuMeta", "Core0", "Core1", "Core2", "Core3", "Gpu", "Vpu", "Net", "Mem"):
-        win.clearProperty(f"LinuxBoxPerf.{suffix}")
+class _QrState:
+    def __init__(self) -> None:
+        self.last_hub_url: str = ""
+        self.last_hub_refresh: float = 0.0
+        self.qr_busy: bool = False
+
+
+def _refresh_hub_qr_bg(client: dict[str, Any], home_win: Any, hub_port: int, qr_state: _QrState) -> None:
+    try:
+        hub_url = f"http://{detect_lan_ip()}:{hub_port}"
+        if hub_url != qr_state.last_hub_url or not home_win.getProperty("LinuxBoxHub.QR"):
+            qr_path = client["out"](["account-hub", "--qr-png", hub_url])
+            set_home_prop(home_win, "LinuxBoxHub.Url", hub_url)
+            set_home_prop(home_win, "LinuxBoxHub.QR", qr_path)
+            qr_state.last_hub_url = hub_url
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+        xbmc.log(f"[service.linuxbox.accounts] hub QR error: {exc}", xbmc.LOGWARNING)
+    finally:
+        qr_state.qr_busy = False
 
 
 def _sync_display_props(win: Any, display_json: str, last_sig: Any) -> Any:
@@ -164,10 +182,9 @@ def main() -> None:
     threading.Thread(target=_ui_cmd_worker, args=(cmd_q, monitor), daemon=True).start()
     threading.Thread(target=_play_data_watcher, args=(prompt_ctl, home_win, monitor), daemon=True).start()
 
+    qr_state = _QrState()
     state: dict[str, Any] = {
         "startup_ts": time.time(),
-        "last_hub_url": "",
-        "last_hub_refresh": 0.0,
         "last_qr_key": None,
         "last_action_sig": None,
         "last_perf_sig": None,
@@ -178,23 +195,19 @@ def main() -> None:
 
     while not monitor.abortRequested():
         now = time.time()
-        if not state["prewarm_started"] and now - state["startup_ts"] >= 15.0:
+        if not state["prewarm_started"] and now - state["startup_ts"] >= 8.0:
             state["prewarm_started"] = True
             threading.Thread(target=_prewarm_disney_cache, args=(home_dir, rpc, proxy_port), daemon=True).start()
 
-        try:
-            if (not state["last_hub_url"] and now - state["startup_ts"] >= 1.5) or (
-                state["last_hub_url"] and now - state["last_hub_refresh"] >= 30.0
-            ):
-                state["last_hub_refresh"] = now
-                hub_url = f"http://{detect_lan_ip()}:{hub_port}"
-                if hub_url != state["last_hub_url"] or not home_win.getProperty("LinuxBoxHub.QR"):
-                    qr_path = client["out"](["account-hub", "--qr-png", hub_url])
-                    set_home_prop(home_win, "LinuxBoxHub.Url", hub_url)
-                    set_home_prop(home_win, "LinuxBoxHub.QR", qr_path)
-                    state["last_hub_url"] = hub_url
-        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-            xbmc.log(f"[service.linuxbox.accounts] hub QR error: {exc}", xbmc.LOGWARNING)
+        if not qr_state.qr_busy and (
+            (not qr_state.last_hub_url and now - state["startup_ts"] >= 1.0)
+            or (qr_state.last_hub_url and now - qr_state.last_hub_refresh >= 30.0)
+        ):
+            qr_state.last_hub_refresh = now
+            qr_state.qr_busy = True
+            threading.Thread(
+                target=_refresh_hub_qr_bg, args=(client, home_win, hub_port, qr_state), daemon=True
+            ).start()
 
         state["last_disp_sig"] = _sync_display_props(home_win, display_json, state["last_disp_sig"])
 
@@ -211,20 +224,9 @@ def main() -> None:
                 elif psig != state["last_perf_sig"]:
                     state["last_perf_sig"] = psig
                     pdata = json.loads(Path(perf_json_path).read_text(encoding="utf-8", errors="ignore"))
-                    if pdata.get("visible", True):
-                        set_home_prop(home_win, "LinuxBoxPerf.Visible", "1")
-                        set_home_prop(home_win, "LinuxBoxPerf.CpuMeta", pdata.get("cpu_meta", ""))
-                        cores = pdata.get("cores") or []
-                        for idx in range(4):
-                            set_home_prop(home_win, f"LinuxBoxPerf.Core{idx}", cores[idx] if idx < len(cores) else "")
-                        set_home_prop(home_win, "LinuxBoxPerf.Gpu", pdata.get("gpu", ""))
-                        set_home_prop(home_win, "LinuxBoxPerf.Vpu", pdata.get("vpu", ""))
-                        set_home_prop(home_win, "LinuxBoxPerf.Net", pdata.get("net", ""))
-                        set_home_prop(home_win, "LinuxBoxPerf.Mem", pdata.get("mem", ""))
-                    else:
-                        _clear_perf_props(home_win)
+                    sync_perf_props(home_win, pdata if isinstance(pdata, dict) else {})
             elif state["last_perf_sig"] is not None or home_win.getProperty("LinuxBoxPerf.Visible"):
-                _clear_perf_props(home_win)
+                clear_perf_props(home_win)
                 state["last_perf_sig"] = None
         except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
             xbmc.log(f"[service.linuxbox.accounts] perf hud error: {exc}", xbmc.LOGWARNING)
@@ -331,7 +333,7 @@ def main() -> None:
                 state["last_activity"] = cur_act
         except OSError:
             pass
-        idle_sec = max(active_poll_sec, 0.75)
+        idle_sec = max(0.25, min(active_poll_sec, 0.35))
         urgent = perf_flag or dialog_active or kb_active
         sleep_sec = 0.2 if busy_starting else (active_poll_sec if urgent else idle_sec)
         if monitor.waitForAbort(sleep_sec):

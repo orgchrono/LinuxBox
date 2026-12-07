@@ -124,6 +124,7 @@ form { display: inline; }
 .svc-pill-off { background: #21262d; color: #8b949e; }
 .dot-green { background: #22c55e; }
 .dot-lime { background: #a3e635; }
+.dot-yellow { background: #facc15; }
 .dot-orange { background: #fb923c; }
 .dot-red-dim { background: #991b1b; }
 .dot-red { background: #ef4444; }

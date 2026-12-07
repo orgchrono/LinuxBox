@@ -204,7 +204,7 @@ if [ -x "$MNT_CHK/usr/local/bin/start-desktop" ]; then
     fi
 fi
 
-if [ -e "$MNT_CHK/etc/runlevels/boot/box-performance" ] && [ ! -e "$MNT_CHK/etc/runlevels/default/box-performance" ]; then
+if { [ -L "$MNT_CHK/etc/runlevels/boot/box-performance" ] || [ -e "$MNT_CHK/etc/runlevels/boot/box-performance" ]; } && [ -x "$MNT_CHK/etc/init.d/box-performance" ] && [ ! -L "$MNT_CHK/etc/runlevels/default/box-performance" ] && [ ! -e "$MNT_CHK/etc/runlevels/default/box-performance" ]; then
     pass "OpenRC box-performance apenas em boot"
 else
     fail "Conflito OpenRC em box-performance"

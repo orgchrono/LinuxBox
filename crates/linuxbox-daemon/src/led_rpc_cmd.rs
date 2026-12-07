@@ -8,14 +8,14 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::common::{RuntimeConfig, atomic_write_file, is_rk322x_soc, read_trimmed};
+use crate::common::{RuntimeConfig, atomic_write_file, read_trimmed};
 use crate::led_config_core::{DriveState, LedConfig, PinKey, parse_chip_line};
 use crate::led_gpio::GpioClient;
 use crate::led_hw_cmd::{
     DEBUG_GPIO_FILE, collect_live_classification, hiz_and_close_all, probe_candidates,
     release_kernel_gpio_leds, restart_led_daemon_if, stop_led_daemon,
 };
-use crate::led_inspect_core::{is_rk322x_probe_blocked, parse_debug_gpio};
+use crate::led_inspect_core::parse_debug_gpio;
 use crate::led_state_core::state_group;
 
 pub fn run_test_cycle(cfg: &RuntimeConfig, led_cfg: &LedConfig, delay_sec: f64, group_filter: &str) -> i32 {
@@ -72,7 +72,6 @@ pub fn run_gpio_rpc(cfg: &RuntimeConfig, led_cfg: &LedConfig, version: &str) -> 
         .unwrap_or_else(|| "wake".into());
     release_kernel_gpio_leds();
     let mut gpio = GpioClient::new(led_cfg);
-    let rk322x = is_rk322x_soc(Some(&cfg.board_soc));
     println!("{}", json!({"ready": true, "version": version}));
     let _ = io::stdout().flush();
 
@@ -100,7 +99,7 @@ pub fn run_gpio_rpc(cfg: &RuntimeConfig, led_cfg: &LedConfig, version: &str) -> 
                 let all_free = req.get("all_free").and_then(Value::as_bool).unwrap_or(false);
                 json!({"ok": true, "probed": probe_candidates(cfg, led_cfg, &cls, all_free, &mut gpio)})
             }
-            "set" => handle_rpc_set(&req, led_cfg, &mut gpio, rk322x),
+            "set" => handle_rpc_set(&req, led_cfg, &mut gpio),
             "release_all" => {
                 hiz_and_close_all(&mut gpio);
                 json!({"ok": true})
@@ -126,7 +125,6 @@ fn handle_rpc_set(
     req: &serde_json::Map<String, Value>,
     led_cfg: &LedConfig,
     gpio: &mut GpioClient,
-    rk322x: bool,
 ) -> Value {
     let Some(raw_pins) = req.get("pins").and_then(Value::as_array) else {
         return json!({"ok": false, "error": "Field 'pins' is required"});
@@ -143,7 +141,7 @@ fn handle_rpc_set(
         let Some(key) = parse_chip_line(&format!("{chip}:{ln}"), &led_cfg.valid_chips, led_cfg.max_lines) else {
             return json!({"ok": false, "error": format!("Invalid chip:line '{chip}:{ln}'")});
         };
-        if (rk322x && is_rk322x_probe_blocked(&key)) || gpio.is_blocked(&key) {
+        if led_cfg.guardrails.is_probe_blocked(&key) || gpio.is_blocked(&key) {
             return json!({"ok": false, "error": format!("Protected/critical pin blocked: {}:{}", key.0, key.1)});
         }
         if targets.insert(key.clone()) {

@@ -17,8 +17,8 @@ pub const VALID_POWER_MODES: &[&str] = &[
     "breathe", "red_standby", "power_off", "off",
 ];
 pub const VALID_NET_MODES: &[&str] = &[
-    "activity", "activity_orange", "solid_green", "solid", "solid_lime", "solid_orange",
-    "solid_red_weak", "solid_red_strong", "solid_red", "net_green", "net_lime", "net_orange",
+    "activity", "activity_orange", "solid_green", "solid", "solid_lime", "solid_yellow", "solid_orange",
+    "solid_red_weak", "solid_red_strong", "solid_red", "net_green", "net_lime", "net_yellow", "net_orange",
     "net_red_weak", "net_red_strong", "net_off", "off",
 ];
 
@@ -114,6 +114,33 @@ fn parse_pct(val: &Value, label: &str) -> Result<i32, String> {
     Ok(i32::try_from(num).unwrap_or(100))
 }
 
+fn parse_semantics_patch(cfg: &LedConfig, sem_val: &Value, out: &mut ValidatedLedPatch) -> Result<(), String> {
+    let sem_obj = sem_val.as_object().ok_or("semantics must be a JSON object.")?;
+    for (rk, rv) in sem_obj {
+        if !SEMANTIC_ROLE_ORDER.contains(&rk.as_str()) {
+            return Err(format!("Unknown semantic role: {rk}"));
+        }
+        let tv = rv.as_str().unwrap_or("").trim().to_ascii_lowercase();
+        if tv.is_empty() {
+            return Err(format!("Empty target for {rk}"));
+        }
+        let (base, _) = parse_semantic_target(&tv);
+        if !cfg.states.is_empty() {
+            if !cfg.states.contains_key(base) {
+                return Err(format!("State '{base}' missing in [state.*] for {rk}"));
+            }
+            let grp = state_group(cfg, base);
+            if (rk.starts_with("net_") && !matches!(grp, "net" | "all"))
+                || (!rk.starts_with("net_") && !matches!(grp, "power" | "all"))
+            {
+                return Err(format!("State '{base}' ({grp}) incompatible with role {rk}"));
+            }
+        }
+        out.semantics.insert(rk.clone(), tv);
+    }
+    Ok(())
+}
+
 pub fn validate_leds_patch(cfg: &LedConfig, patch: &Value) -> Result<ValidatedLedPatch, String> {
     let obj = patch.as_object().ok_or_else(|| "Payload must be a JSON object.".to_string())?;
     let allowed: BTreeSet<&str> = [
@@ -165,7 +192,12 @@ pub fn validate_leds_patch(cfg: &LedConfig, patch: &Value) -> Result<ValidatedLe
         });
     }
     if let Some(v) = obj.get("effect").filter(|v| !v.is_null()) {
-        let ef = v.as_str().ok_or("effect must be string")?.trim().to_ascii_lowercase();
+        let raw_ef = v.as_str().ok_or("effect must be string")?.trim().to_ascii_lowercase();
+        let ef = match raw_ef.as_str() {
+            "mali" | "tricolor_wave" | "semaphor" => "semaphore".to_string(),
+            "natal" | "christmas" => "xmas".to_string(),
+            _ => raw_ef,
+        };
         if !VALID_EFFECTS.contains(&ef.as_str()) {
             return Err(format!("Unknown effect: {ef}"));
         }
@@ -179,29 +211,7 @@ pub fn validate_leds_patch(cfg: &LedConfig, patch: &Value) -> Result<ValidatedLe
         out.effect_speed = Some(es);
     }
     if let Some(v) = obj.get("semantics").filter(|v| !v.is_null()) {
-        let sem_obj = v.as_object().ok_or("semantics must be a JSON object.")?;
-        for (rk, rv) in sem_obj {
-            if !SEMANTIC_ROLE_ORDER.contains(&rk.as_str()) {
-                return Err(format!("Unknown semantic role: {rk}"));
-            }
-            let tv = rv.as_str().unwrap_or("").trim().to_ascii_lowercase();
-            if tv.is_empty() {
-                return Err(format!("Empty target for {rk}"));
-            }
-            let (base, _) = parse_semantic_target(&tv);
-            if !cfg.states.is_empty() {
-                if !cfg.states.contains_key(base) {
-                    return Err(format!("State '{base}' missing in [state.*] for {rk}"));
-                }
-                let grp = state_group(cfg, base);
-                if (rk.starts_with("net_") && !matches!(grp, "net" | "all"))
-                    || (!rk.starts_with("net_") && !matches!(grp, "power" | "all"))
-                {
-                    return Err(format!("State '{base}' ({grp}) incompatible with role {rk}"));
-                }
-            }
-            out.semantics.insert(rk.clone(), tv);
-        }
+        parse_semantics_patch(cfg, v, &mut out)?;
     }
     if let Some(v) = obj.get("power_state").filter(|v| !v.is_null()) {
         let ps = v.as_str().ok_or("power_state must be string")?.trim().to_ascii_lowercase();
@@ -345,8 +355,16 @@ mod tests {
         assert!(applied.contains("power_mode = red_weak"));
         assert!(applied.contains("standby_intensity_pct = 100"));
 
-        let mali_patch = validate_leds_patch(&cfg, &json!({"effect": "mali"})).unwrap();
-        let mali_ini = apply_patch_to_ini_str(raw, &mali_patch);
-        assert_eq!(parse_led_config_str(&mali_ini, "RK3229").effect, "mali");
+        let wave_patch = validate_leds_patch(&cfg, &json!({"effect": "mali"})).unwrap();
+        let wave_ini = apply_patch_to_ini_str(raw, &wave_patch);
+        assert_eq!(parse_led_config_str(&wave_ini, "RK3229").effect, "semaphore");
+
+        let flag_patch = validate_leds_patch(&cfg, &json!({"effect": "mali_flag"})).unwrap();
+        let flag_ini = apply_patch_to_ini_str(raw, &flag_patch);
+        assert_eq!(parse_led_config_str(&flag_ini, "RK3229").effect, "mali_flag");
+
+        let xmas_patch = validate_leds_patch(&cfg, &json!({"effect": "natal"})).unwrap();
+        let xmas_ini = apply_patch_to_ini_str(raw, &xmas_patch);
+        assert_eq!(parse_led_config_str(&xmas_ini, "RK3229").effect, "xmas");
     }
 }

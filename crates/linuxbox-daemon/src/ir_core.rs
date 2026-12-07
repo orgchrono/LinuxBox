@@ -99,7 +99,7 @@ pub const KEY_DEFS: &[(&str, u16)] = &[
 ];
 
 pub const PERF_HUD_DOUBLE_TAP_MS: u64 = 450;
-pub const MOUSE_CLICK_DEBOUNCE_MS: u64 = 95;
+pub const MOUSE_CLICK_DEBOUNCE_MS: u64 = 75;
 
 /// Filters sysfs input nodes so `/dev/uinput` virtual devices and USB HID peripherals are never reopened by `ir-daemon`.
 #[must_use]

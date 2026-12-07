@@ -56,7 +56,7 @@ try_launch() {
 }
 
 PREF="${LINUXBOX_BROWSER:-firefox-esr}"
-CANDIDATES="$PREF firefox-esr firefox chromium chromium-browser netsurf-gtk3 netsurf dillo"
+CANDIDATES="$PREF firefox-esr firefox chromium chromium-browser"
 TRIED=" "
 
 for b in $CANDIDATES; do
@@ -71,6 +71,6 @@ done
 
 log_browser "ERR: No browser worked to open '$URL'."
 if command -v xterm >/dev/null 2>&1; then
-    exec xterm -fa "DejaVu Sans Mono" -fs 10 -title "Browser Launch Error" -e sh -c "echo '=== Browser Launch Failed ==='; tail -n 30 '$LOG_FILE' 2>/dev/null; echo ''; echo 'Install with: sudo apk add firefox-esr netsurf'; read -p 'Press Enter to close...' _"
+    exec xterm -fa "DejaVu Sans Mono" -fs 10 -title "Browser Launch Error" -e sh -c "echo '=== Browser Launch Failed ==='; tail -n 30 '$LOG_FILE' 2>/dev/null; echo ''; echo 'Install with: sudo apk add firefox-esr'; read -p 'Press Enter to close...' _"
 fi
 exit 1

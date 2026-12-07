@@ -20,6 +20,10 @@ pub enum TestSuiteKind {
     Services,
     Leds,
     Linuxtv,
+    Dev,
+    Cast,
+    Adb,
+    Ssh,
 }
 
 impl TestSuiteKind {
@@ -32,6 +36,10 @@ impl TestSuiteKind {
             Self::Services => "services",
             Self::Leds => "leds",
             Self::Linuxtv => "linuxtv",
+            Self::Dev => "dev",
+            Self::Cast => "cast",
+            Self::Adb => "adb",
+            Self::Ssh => "ssh",
         }
     }
 }

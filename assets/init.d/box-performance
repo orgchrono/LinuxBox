@@ -36,6 +36,12 @@ start() {
 
     [ -x /usr/local/bin/expand-rootfs ] && /usr/local/bin/expand-rootfs >/dev/null 2>&1 || true
     [ -x /usr/local/bin/hdmi-init ] && /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
+    if [ -x /usr/local/bin/linuxbox-splash ] && [ ! -f /etc/linuxbox/no-splash ]; then
+        BOOT_MODE="${LINUXBOX_DEFAULT_MODE:-linuxtv}"
+        [ -r /etc/linuxbox/default-mode ] && BOOT_MODE=$(tr -d ' \t\r\n' < /etc/linuxbox/default-mode)
+        mkdir -p /run && touch /run/linuxbox-loading 2>/dev/null || true
+        /usr/local/bin/linuxbox-splash "$BOOT_MODE" >/dev/null 2>&1 &
+    fi
 
     LINUXBOX_HOST="${LINUXBOX_HOSTNAME:-box}"
     hostname "$LINUXBOX_HOST" 2>/dev/null || true

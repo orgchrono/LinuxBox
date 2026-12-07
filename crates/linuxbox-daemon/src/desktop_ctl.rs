@@ -35,13 +35,6 @@ fn current_euid() -> u32 {
 
 fn execute_desktop_action(act: &DesktopAction) -> i32 {
     match act {
-        DesktopAction::OpenUrl(url) => {
-            if spawn_detached("/usr/local/bin/open-url", &[url]) || spawn_detached("xdg-open", &[url]) {
-                return 0;
-            }
-            eprintln!("Failed to open URL: {url}");
-            1
-        }
         DesktopAction::Exec { prog, args, fm_runtime_dir } => {
             let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
             if *fm_runtime_dir {
@@ -119,7 +112,7 @@ pub fn run(cfg: &RuntimeConfig, args: &[String]) -> i32 {
         return execute_desktop_action(&act);
     }
     eprintln!(
-        "Usage: linuxbox-daemon desktop-ctl [--print-state|--dump-menu|--toggle-perf-hud|--perf-hud-mode|--open-launcher|--open-monitor|--open-editor|--open-music|--open-pdf|--open-images|--open-screenshot|--open-disk-usage|--open-conky|--open-network|--open-audio|--open-bluetooth|--open-display|--open-appearance|--open-terminal|--open-files|--open-htop|--open-loader|--open-leds|--open-cast|--open-hub|--open-settings [--tab <name>]]"
+        "Usage: linuxbox-daemon desktop-ctl [--print-state|--dump-menu|--toggle-perf-hud|--perf-hud-mode|--open-launcher|--open-monitor|--open-editor|--open-music|--open-pdf|--open-images|--open-screenshot|--open-disk-usage|--open-conky|--open-network|--open-audio|--open-bluetooth|--open-display|--open-appearance|--open-terminal|--open-files|--open-htop|--open-loader|--open-leds|--open-cast|--open-qr|--open-dev|--open-hub|--open-settings [--tab <name>]]"
     );
     1
 }

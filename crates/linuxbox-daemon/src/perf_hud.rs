@@ -289,7 +289,7 @@ pub fn spawn_perf_hud_worker(stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
                     notify_hud_overlay();
                     was_enabled = false;
                 }
-                thread::sleep(Duration::from_millis(400));
+                thread::sleep(Duration::from_millis(120));
             }
         }
     })

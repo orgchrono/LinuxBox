@@ -1,26 +1,11 @@
-//! Pure FCIS kernel pinctrl/debugfs parsers, `RK322x` bus safety pruning, and electrical signature scoring.
+//! Pure FCIS kernel pinctrl/debugfs parsers, schema-driven bus pruning, and electrical signature scoring.
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use crate::led_config_core::PinKey;
-
-pub const KNOWN_RK322X_LED_PINS: &[(&str, u32)] = &[
-    ("gpiochip3", 21),
-    ("gpiochip0", 1),
-    ("gpiochip2", 8),
-    ("gpiochip2", 14),
-    ("gpiochip1", 7),
-    ("gpiochip0", 0),
-    ("gpiochip0", 7),
-    ("gpiochip0", 8),
-    ("gpiochip0", 17),
-    ("gpiochip0", 25),
-    ("gpiochip1", 2),
-    ("gpiochip2", 9),
-];
+use crate::led_config_core::{PinKey, SocGuardrails};
 
 #[derive(Debug, Clone, Default)]
 pub struct PinmuxEntry {
@@ -35,42 +20,13 @@ pub struct DebugGpioEntry {
     pub level: String,
 }
 
-pub fn rk_pin_name(chip: &str, line: u32) -> String {
+pub fn format_pin_label(chip: &str, line: u32) -> String {
     let trimmed = chip.trim().trim_start_matches("/dev/").strip_prefix("gpiochip");
     if let Some(Ok(bank)) = trimmed.map(str::parse::<u32>) {
         let port = ["A", "B", "C", "D"][((line / 8) & 0x3) as usize];
         return format!("GPIO{bank}_{port}{}", line % 8);
     }
     format!("{chip}:{line}")
-}
-
-pub fn rk322x_critical_bus_reasons() -> BTreeMap<PinKey, String> {
-    let mut map = BTreeMap::new();
-    for line in 16..=21u32 {
-        let k = ("gpiochip1".to_string(), line);
-        let r = rk_pin_name(&k.0, line);
-        map.insert(k, format!("sdmmc ({r})"));
-    }
-    map.insert(("gpiochip1".into(), 22), "emmc_cmd (GPIO1_C6)".into());
-    map.insert(("gpiochip1".into(), 23), "emmc_pwr_or_strobe (GPIO1_C7)".into());
-    for line in 24..=31u32 {
-        let k = ("gpiochip1".to_string(), line);
-        let r = rk_pin_name(&k.0, line);
-        map.insert(k, format!("emmc_bus8 D{} ({r})", line - 24));
-    }
-    map.insert(("gpiochip2".into(), 7), "emmc_clk (GPIO2_A7)".into());
-    map.insert(("gpiochip1".into(), 10), "uart2_tx (GPIO1_B2)".into());
-    map.insert(("gpiochip1".into(), 11), "uart2_rx/ir (GPIO1_B3)".into());
-    for line in 0..=6u32 {
-        let k = ("gpiochip2".to_string(), line);
-        let r = rk_pin_name(&k.0, line);
-        map.insert(k, format!("emmc/nand adjacent input-only 8mA pad ({r})"));
-    }
-    map
-}
-
-pub fn is_rk322x_probe_blocked(key: &PinKey) -> bool {
-    key.0 == "gpiochip2" && key.1 <= 6
 }
 
 fn parse_pin_chip_line(raw_line: &str) -> Option<(PinKey, &str)> {
@@ -87,9 +43,7 @@ fn parse_pin_chip_line(raw_line: &str) -> Option<(PinKey, &str)> {
 pub fn parse_pinmux_pins(text: &str) -> BTreeMap<PinKey, PinmuxEntry> {
     let mut out = BTreeMap::new();
     for raw in text.lines() {
-        let Some((key, rest)) = parse_pin_chip_line(raw) else {
-            continue;
-        };
+        let Some((key, rest)) = parse_pin_chip_line(raw) else { continue };
         let (head, function) = if let Some((h, f_tail)) = rest.split_once(" function ") {
             let fn_name = f_tail.split(" group ").next().map(str::trim).filter(|s| !s.is_empty()).map(ToOwned::to_owned);
             (h.trim(), fn_name)
@@ -153,25 +107,20 @@ pub fn parse_debug_gpio(text: &str) -> BTreeMap<PinKey, DebugGpioEntry> {
 
 pub fn classify_pins(
     protected: &BTreeSet<PinKey>,
+    guardrails: &SocGuardrails,
     chip_ranges: &[(String, u32)],
     pinmux: &BTreeMap<PinKey, PinmuxEntry>,
     debug_gpio: &BTreeMap<PinKey, DebugGpioEntry>,
     pinconf: &BTreeMap<PinKey, String>,
     ioctl_busy: &BTreeMap<PinKey, String>,
-    is_rk322x: bool,
 ) -> Value {
-    let critical = if is_rk322x { rk322x_critical_bus_reasons() } else { BTreeMap::new() };
-    let known_idx = |key: &PinKey| -> Option<usize> {
-        if !is_rk322x { return None; }
-        KNOWN_RK322X_LED_PINS.iter().position(|&(c, l)| c == key.0 && l == key.1)
-    };
     let (mut prot_v, mut bus_v, mut mux_v, mut gpio_v, mut free_v) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut known_with_ord: Vec<(usize, Value)> = Vec::new();
 
     for (chip, line_cnt) in chip_ranges {
         for line in 0..*line_cnt {
             let key = (chip.clone(), line);
-            let rk = rk_pin_name(chip, line);
+            let rk = format_pin_label(chip, line);
             let pm = pinmux.get(&key);
             let dg = debug_gpio.get(&key);
             let pc = pinconf.get(&key).map_or("", String::as_str);
@@ -185,7 +134,11 @@ pub fn classify_pins(
                 mux_v.push(json!({"chip": chip, "line": line, "rk": rk, "mux_owner": m_own, "function": pm.and_then(|m| m.function.as_deref()).unwrap_or("")}));
                 continue;
             }
-            if let Some(reason) = critical.get(&key) {
+            if let Some(reason) = guardrails
+                .critical_bus_reasons
+                .get(&key)
+                .or_else(|| guardrails.probe_blocked.get(&key))
+            {
                 bus_v.push(json!({"chip": chip, "line": line, "rk": rk, "reason": reason, "mux_owner": ""}));
                 continue;
             }
@@ -213,7 +166,7 @@ pub fn classify_pins(
                 "current_dir": dg.map_or(Value::Null, |d| json!(d.direction)),
                 "current_level": dg.map_or(Value::Null, |d| json!(d.level)),
             });
-            if let Some(ord) = known_idx(&key) {
+            if let Some(ord) = guardrails.known_led_candidates.iter().position(|k| k == &key) {
                 known_with_ord.push((ord, item));
             } else {
                 free_v.push(item);
@@ -297,7 +250,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_kernel_tables_blocks_emmc_adjacent_pads_and_scores_signatures() {
+    fn parses_kernel_tables_blocks_schema_pads_and_scores_signatures() {
         let pinmux = parse_pinmux_pins("pin 32 (gpio1-0): (MUX UNCLAIMED) (GPIO UNCLAIMED)\npin 40 (gpio1-8): i2s@100b0000 (GPIO UNCLAIMED) function i2s group i2s_bus\n");
         assert!(pinmux[&("gpiochip1".into(), 0)].mux_owner.is_none());
         assert_eq!(pinmux[&("gpiochip1".into(), 8)].mux_owner.as_deref(), Some("i2s@100b0000"));
@@ -309,10 +262,12 @@ mod tests {
 
         let mut prot = BTreeSet::new();
         prot.insert(("gpiochip1".into(), 3));
+        let mut gr = SocGuardrails::default();
+        gr.probe_blocked.insert(("gpiochip2".into(), 0), "input-only pad".into());
         let ranges: Vec<(String, u32)> = (0..4).map(|i| (format!("gpiochip{i}"), 32)).collect();
-        let cls = classify_pins(&prot, &ranges, &pinmux, &dbg, &BTreeMap::new(), &BTreeMap::new(), true);
+        let cls = classify_pins(&prot, &gr, &ranges, &pinmux, &dbg, &BTreeMap::new(), &BTreeMap::new());
         let free = cls["free_unclaimed"].as_array().unwrap();
-        assert!(!free.iter().any(|x| x["chip"] == "gpiochip2" && x["line"].as_u64().unwrap() <= 6));
+        assert!(!free.iter().any(|x| x["chip"] == "gpiochip2" && x["line"].as_u64() == Some(0)));
         assert!(cls["bus_reserved"].as_array().unwrap().iter().any(|x| x["chip"] == "gpiochip2" && x["line"] == 0));
         let sig = classify_electrical_signature(Some(1), Some(1), "bias disabled", true);
         assert_eq!(sig["electrical_score"], 3);

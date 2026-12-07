@@ -13,6 +13,7 @@ use crate::common::{
 };
 use crate::led_config_core::{LedConfig, parse_led_config_str};
 use crate::led_effects_core::{effective_effect, evaluate_net_health};
+use crate::led_patterns_core::is_animated_effect;
 use crate::led_gpio::GpioClient;
 use crate::led_pwm::PwmEngine;
 use crate::led_net::{
@@ -36,7 +37,13 @@ const BOOTING_FAILSAFE_SEC: f64 = 40.0;
 pub fn load_led_config(conf_path: &str, soc_override: Option<&str>) -> LedConfig {
     let eff_soc = detect_board_soc(soc_override);
     let raw = fs::read_to_string(conf_path).unwrap_or_default();
-    parse_led_config_str(&raw, &eff_soc)
+    let mut cfg = parse_led_config_str(&raw, &eff_soc);
+    if cfg.guardrails.is_empty()
+        && let Ok(consts_raw) = fs::read_to_string("/etc/linuxbox/constants.json")
+    {
+        crate::led_preset_core::apply_constants_json_guardrails(&consts_raw, &eff_soc, &mut cfg);
+    }
+    cfg
 }
 
 pub fn run(cfg: &RuntimeConfig) -> i32 {
@@ -168,7 +175,7 @@ fn apply_led_step(
     let loading_pulse = (cur_mode == "booting"
         || (matches!(cur_mode, "wake" | "online") && activity == "boot"))
         && !thermal_warn;
-    let animated = (loading_pulse || (eff != "solid" && matches!(cur_mode, "wake" | "online"))) && !thermal_warn;
+    let animated = (loading_pulse || (is_animated_effect(&eff) && matches!(cur_mode, "wake" | "online"))) && !thermal_warn;
     let ir_pulse = if !loading_pulse && !thermal_warn && matches!(cur_mode, "wake" | "online")
         && fresh_mtime(Path::new(IR_PULSE_FILE), Duration::from_millis(140)).is_some()
     { IrPulse::Active } else { IrPulse::Off };
@@ -314,6 +321,10 @@ effect_speed = normal
 [protected]
 pins = gpiochip1:3,gpiochip2:11
 
+[soc_guardrails]
+critical_bus_pins = gpiochip1:22|emmc_cmd (GPIO1_C6)
+probe_blocked_pins = gpiochip2:0|emmc pad
+
 [led.power_ok]
 chip = gpiochip3
 line = 21
@@ -348,34 +359,17 @@ pins = gpiochip2:8=high,gpiochip2:14=low
         assert!(gpio_rk.is_blocked(&("gpiochip1".into(), 22)));
         assert!(!gpio_rk.set_state("gpiochip1", 22, DriveState::High));
 
-        assert_eq!(
-            compute_effective_drive(DriveState::High, Some(40), 50),
-            (DriveState::High, Some(10))
-        );
-        assert_eq!(
-            compute_effective_drive(DriveState::High, Some(60), 80),
-            (DriveState::High, Some(38))
-        );
-
+        assert_eq!(compute_effective_drive(DriveState::High, Some(40), 50), (DriveState::High, Some(10)));
+        assert_eq!(compute_effective_drive(DriveState::High, Some(60), 80), (DriveState::High, Some(38)));
         let health = NetHealth {
-            status: "ok".into(),
-            transport: "wired".into(),
-            active_iface: "eth0".into(),
-            carrier: true,
-            has_ipv4: true,
-            active_bytes: 0,
+            status: "ok".into(), transport: "wired".into(), active_iface: "eth0".into(),
+            carrier: true, has_ipv4: true, active_bytes: 0,
         };
         let targets = build_snapshot_targets(
             &cfg_rk, "wake", true, &health, SnapshotFlags::default(), "", None,
         );
-        assert_eq!(
-            targets.get(&("gpiochip3".into(), 21)).copied(),
-            Some((DriveState::High, Some(10)))
-        );
-        assert_eq!(
-            targets.get(&("gpiochip2".into(), 8)).copied(),
-            Some((DriveState::High, Some(25)))
-        );
+        assert_eq!(targets.get(&("gpiochip3".into(), 21)).copied(), Some((DriveState::High, Some(10))));
+        assert_eq!(targets.get(&("gpiochip2".into(), 8)).copied(), Some((DriveState::High, Some(25))));
     }
 
     #[test]

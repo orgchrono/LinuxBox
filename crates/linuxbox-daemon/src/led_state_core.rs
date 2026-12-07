@@ -142,6 +142,7 @@ pub fn resolve_net_state(
             );
         }
         "solid_lime" => return find_state_in(cfg, &groups, &["net_lime", "net_green"]),
+        "solid_yellow" => return find_state_in(cfg, &groups, &["net_yellow", "net_orange", "net_green"]),
         "solid_orange" => return find_state_in(cfg, &groups, &["net_orange"]),
         "solid_red_weak" => return find_state_in(cfg, &groups, &["net_red_weak", "net_red_strong"]),
         "solid_red_strong" | "solid_red" => return find_state_in(cfg, &groups, &["net_red_strong", "net_red"]),

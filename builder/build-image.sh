@@ -320,7 +320,7 @@ is_tv_pkg() {
 
 is_pc_pkg() {
     case "$1" in
-        xorg*|xf86-*|e16|tint2|pcmanfm|feh|firefox*|netsurf|gtk+*|mousepad|galculator|arandr|lxappearance|blueman|networkmanager-applet|nm-connection-editor|xterm|lxterminal|gvfs*|adwaita*|volumeicon|pavucontrol|pulseaudio*) return 0 ;;
+        xorg*|xf86-*|e16|tint2|pcmanfm|feh|firefox*|gtk+*|mousepad|galculator|arandr|lxappearance|blueman|networkmanager-applet|nm-connection-editor|xterm|lxterminal|gvfs*|adwaita*|volumeicon|pavucontrol|pulseaudio*|conky|rofi) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -467,7 +467,7 @@ inject_ssot_stage() {
     mkdir -p "$TARGET_ROOT/etc/sudoers.d"
     rm -f "$TARGET_ROOT/etc/sudoers.d/$LINUXBOX_USER"
     cat << EOF_BUILD_SUDO > "$TARGET_ROOT/etc/sudoers.d/linuxbox-appliance"
-Cmnd_Alias LINUXBOX_APPLIANCE = /usr/local/bin/mode-switch, /usr/local/bin/mode-switch *, /usr/local/bin/hdmi-init, /usr/local/bin/led-ctl, /usr/local/bin/led-ctl *, /usr/local/bin/linuxbox-daemon led-ctl *, /usr/local/bin/linuxbox-daemon hw-probe *, /usr/local/bin/linuxbox-daemon ir-daemon *, /usr/local/bin/linuxbox-daemon perf-hud *, /usr/local/bin/linuxbox-daemon display-ctl *, /usr/local/bin/linuxbox-daemon wifi-ctl *, /usr/local/bin/linuxbox-daemon session-ctl *, /usr/local/bin/linuxbox-daemon auth-ctl --status, /usr/local/bin/appliance-ctl *, /sbin/reboot, /sbin/reboot loader, /sbin/poweroff
+Cmnd_Alias LINUXBOX_APPLIANCE = /usr/local/bin/mode-switch, /usr/local/bin/mode-switch *, /usr/local/bin/hdmi-init, /usr/local/bin/led-ctl, /usr/local/bin/led-ctl *, /usr/local/bin/linuxbox-daemon led-ctl *, /usr/local/bin/linuxbox-daemon hw-probe *, /usr/local/bin/linuxbox-daemon ir-daemon *, /usr/local/bin/linuxbox-daemon perf-hud *, /usr/local/bin/linuxbox-daemon display-ctl *, /usr/local/bin/linuxbox-daemon wifi-ctl *, /usr/local/bin/linuxbox-daemon cast-ctl *, /usr/local/bin/linuxbox-daemon settings-ctl *, /usr/local/bin/linuxbox-daemon session-ctl *, /usr/local/bin/linuxbox-daemon auth-ctl --status, /usr/local/bin/appliance-ctl *, /sbin/reboot, /sbin/reboot loader, /sbin/poweroff
 $LINUXBOX_USER ALL=(root) NOPASSWD: LINUXBOX_APPLIANCE
 EOF_BUILD_SUDO
     printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$TARGET_ROOT/etc/sudoers.d/linuxbox-admin"
@@ -617,7 +617,8 @@ EOF_WALL
         "$SCRIPT_DIR/../assets/c/linuxbox-wvcheck.c:/usr/local/bin/linuxbox-wvcheck" \
         "$SCRIPT_DIR/../assets/c/linuxbox-kodi-db.c:/usr/local/bin/linuxbox-kodi-db" \
         "$SCRIPT_DIR/../assets/c/linuxbox-cursor.c:/usr/local/bin/linuxbox-cursor" \
-        "$SCRIPT_DIR/../assets/c/linuxbox-perf-hud.c:/usr/local/bin/linuxbox-perf-hud"; do
+        "$SCRIPT_DIR/../assets/c/linuxbox-perf-hud.c:/usr/local/bin/linuxbox-perf-hud" \
+        "$SCRIPT_DIR/../assets/c/linuxbox-control.c:/usr/local/bin/linuxbox-control"; do
         local C_SRC="${_c_pair%%:*}"
         local C_REL="${_c_pair#*:}"
         local C_BIN="$TARGET_ROOT$C_REL"
@@ -625,7 +626,7 @@ EOF_WALL
         local C_LIBS=""
         [ -f "$C_SRC" ] || continue
         case "$C_SRC" in
-            *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c) C_STATIC=""; C_LIBS="-ldl" ;;
+            *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c|*linuxbox-control.c) C_STATIC=""; C_LIBS="-ldl" ;;
         esac
         mkdir -p "$(dirname "$C_BIN")"
         local C_FLAGS="-std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread"

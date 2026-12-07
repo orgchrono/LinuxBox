@@ -1,0 +1,8 @@
+"Phone QR & Mirroring"
+"Phone Control QR Window" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-qr"
+"Open Mirror & Cast Panel" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-cast"
+"Share Box Screen (VNC Start)" NULL exec "sudo -n /usr/local/bin/linuxbox-daemon cast-ctl vnc-start"
+"Stop Box VNC Share" NULL exec "sudo -n /usr/local/bin/linuxbox-daemon cast-ctl vnc-stop"
+"Start AirPlay Receiver" NULL exec "sudo -n /usr/local/bin/linuxbox-daemon cast-ctl airplay-start"
+"Stop AirPlay Receiver" NULL exec "sudo -n /usr/local/bin/linuxbox-daemon cast-ctl airplay-stop"
+"Stop Phone Mirror (scrcpy)" NULL exec "sudo -n /usr/local/bin/linuxbox-daemon cast-ctl scrcpy-stop"

@@ -3,16 +3,15 @@
 
 use std::fs;
 use std::io::Read;
-use std::path::Path;
 
 use serde_json::{Value, json};
 
 use crate::common::{RuntimeConfig, atomic_write_file, parse_env_file};
 use crate::web_settings::{run_cmd, runtime_env_path};
 use crate::wifi_core::{
-    WifiDeviceState, WifiStatus, build_wifi_hint, parse_nmcli_devices, parse_nmcli_saved_wifi,
-    parse_nmcli_wifi_list, render_nmconnection_keyfile, slugify_connection_id,
-    validate_wifi_credentials,
+    WifiDeviceState, WifiStatus, build_wifi_hint, classify_nmcli_wifi_error,
+    matching_wifi_profiles, parse_nmcli_devices, parse_nmcli_saved_wifi, parse_nmcli_wifi_list,
+    render_nmconnection_keyfile, slugify_connection_id, validate_wifi_credentials,
 };
 
 const NM_SYSTEM_CONNS_DIR: &str = "/etc/NetworkManager/system-connections";
@@ -129,21 +128,23 @@ pub fn collect_wifi_status(cfg: &RuntimeConfig, rescan: bool) -> Value {
 pub fn connect_wifi(cfg: &RuntimeConfig, ssid: &str, password: &str, open: bool) -> Result<Value, String> {
     let clean_ssid = ssid.trim();
     validate_wifi_credentials(clean_ssid, password, open)?;
+    let _ = run_cmd(&["nmcli", "radio", "wifi", "on"], None);
     let conn_id = slugify_connection_id(clean_ssid);
+    let (_, out_con, _) = run_cmd(&["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], None);
+    for stale in matching_wifi_profiles(&out_con, clean_ssid, &conn_id) {
+        let _ = run_cmd(&["nmcli", "connection", "delete", "id", &stale], None);
+    }
     let keyfile_path = format!("{NM_SYSTEM_CONNS_DIR}/{conn_id}.nmconnection");
-    let existed = Path::new(&keyfile_path).exists();
     let payload = render_nmconnection_keyfile(&conn_id, clean_ssid, password, open);
     atomic_write_file(&keyfile_path, payload.as_bytes(), 0o600)
         .map_err(|e| format!("Failed writing NetworkManager profile: {e}"))?;
     let _ = run_cmd(&["nmcli", "connection", "reload"], None);
-    let (rc, out, err) = run_cmd(&["nmcli", "--wait", "20", "connection", "up", "id", &conn_id], None);
+    let (rc, out, err) = run_cmd(&["nmcli", "--wait", "25", "connection", "up", "id", &conn_id], None);
     if rc != 0 {
-        if !existed {
-            let _ = fs::remove_file(&keyfile_path);
-            let _ = run_cmd(&["nmcli", "connection", "reload"], None);
-        }
-        let msg = err.trim();
-        return Err(if msg.is_empty() { out.trim().to_string() } else { msg.to_string() });
+        let _ = run_cmd(&["nmcli", "connection", "delete", "id", &conn_id], None);
+        let _ = fs::remove_file(&keyfile_path);
+        let _ = run_cmd(&["nmcli", "connection", "reload"], None);
+        return Err(classify_nmcli_wifi_error(&out, &err));
     }
     Ok(collect_wifi_status(cfg, false))
 }

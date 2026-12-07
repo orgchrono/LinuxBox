@@ -82,6 +82,7 @@ fn render_static_assets(ctx: &AppContext, assets: &Path, rootfs: &Path) -> Resul
         copy_file_ensure_dir(&desk.join("profile"), &home.join(".profile"))?;
         copy_file_ensure_dir(&desk.join("tint2rc"), &home.join(".config/tint2/tint2rc"))?;
         copy_file_ensure_dir(&desk.join("e16-file.menu"), &home.join(".e16/menus/file.menu"))?;
+        copy_dir_flat_files(&desk.join("e16-menus"), &home.join(".e16/menus"))?;
         copy_file_ensure_dir(&desk.join("mpv.conf"), &home.join(".config/mpv/mpv.conf"))?;
         copy_file_ensure_dir(&desk.join("volumeicon.conf"), &home.join(".config/volumeicon/volumeicon"))?;
         copy_file_ensure_dir(&desk.join("netsurf-choices"), &home.join(".config/netsurf/Choices"))?;

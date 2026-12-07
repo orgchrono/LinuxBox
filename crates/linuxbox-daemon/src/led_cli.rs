@@ -32,7 +32,12 @@ fn extract_preset_from_ini(raw_ini: &str) -> String {
 
 fn load_led_cfg_and_preset(cfg: &RuntimeConfig) -> (String, LedConfig, String) {
     let raw_ini = fs::read_to_string(CONF_FILE).unwrap_or_default();
-    let led_cfg = parse_led_config_str(&raw_ini, &cfg.board_soc);
+    let mut led_cfg = parse_led_config_str(&raw_ini, &cfg.board_soc);
+    if led_cfg.guardrails.is_empty()
+        && let Ok(consts_raw) = fs::read_to_string("/etc/linuxbox/constants.json")
+    {
+        crate::led_preset_core::apply_constants_json_guardrails(&consts_raw, &cfg.board_soc, &mut led_cfg);
+    }
     let preset = extract_preset_from_ini(&raw_ini);
     (raw_ini, led_cfg, preset)
 }

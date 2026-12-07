@@ -3,8 +3,10 @@
 use serde_json::{Map, Value};
 
 use crate::common::{RuntimeConfig, atomic_write_file, kodi_jsonrpc};
+use crate::ir_mouse_cfg_core::{ir_mouse_settings_json, normalize_sensitivity};
 use crate::web_settings::{
-    XORG_KBD_CONF_PATH, build_settings_status, run_cmd, update_runtime_env_file,
+    XORG_KBD_CONF_PATH, build_settings_status, load_ir_mouse_settings, run_cmd,
+    update_runtime_env_file,
 };
 use crate::web_settings_core::{
     ALLOWED_LOCALES, ALLOWED_TIMEZONES, find_keymap, render_xorg_keyboard_conf,
@@ -103,12 +105,32 @@ fn apply_locale(cfg: &RuntimeConfig, lc: &Map<String, Value>) -> Result<(), Stri
     Ok(())
 }
 
+fn apply_mouse(cfg: &RuntimeConfig, m: &Map<String, Value>) -> Result<(), String> {
+    let mut cur = load_ir_mouse_settings(cfg);
+    if let Some(sens) = m.get("sensitivity").and_then(Value::as_str) {
+        cur.sensitivity = normalize_sensitivity(sens).to_string();
+    }
+    if let Some(hold) = m.get("ok_hold_right_click").and_then(Value::as_bool) {
+        cur.ok_hold_right_click = hold;
+    }
+    let body = serde_json::to_string_pretty(&ir_mouse_settings_json(&cur))
+        .map_err(|e| format!("Failed encoding mouse settings: {e}"))?
+        + "\n";
+    atomic_write_file(&cfg.ir_mouse_path, body.as_bytes(), 0o644)
+        .map_err(|e| format!("Failed writing {}: {e}", cfg.ir_mouse_path))?;
+    let _ = run_cmd(&["pkill", "-HUP", "-f", "linuxbox-daemon ir-daemon"], None);
+    Ok(())
+}
+
 pub fn apply_settings_patch(cfg: &RuntimeConfig, patch: &Map<String, Value>) -> Result<Value, String> {
     if let Some(lc) = patch.get("locale").and_then(Value::as_object) {
         apply_locale(cfg, lc)?;
     }
     if let Some(dp) = patch.get("display").and_then(Value::as_object) {
         crate::display_ctl::apply_display_patch(cfg, dp)?;
+    }
+    if let Some(mp) = patch.get("mouse").and_then(Value::as_object) {
+        apply_mouse(cfg, mp)?;
     }
     Ok(build_settings_status(cfg))
 }

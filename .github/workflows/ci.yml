@@ -58,7 +58,7 @@ jobs:
           cargo run -p linuxbox-cli -- --config linuxbox.example.toml build-daemon --arch armv7
           for csrc in assets/c/*.c; do
             case "$csrc" in
-              *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c) libs="-ldl" ;;
+              *linuxbox-wvcheck.c|*linuxbox-kodi-db.c|*linuxbox-cursor.c|*linuxbox-perf-hud.c|*linuxbox-control.c) libs="-ldl" ;;
               *) libs="" ;;
             esac
             gcc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pthread -Iassets/c "$csrc" -o "/tmp/$(basename "$csrc" .c).out" $libs

@@ -191,16 +191,26 @@ impl IrState {
                 let _ = crate::perf_hud::toggle_perf_hud();
                 return "pcbox:perf_hud".to_string();
             }
-            "settings" | "app_menu" => {
+            "settings" => {
                 spawn_as_user(
                     &self.cfg.user,
                     "/usr/local/bin/linuxbox-daemon",
                     &["desktop-ctl", "--open-settings"],
                 );
             }
+            "app_menu" => {
+                spawn_as_user(
+                    &self.cfg.user,
+                    "/usr/local/bin/linuxbox-daemon",
+                    &["desktop-ctl", "--open-launcher"],
+                );
+            }
             "web_hub" => {
-                let url = format!("http://{}:{}/", self.cfg.kodi_rpc_host, self.cfg.web_hub_port);
-                spawn_as_user(&self.cfg.user, &self.cfg.open_url_bin, &[&url]);
+                spawn_as_user(
+                    &self.cfg.user,
+                    "/usr/local/bin/linuxbox-daemon",
+                    &["desktop-ctl", "--open-qr"],
+                );
             }
             "browser" => {
                 spawn_as_user(&self.cfg.user, &self.cfg.open_url_bin, &["https://duckduckgo.com"]);

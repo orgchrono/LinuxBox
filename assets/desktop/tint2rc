@@ -13,6 +13,12 @@ border_sides = TBLR
 background_color = #162238 92
 border_color = #34d399 75
 
+rounded = 5
+border_width = 1
+border_sides = TBLR
+background_color = #0f172a 86
+border_color = #334155 70
+
 # Panel
 panel_items = PPPPPPTSC
 panel_size = 100% 38
@@ -36,12 +42,13 @@ button_padding = 10 2
 button_background_id = 2
 
 button = new
-button_text = Browser
-button_lclick_command = /usr/local/bin/open-url https://duckduckgo.com
+button_text = Control
+button_lclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --open-qr
+button_rclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --toggle-perf-hud
 button_font = DejaVu Sans Bold 9
-button_font_color = #f8fafc 100
+button_font_color = #34d399 100
 button_padding = 8 2
-button_background_id = 0
+button_background_id = 2
 
 button = new
 button_text = Files
@@ -60,13 +67,12 @@ button_padding = 8 2
 button_background_id = 0
 
 button = new
-button_text = HUD
-button_lclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --toggle-perf-hud
-button_rclick_command = /usr/local/bin/linuxbox-daemon desktop-ctl --perf-hud-mode
-button_font = DejaVu Sans Bold 9
-button_font_color = #34d399 100
+button_text = Browser
+button_lclick_command = /usr/local/bin/open-url https://duckduckgo.com
+button_font = DejaVu Sans 9
+button_font_color = #f8fafc 100
 button_padding = 8 2
-button_background_id = 2
+button_background_id = 0
 
 button = new
 button_text = LinuxTV
@@ -78,14 +84,18 @@ button_background_id = 2
 
 # Taskbar
 taskbar_mode = single_desktop
-taskbar_padding = 4 2 4
+taskbar_padding = 4 3 6
 taskbar_background_id = 0
-taskbar_active_background_id = 2
+taskbar_active_background_id = 0
+taskbar_distribute_size = 0
 taskbar_name = 0
+task_background_id = 3
+task_active_background_id = 2
 task_text = 1
 task_icon = 1
-task_centered = 1
-task_maximum_size = 190 32
+task_centered = 0
+task_padding = 8 4 6
+task_maximum_size = 155 30
 task_font = DejaVu Sans 9
 task_font_color = #cbd5e1 100
 task_active_font_color = #38bdf8 100

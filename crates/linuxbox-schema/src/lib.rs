@@ -29,8 +29,8 @@ pub use config::{
 };
 pub use defaults::{
     DEFAULTS, DefaultsSpec, DefaultsValuesSpec, HardwareDefaultsSpec, IrDefaultsSpec,
-    LedsDefaultsSpec, NetworkDefaultsSpec, PathsDefaultsSpec, SocProfileSpec,
-    StreamingPlatformSpec,
+    LedEffectKind, LedEffectSpec, LedsDefaultsSpec, NetworkDefaultsSpec, PathsDefaultsSpec,
+    SocPinRef, SocPinSpec, SocProfileSpec, StreamingPlatformSpec,
 };
 pub use edition::{EditionDefaultMode, EditionSpec};
 pub use profile::{HubLink, OpenRcSpec, PackageList, ProfileSpec};

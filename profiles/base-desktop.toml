@@ -41,7 +41,6 @@ alpine_required = [
 ]
 alpine_optional = [
   "firefox-esr",
-  "netsurf",
   "xf86-video-modesetting",
   "xf86-input-evdev",
   "mousepad",
@@ -151,7 +150,6 @@ debian_required = [
 ]
 debian_optional = [
   "firefox-esr",
-  "netsurf-gtk",
   "mousepad",
   "galculator",
   "alsa-utils",

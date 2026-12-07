@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Phone & Cast
+Name[pt_BR]=Espelhar & Celular
+Name[es]=Espejo y Móvil
+Comment=Phone QR control, box desktop screen share (VNC), and mobile scrcpy mirror
+Comment[pt_BR]=QR para celular, espelhar tela da Box (VNC) e espelhar celular (scrcpy)
+Comment[es]=QR móvil, compartir pantalla (VNC) y espejo de móvil (scrcpy)
+Exec=/usr/local/bin/linuxbox-daemon desktop-ctl --open-cast
+Icon=/usr/share/pixmaps/linuxbox_cast.svg
+Terminal=false
+Categories=Network;RemoteAccess;

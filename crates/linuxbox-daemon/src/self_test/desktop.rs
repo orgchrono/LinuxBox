@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use super::desktop_core::{
     extract_exec_binary, extract_menu_catalog_commands, parse_desktop_entry,
-    parse_e16_menu_execs, validate_desktop_filename_set,
+    parse_e16_menu_execs, parse_e16_menu_submenus, validate_desktop_filename_set,
 };
 use super::helpers::{
     CheckResult, SelfTestSpec, cmd_basename, get_ps_lines, is_executable, is_socket_file,
@@ -76,7 +76,7 @@ fn find_browser_pids() -> BTreeSet<String> {
     get_ps_lines()
         .into_iter()
         .filter_map(|(pid, _, args)| {
-            ["firefox-esr", "firefox", "chromium", "netsurf"]
+            ["firefox-esr", "firefox", "chromium"]
                 .iter()
                 .any(|b| args.contains(b))
                 .then_some(pid)
@@ -223,17 +223,29 @@ pub fn check_desktop_shortcuts_valid(spec: &SelfTestSpec) -> CheckResult {
 }
 
 pub fn check_e16_menu_paths_valid(spec: &SelfTestSpec) -> CheckResult {
-    let menu_path = Path::new(&user_home(spec)).join(".e16/menus/file.menu");
+    let menus_dir = Path::new(&user_home(spec)).join(".e16/menus");
+    let menu_path = menus_dir.join("file.menu");
     let raw = read_text(menu_path.to_str().unwrap_or_default());
     if raw.trim().is_empty() {
         return (false, format!("missing or empty {}", menu_path.display()));
     }
 
     let mut errors = Vec::new();
-    if raw.contains("localhost:8080") {
-        errors.push("file.menu still contains hardcoded localhost:8080".to_string());
+    let mut combined = raw.clone();
+    for sub in parse_e16_menu_submenus(&raw) {
+        let sub_path = menus_dir.join(&sub);
+        let sub_raw = read_text(sub_path.to_str().unwrap_or_default());
+        if sub_raw.trim().is_empty() {
+            errors.push(format!("missing submenu {}", sub_path.display()));
+        } else {
+            combined.push('\n');
+            combined.push_str(&sub_raw);
+        }
     }
-    let execs = parse_e16_menu_execs(&raw);
+    if combined.contains("localhost:8080") {
+        errors.push("E16 menus still contain hardcoded localhost:8080".to_string());
+    }
+    let execs = parse_e16_menu_execs(&combined);
     if execs.len() < 10 {
         errors.push(format!("expected >= 10 menu exec entries, found {}", execs.len()));
     }
@@ -245,6 +257,9 @@ pub fn check_e16_menu_paths_valid(spec: &SelfTestSpec) -> CheckResult {
         "--open-appearance",
         "--open-files",
         "--open-terminal",
+        "--open-leds",
+        "--open-cast",
+        "--open-qr",
         "mode-switch linuxtv",
     ] {
         if !execs.iter().any(|cmd| cmd.contains(required)) {
@@ -299,10 +314,12 @@ pub fn check_native_linux_tools_ready(_spec: &SelfTestSpec) -> CheckResult {
         ("display", &["arandr", "xrandr"]),
         ("appearance", &["lxappearance"]),
         ("files", &["pcmanfm"]),
-        ("editor", &["mousepad"]),
+        ("editor", &["geany", "mousepad"]),
         ("calculator", &["galculator"]),
         ("media", &["mpv"]),
         ("monitor", &["htop"]),
+        ("control_ui", &["/usr/local/bin/linuxbox-control"]),
+        ("desktop_hud", &["conky"]),
         ("loader", &["/usr/local/bin/enter-loader"]),
         ("mode_switch", &["/usr/local/bin/mode-switch"]),
         ("open_url", &["/usr/local/bin/open-url"]),

@@ -37,6 +37,8 @@ pub struct IrState {
     pub uinput: Option<crate::ir_uinput::VirtualMouse>,
     pub uinput_tried: bool,
     pub mouse_physics: crate::ir_mouse_core::IrMousePhysics,
+    pub ok_hold: crate::ir_mouse_cfg_core::OkHoldState,
+    pub mouse_settings: crate::ir_mouse_cfg_core::IrMouseSettings,
     pub has_lirc: bool,
     pub last_perf_hud_ms: Option<u64>,
     pub last_mouse_click_ms: Option<u64>,
@@ -58,6 +60,10 @@ impl IrState {
         let mode_toggle_scancodes = cfg.mode_toggle_scancodes.iter().copied().collect();
         let mut overrides = OverrideBindings::default();
         overrides.maybe_reload(&cfg.ir_overrides_path);
+        let mouse_settings = std::fs::read_to_string(&cfg.ir_mouse_path)
+            .map_or_else(|_| crate::ir_mouse_cfg_core::IrMouseSettings::default(), |s| crate::ir_mouse_cfg_core::parse_ir_mouse_settings(&s));
+        let mut mouse_physics = crate::ir_mouse_core::IrMousePhysics::default();
+        mouse_physics.set_sensitivity(crate::ir_mouse_cfg_core::sensitivity_scale(&mouse_settings.sensitivity));
 
         Self {
             cfg,
@@ -76,7 +82,9 @@ impl IrState {
             history: Vec::new(),
             uinput: None,
             uinput_tried: false,
-            mouse_physics: crate::ir_mouse_core::IrMousePhysics::default(),
+            mouse_physics,
+            ok_hold: crate::ir_mouse_cfg_core::OkHoldState::default(),
+            mouse_settings,
             has_lirc: true,
             last_perf_hud_ms: None,
             last_mouse_click_ms: None,
@@ -85,11 +93,15 @@ impl IrState {
         }
     }
 
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+
     fn pulse_led_feedback(&mut self) {
         if self.in_standby.load(Ordering::SeqCst) {
             return;
         }
-        let now_ms = u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let now_ms = self.now_ms();
         if self.last_ir_pulse_ms.is_some_and(|prev| now_ms.saturating_sub(prev) < 120) {
             return;
         }
@@ -104,19 +116,23 @@ impl IrState {
         }
     }
 
+    pub fn reload_mouse_settings(&mut self) {
+        self.mouse_settings = std::fs::read_to_string(&self.cfg.ir_mouse_path)
+            .map_or_else(|_| crate::ir_mouse_cfg_core::IrMouseSettings::default(), |s| crate::ir_mouse_cfg_core::parse_ir_mouse_settings(&s));
+        self.mouse_physics.set_sensitivity(crate::ir_mouse_cfg_core::sensitivity_scale(&self.mouse_settings.sensitivity));
+    }
+
     pub fn set_mouse_mode(&mut self, enabled: bool) {
         self.mouse_mode = enabled;
+        self.reload_mouse_settings();
         self.mouse_physics.reset();
+        self.ok_hold.reset();
         crate::ir_session::signal_desktop_cursor(enabled);
     }
 
     pub fn trigger_perf_hud_double_tap(&mut self) -> bool {
-        let now_ms = u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let (hit, next) = crate::ir_core::check_double_tap(
-            self.last_perf_hud_ms,
-            now_ms,
-            crate::ir_core::PERF_HUD_DOUBLE_TAP_MS,
-        );
+        let now_ms = self.now_ms();
+        let (hit, next) = crate::ir_core::check_double_tap(self.last_perf_hud_ms, now_ms, crate::ir_core::PERF_HUD_DOUBLE_TAP_MS);
         self.last_perf_hud_ms = next;
         hit
     }
@@ -133,12 +149,8 @@ impl IrState {
         let sc_hex = sc_opt.map_or_default(|s| format!("0x{s:x}"));
         let ts = (unix_now_secs() * 1000.0).round() / 1000.0;
         self.history.push(serde_json::json!({
-            "ts": ts,
-            "scancode": sc_hex,
-            "key": key_name,
-            "mode": mode_key,
-            "action": act,
-            "disposition": disp,
+            "ts": ts, "scancode": sc_hex, "key": key_name,
+            "mode": mode_key, "action": act, "disposition": disp,
         }));
         if self.history.len() > 20 {
             let drain_n = self.history.len() - 20;
@@ -193,15 +205,29 @@ impl IrState {
 
     #[must_use]
     pub fn mouse_physics_active(&self) -> bool {
-        let now_ms = u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX);
-        self.mouse_mode && self.mouse_physics.is_active(now_ms)
+        let now_ms = self.now_ms();
+        self.mouse_mode && (self.mouse_physics.is_active(now_ms) || self.ok_hold.is_pending())
+    }
+
+    fn emit_mouse_click(&mut self, btn: u16, now_ms: u64) {
+        if !allow_mouse_click(self.last_mouse_click_ms, now_ms, MOUSE_CLICK_DEBOUNCE_MS) {
+            return;
+        }
+        self.last_mouse_click_ms = Some(now_ms);
+        if !self.ensure_uinput().is_some_and(|m| m.click(btn)) {
+            let xbtn = if btn == crate::ir_uinput::BTN_RIGHT_CODE { "3" } else { "1" };
+            let _ = spawn_as_user(&self.cfg.user, "xdotool", &["click", xbtn]);
+        }
     }
 
     pub fn tick_mouse_physics(&mut self) {
         if !self.mouse_mode {
             return;
         }
-        let now_ms = u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let now_ms = self.now_ms();
+        if let Some(btn) = self.ok_hold.tick(now_ms) {
+            self.emit_mouse_click(btn, now_ms);
+        }
         let (dx, dy) = self.mouse_physics.tick(now_ms, self.cfg.mouse_step_px);
         if dx == 0 && dy == 0 {
             return;
@@ -222,17 +248,20 @@ impl IrState {
         let in_ltv = is_linuxtv_mode(&self.cfg.session_mode_file);
         if val == 0 {
             if self.mouse_mode && !in_ltv && !self.in_standby.load(Ordering::SeqCst) {
-                let now_ms = u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX);
+                let now_ms = self.now_ms();
                 let _ = self.mouse_physics.on_key(code, 0, now_ms, self.cfg.mouse_step_px, has_release);
+                if crate::ir_mouse_core::is_left_click_key(code)
+                    && let Some(btn) = self.ok_hold.on_ok_event(0, now_ms, has_release, self.mouse_settings.ok_hold_right_click)
+                {
+                    self.emit_mouse_click(btn, now_ms);
+                }
             }
             return;
         }
         let kname = if code != 0 {
             keyname_by_code(code).map_or_else(|| format!("CODE_{code}"), str::to_string)
-        } else if let Some(sc) = sc_opt {
-            format!("SC_0x{sc:x}")
         } else {
-            "CODE_0".to_string()
+            sc_opt.map_or_else(|| "CODE_0".to_string(), |sc| format!("SC_0x{sc:x}"))
         };
 
         if in_ltv && self.mouse_mode {
@@ -246,22 +275,14 @@ impl IrState {
             }
             return;
         }
-
         if val == 1 && !self.in_standby.load(Ordering::SeqCst) {
             self.pulse_led_feedback();
         }
         self.overrides.maybe_reload(&self.cfg.ir_overrides_path);
-        let ovr_act = if val == 1 {
-            sc_opt.and_then(|sc| self.overrides.resolve(sc, mode_key).map(str::to_string))
-        } else {
-            None
-        };
-        let def_act = if val == 1 && code != 0 {
-            let map = if in_ltv { &self.actions.linuxtv } else { &self.actions.pcbox };
-            map.get(&kname).cloned()
-        } else {
-            None
-        };
+        let ovr_act = (val == 1).then(|| sc_opt.and_then(|sc| self.overrides.resolve(sc, mode_key).map(str::to_string))).flatten();
+        let def_act = (val == 1 && code != 0)
+            .then(|| (if in_ltv { &self.actions.linuxtv } else { &self.actions.pcbox }).get(&kname).cloned())
+            .flatten();
         let sem_act = ovr_act.or(def_act);
 
         if let Some(ref act) = sem_act {
@@ -273,7 +294,6 @@ impl IrState {
                 return;
             }
         }
-
         if matches!(code, KEY_POWER | KEY_SLEEP | KEY_WAKEUP) && val == 1 {
             self.handle_power_button();
             self.record_event(sc_opt, &kname, mode_key, "power:fallback", "power");
@@ -285,34 +305,31 @@ impl IrState {
         if self.in_standby.load(Ordering::SeqCst) || in_ltv || code == 0 {
             return;
         }
-
         match code {
             KEY_VOLUP => { adjust_desktop_volume(&self.cfg.user, "up"); return; }
             KEY_VOLDOWN => { adjust_desktop_volume(&self.cfg.user, "down"); return; }
             KEY_MUTE if val == 1 => { adjust_desktop_volume(&self.cfg.user, "mute"); return; }
             _ => {}
         }
-
         if !self.mouse_mode {
             if let Some(nav_code) = crate::ir_mouse_core::pcbox_nav_key(code) {
                 let _ = self.ensure_uinput().is_some_and(|m| m.tap_key(nav_code));
             }
             return;
         }
-        let now_ms = u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let now_ms = self.now_ms();
         if self.mouse_physics.on_key(code, val, now_ms, self.cfg.mouse_step_px, has_release) {
             self.tick_mouse_physics();
             return;
         }
+        if crate::ir_mouse_core::is_left_click_key(code) {
+            if let Some(btn) = self.ok_hold.on_ok_event(val, now_ms, has_release, self.mouse_settings.ok_hold_right_click) {
+                self.emit_mouse_click(btn, now_ms);
+            }
+            return;
+        }
         if val == 1 && let Some(btn) = crate::ir_mouse_core::click_for_key(code) {
-            if !allow_mouse_click(self.last_mouse_click_ms, now_ms, MOUSE_CLICK_DEBOUNCE_MS) {
-                return;
-            }
-            self.last_mouse_click_ms = Some(now_ms);
-            if !self.ensure_uinput().is_some_and(|m| m.click(btn)) {
-                let xbtn = if btn == crate::ir_uinput::BTN_RIGHT_CODE { "3" } else { "1" };
-                let _ = spawn_as_user(&self.cfg.user, "xdotool", &["click", xbtn]);
-            }
+            self.emit_mouse_click(btn, now_ms);
             return;
         }
         if val != 0 && matches!(code, 402 | 403) {

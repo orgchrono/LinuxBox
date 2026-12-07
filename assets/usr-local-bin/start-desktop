@@ -51,6 +51,10 @@ verbose_boot_requested() {
 
 start_splash() {
     verbose_boot_requested && return 0
+    if [ -r /tmp/linuxbox-splash.pid ]; then
+        sp_pid=$(cat /tmp/linuxbox-splash.pid 2>/dev/null || true)
+        [ -n "$sp_pid" ] && kill -0 "$sp_pid" 2>/dev/null && return 0
+    fi
     if [ -x /usr/local/bin/linuxbox-splash ]; then
         /usr/local/bin/linuxbox-splash "$1" >/dev/null 2>&1 &
     elif [ -x /usr/local/bin/linuxbox-daemon ]; then
@@ -61,6 +65,7 @@ start_splash() {
 }
 
 SESSION_MODE="$(resolve_linuxbox_mode)"
+start_splash "$SESSION_MODE"
 
 if [ "$(id -u)" -eq 0 ]; then
     /usr/local/bin/linuxbox-daemon session-ctl prepare-session "$SESSION_MODE" "$LINUXBOX_USER" 2>/dev/null || true
@@ -71,8 +76,6 @@ else
     sudo -n /usr/local/bin/hdmi-init >/dev/null 2>&1 || true
     export LINUXBOX_HDMI_READY=1
 fi
-
-start_splash "$SESSION_MODE"
 
 if [ "$SESSION_MODE" = "linuxtv" ] && [ -x /usr/local/bin/start-linuxtv ]; then
     exec /usr/local/bin/start-linuxtv

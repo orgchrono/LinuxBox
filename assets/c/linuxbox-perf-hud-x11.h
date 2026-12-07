@@ -157,6 +157,7 @@ typedef struct {
     int (*set_foreground)(Display *, GC, unsigned long);
     int (*fill_rectangle)(Display *, Drawable, GC, int, int, unsigned int, unsigned int);
     int (*draw_rectangle)(Display *, Drawable, GC, int, int, unsigned int, unsigned int);
+    int (*draw_line)(Display *, Drawable, GC, int, int, int, int);
     int (*draw_string)(Display *, Drawable, GC, int, int, const char *, int);
     Pixmap (*create_pixmap)(Display *, Drawable, unsigned int, unsigned int, unsigned int);
     int (*free_pixmap)(Display *, Pixmap);
@@ -226,6 +227,7 @@ static int hud_load_xapi(HudXApi *x) {
         {"XSetForeground", &x->set_foreground},
         {"XFillRectangle", &x->fill_rectangle},
         {"XDrawRectangle", &x->draw_rectangle},
+        {"XDrawLine", &x->draw_line},
         {"XDrawString", &x->draw_string},
         {"XCreatePixmap", &x->create_pixmap},
         {"XFreePixmap", &x->free_pixmap},

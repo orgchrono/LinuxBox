@@ -239,9 +239,9 @@ int main(int argc, char **argv) {
                 if (flag_absent("/run/linuxbox-loading")) break;
                 if (is_linuxtv) {
                     if (kodi_port > 0 && tcp_port_ready(kodi_port)) break;
-                } else if (!flag_absent("/tmp/.X11-unix/X0")) {
+                } else if (!flag_absent("/tmp/.X11-unix/X0") && frame >= 45u) {
                     x_ready_frames += poll_n;
-                    if (x_ready_frames >= 75u) break;
+                    if (x_ready_frames >= 120u) break;
                 }
             }
         }

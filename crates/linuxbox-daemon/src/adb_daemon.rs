@@ -38,6 +38,10 @@ fn dev_mode_mtime(path: &str) -> Option<SystemTime> {
 }
 
 pub fn run_cli(cfg: &RuntimeConfig, args: &[String]) -> i32 {
+    if args.iter().any(|a| matches!(a.as_str(), "--help" | "-h")) {
+        println!("Usage: linuxbox-daemon adb-daemon [--port <port>] [--bind <addr:port>] (TCP CNXN/OPEN/SYNC)");
+        return 0;
+    }
     let val_after = |flag: &str| -> Option<&str> {
         args.windows(2).find_map(|w| if w[0] == flag { Some(w[1].as_str()) } else { None })
     };

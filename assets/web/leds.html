@@ -45,7 +45,9 @@
       <button type="button" class="opt" data-patch='{"preset":"night_dim","power_mode":"red_weak","net_mode":"off","intensity_pct":35,"standby_intensity_pct":100,"effect":"solid","power_state":"wake"}'><strong>Night Ruby</strong><span>Soft red + Net off</span></button>
       <button type="button" class="opt" data-patch='{"preset":"cinema","power_mode":"green_pure","net_mode":"activity","intensity_pct":40,"effect":"breathe","effect_speed":"slow","power_state":"wake"}'><strong>Soft Cinema</strong><span>40% + slow breathe</span></button>
       <button type="button" class="opt" data-patch='{"preset":"stealth","power_mode":"green_pure","net_mode":"activity","intensity_pct":100,"standby_intensity_pct":null,"effect":"solid","power_state":"wake"}'><strong>Stealth</strong><span>Off in steady state</span></button>
-      <button type="button" class="opt" data-patch='{"preset":"standard","power_mode":"green_pure","net_mode":"activity","intensity_pct":100,"standby_intensity_pct":null,"effect":"mali","effect_speed":"normal","power_state":"wake"}'><strong>Mali Flag</strong><span>Green/Gold/Red wave</span></button>
+      <button type="button" class="opt" data-patch='{"preset":"standard","power_mode":"green_pure","net_mode":"solid_yellow","intensity_pct":100,"standby_intensity_pct":null,"effect":"mali_flag","effect_speed":"normal","power_state":"wake"}'><strong>Mali Flag</strong><span>Static Green/Gold/Red</span></button>
+      <button type="button" class="opt" data-patch='{"preset":"standard","power_mode":"green_pure","net_mode":"activity","intensity_pct":100,"standby_intensity_pct":null,"effect":"semaphore","effect_speed":"normal","power_state":"wake"}'><strong>Semaphore</strong><span>Green/Gold/Red wave</span></button>
+      <button type="button" class="opt" data-patch='{"preset":"standard","power_mode":"green_pure","net_mode":"activity","intensity_pct":100,"standby_intensity_pct":null,"effect":"xmas","effect_speed":"normal","power_state":"wake"}'><strong>Xmas (Natal)</strong><span>Crisp multi-color cycle</span></button>
     </div>
   </div>
 
@@ -85,7 +87,9 @@
       <button type="button" class="opt" data-effect="dual_wave" data-patch='{"effect":"dual_wave"}'><strong>dual_wave</strong><span>Counter-phase</span></button>
       <button type="button" class="opt" data-effect="warm_shift" data-patch='{"effect":"warm_shift"}'><strong>warm_shift</strong><span>RG crossfade</span></button>
       <button type="button" class="opt" data-effect="candle" data-patch='{"effect":"candle"}'><strong>candle</strong><span>Amber organic flicker</span></button>
-      <button type="button" class="opt" data-effect="mali" data-patch='{"effect":"mali"}'><strong>mali</strong><span>Green/Gold/Red flag</span></button>
+      <button type="button" class="opt" data-effect="mali_flag" data-patch='{"effect":"mali_flag"}'><strong>mali_flag</strong><span>Static Green/Gold/Red</span></button>
+      <button type="button" class="opt" data-effect="semaphore" data-patch='{"effect":"semaphore"}'><strong>semaphore</strong><span>Green/Gold/Red wave</span></button>
+      <button type="button" class="opt" data-effect="xmas" data-patch='{"effect":"xmas"}'><strong>xmas</strong><span>Yellow/Orange/Lime/Red/Green</span></button>
     </div>
     <div class="speed-row">
       <span class="muted-lbl" data-i18n="leds_speed_lbl">Speed:</span>
@@ -113,6 +117,7 @@
       <button type="button" class="swatch" data-nm="activity_orange" data-patch='{"net_mode":"activity_orange"}'><span class="dot dot-orange"></span>Activity Orange</button>
       <button type="button" class="swatch" data-nm="solid_green" data-patch='{"net_mode":"solid_green"}'><span class="dot dot-green"></span>Green</button>
       <button type="button" class="swatch" data-nm="solid_lime" data-patch='{"net_mode":"solid_lime"}'><span class="dot dot-lime"></span>Lime</button>
+      <button type="button" class="swatch" data-nm="solid_yellow" data-patch='{"net_mode":"solid_yellow"}'><span class="dot dot-yellow"></span>Yellow</button>
       <button type="button" class="swatch" data-nm="solid_orange" data-patch='{"net_mode":"solid_orange"}'><span class="dot dot-orange"></span>Orange</button>
       <button type="button" class="swatch" data-nm="solid_red_weak" data-patch='{"net_mode":"solid_red_weak"}'><span class="dot dot-red-dim"></span>Red Dim</button>
       <button type="button" class="swatch" data-nm="solid_red_strong" data-patch='{"net_mode":"solid_red_strong"}'><span class="dot dot-red"></span>Red</button>
@@ -155,7 +160,7 @@
     <input type="hidden" name="token" value="__CSRF_TOKEN__">
     <div class="field"><label for="fPreset">Preset</label><select name="preset" id="fPreset"><option value="">--</option><option value="standard">standard</option><option value="cinema">cinema</option><option value="stealth">stealth</option><option value="night_dim">night_dim</option><option value="diagnostic">diagnostic</option></select></div>
     <div class="field"><label for="fInt">%</label><input type="number" name="intensity_pct" id="fInt" min="5" max="100" placeholder="100"></div>
-    <div class="field"><label for="fEff">Effect</label><select name="effect" id="fEff"><option value="">--</option><option value="solid">solid</option><option value="breathe">breathe</option><option value="heartbeat">heartbeat</option><option value="dual_wave">dual_wave</option><option value="warm_shift">warm_shift</option><option value="candle">candle</option><option value="mali">mali</option></select></div>
+    <div class="field"><label for="fEff">Effect</label><select name="effect" id="fEff"><option value="">--</option><option value="solid">solid</option><option value="breathe">breathe</option><option value="heartbeat">heartbeat</option><option value="dual_wave">dual_wave</option><option value="warm_shift">warm_shift</option><option value="candle">candle</option><option value="semaphore">semaphore</option><option value="mali_flag">mali_flag</option><option value="xmas">xmas</option></select></div>
     <div class="field"><label for="fSpd">Speed</label><select name="effect_speed" id="fSpd"><option value="">--</option><option value="slow">slow</option><option value="normal">normal</option><option value="fast">fast</option></select></div>
     <div class="field"><label for="fPm">Power</label><select name="power_mode" id="fPm"><option value="">--</option><option value="green_pure">green_pure</option><option value="lime">lime</option><option value="orange">orange</option><option value="red_weak">red_weak</option><option value="red_strong">red_strong</option><option value="power_off">power_off</option></select></div>
     <div class="field"><label for="fNm">Net</label><select name="net_mode" id="fNm"><option value="">--</option><option value="activity">activity</option><option value="activity_orange">activity_orange</option><option value="solid_green">solid_green</option><option value="solid_lime">solid_lime</option><option value="solid_orange">solid_orange</option><option value="solid_red_weak">solid_red_weak</option><option value="solid_red_strong">solid_red_strong</option><option value="off">off</option></select></div>

@@ -12,8 +12,8 @@ use crate::common::{RuntimeConfig, atomic_write_file, is_rk322x_soc, read_trimme
 use crate::led_config_core::{DriveState, LedConfig, PinKey};
 use crate::led_gpio::GpioClient;
 use crate::led_inspect_core::{
-    KNOWN_RK322X_LED_PINS, classify_electrical_signature, classify_pins, format_inspect_text,
-    is_rk322x_probe_blocked, parse_debug_gpio, parse_pinconf_pins, parse_pinmux_pins,
+    classify_electrical_signature, classify_pins, format_inspect_text, parse_debug_gpio,
+    parse_pinconf_pins, parse_pinmux_pins,
 };
 use crate::led_state_core::state_group;
 
@@ -139,7 +139,7 @@ pub fn collect_live_classification(cfg: &RuntimeConfig, led_cfg: &LedConfig) -> 
     let pinconf = parse_pinconf_pins(&fs::read_to_string(PINCONF_FILE).unwrap_or_default());
     let dbg = parse_debug_gpio(&fs::read_to_string(DEBUG_GPIO_FILE).unwrap_or_default());
     let (ranges, busy) = read_ioctl_ranges_and_busy(led_cfg, rk322x);
-    classify_pins(&led_cfg.protected, &ranges, &pinmux, &dbg, &pinconf, &busy, rk322x)
+    classify_pins(&led_cfg.protected, &led_cfg.guardrails, &ranges, &pinmux, &dbg, &pinconf, &busy)
 }
 
 pub fn run_inspect(cfg: &RuntimeConfig, led_cfg: &LedConfig, as_json: bool, version: &str) -> i32 {
@@ -220,8 +220,7 @@ pub fn run_verify_electrical(cfg: &RuntimeConfig, led_cfg: &LedConfig) -> i32 {
     i32::from(!ok)
 }
 
-pub(crate) fn probe_candidates(cfg: &RuntimeConfig, _led_cfg: &LedConfig, cls: &Value, include_all_free: bool, gpio: &mut GpioClient) -> Vec<Value> {
-    let rk322x = is_rk322x_soc(Some(&cfg.board_soc));
+pub(crate) fn probe_candidates(_cfg: &RuntimeConfig, led_cfg: &LedConfig, cls: &Value, include_all_free: bool, gpio: &mut GpioClient) -> Vec<Value> {
     let mut cands: Vec<Value> = cls["known_led_candidates"].as_array().cloned().unwrap_or_default();
     if include_all_free {
         cands.extend(cls["free_unclaimed"].as_array().cloned().unwrap_or_default());
@@ -232,7 +231,7 @@ pub(crate) fn probe_candidates(cfg: &RuntimeConfig, _led_cfg: &LedConfig, cls: &
         let chip = cand["chip"].as_str().unwrap_or("").to_string();
         let line = u32::try_from(cand["line"].as_u64().unwrap_or(0)).unwrap_or(0);
         let key = (chip.clone(), line);
-        if (rk322x && is_rk322x_probe_blocked(&key)) || gpio.is_blocked(&key) {
+        if led_cfg.guardrails.is_probe_blocked(&key) || gpio.is_blocked(&key) {
             continue;
         }
         let _ = gpio.set_state(&chip, line, DriveState::High);
@@ -246,7 +245,7 @@ pub(crate) fn probe_candidates(cfg: &RuntimeConfig, _led_cfg: &LedConfig, cls: &
         if !Path::new("/etc/linuxbox/leds.conf").is_file() && !Path::new("/etc/os-release").is_file() {
             continue;
         }
-        let is_known = rk322x && KNOWN_RK322X_LED_PINS.contains(&(chip.as_str(), line));
+        let is_known = led_cfg.guardrails.known_led_candidates.contains(&key);
         let sig = classify_electrical_signature(ah, al, cand["pinconf"].as_str().unwrap_or(""), is_known);
         let mut entry = cand;
         entry["after_high"] = ah.map_or(Value::Null, Value::from);

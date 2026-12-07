@@ -211,7 +211,9 @@
         "dual_wave",
         "warm_shift",
         "candle",
-        "mali"
+        "semaphore",
+        "mali_flag",
+        "xmas"
       ]
     },
     "LedEffectSpeed": {
@@ -418,6 +420,7 @@
         "activity_orange",
         "solid_green",
         "solid_lime",
+        "solid_yellow",
         "solid_orange",
         "solid_red_weak",
         "solid_red_strong",

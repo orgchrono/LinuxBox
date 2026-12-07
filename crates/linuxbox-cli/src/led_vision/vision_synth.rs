@@ -48,6 +48,35 @@ fn color_rank(color: &str) -> (u8, usize, &str) {
     }
 }
 
+fn build_window_preset(
+    group: LedGroup,
+    clr: &str,
+    prefix: &str,
+    win_label: &str,
+    best: Vec<LedPinDrive>,
+    off_slot: &mut Option<Vec<LedPinDrive>>,
+) -> LedStatePreset {
+    let pure_color = clr.strip_prefix(prefix).unwrap_or(clr).to_string();
+    let name = if prefix.is_empty() && pure_color == "off" {
+        *off_slot = Some(best.clone());
+        "power_off".to_string()
+    } else if pure_color == "off" {
+        *off_slot = Some(best.clone());
+        format!("{prefix}off")
+    } else if !prefix.is_empty() && !clr.starts_with(prefix) {
+        format!("{prefix}{clr}")
+    } else {
+        clr.to_string()
+    };
+    LedStatePreset {
+        name,
+        group,
+        color: pure_color.clone(),
+        description: format!("State '{pure_color}' detected via camera in {win_label} window"),
+        pins: best,
+    }
+}
+
 #[must_use]
 pub fn synthesize_presets_from_vision(
     observations: &[(LedGroup, String, Vec<LedPinDrive>)],
@@ -62,7 +91,8 @@ pub fn synthesize_presets_from_vision(
         let grp_ord = match grp {
             LedGroup::Power => 0,
             LedGroup::Net => 1,
-            LedGroup::All => 2,
+            LedGroup::Ir => 2,
+            LedGroup::All => 3,
         };
         grouped.entry((grp_ord, clr_norm)).or_default().push(pins.clone());
     }
@@ -71,9 +101,7 @@ pub fn synthesize_presets_from_vision(
     entries.sort_by(|a, b| a.0.0.cmp(&b.0.0).then_with(|| color_rank(&a.0.1).cmp(&color_rank(&b.0.1))));
 
     let mut out = Vec::new();
-    let mut power_off_pins: Option<Vec<LedPinDrive>> = None;
-    let mut net_off_pins: Option<Vec<LedPinDrive>> = None;
-
+    let (mut power_off, mut net_off, mut ir_off) = (None, None, None);
     for ((grp_ord, clr), mut recipes) in entries {
         recipes.sort_by_key(|p| recipe_sort_key(p));
         let best = recipes.into_iter().next().unwrap_or_default();
@@ -81,54 +109,23 @@ pub fn synthesize_presets_from_vision(
             continue;
         }
         match grp_ord {
-            0 => {
-                let name = if clr == "off" {
-                    power_off_pins = Some(best.clone());
-                    "power_off".to_string()
-                } else {
-                    clr.clone()
-                };
-                out.push(LedStatePreset {
-                    name,
-                    group: LedGroup::Power,
-                    color: clr.clone(),
-                    description: format!("State '{clr}' detected via camera in Power window"),
-                    pins: best,
-                });
-            }
-            1 => {
-                let name = if clr.starts_with("net_") { clr.clone() } else { format!("net_{clr}") };
-                let pure_color = clr.strip_prefix("net_").unwrap_or(&clr).to_string();
-                if pure_color == "off" {
-                    net_off_pins = Some(best.clone());
-                }
-                out.push(LedStatePreset {
-                    name,
-                    group: LedGroup::Net,
-                    color: pure_color.clone(),
-                    description: format!("State '{pure_color}' detected via camera in Net window"),
-                    pins: best,
-                });
-            }
-            _ => {
-                out.push(LedStatePreset {
-                    name: if clr == "off" || clr == "all_off" { "off".to_string() } else { clr.clone() },
-                    group: LedGroup::All,
-                    color: if clr == "off" { "all_off".to_string() } else { clr },
-                    description: "Global state detected via camera".to_string(),
-                    pins: best,
-                });
-            }
+            0 => out.push(build_window_preset(LedGroup::Power, &clr, "", "Power", best, &mut power_off)),
+            1 => out.push(build_window_preset(LedGroup::Net, &clr, "net_", "Net", best, &mut net_off)),
+            2 => out.push(build_window_preset(LedGroup::Ir, &clr, "ir_", "IR", best, &mut ir_off)),
+            _ => out.push(LedStatePreset {
+                name: if clr == "off" || clr == "all_off" { "off".into() } else { clr.clone() },
+                group: LedGroup::All,
+                color: if clr == "off" { "all_off".into() } else { clr },
+                description: "Global state detected via camera".into(),
+                pins: best,
+            }),
         }
     }
 
     if emit_all_off && !out.iter().any(|s| s.group == LedGroup::All && s.name == "off") {
         let mut combined = Vec::new();
-        for src in power_off_pins.into_iter().flatten().chain(net_off_pins.into_iter().flatten()) {
-            if let Some(pos) = combined
-                .iter()
-                .position(|x: &LedPinDrive| x.chip == src.chip && x.line == src.line)
-            {
+        for src in [power_off, net_off, ir_off].into_iter().flatten().flatten() {
+            if let Some(pos) = combined.iter().position(|x: &LedPinDrive| x.chip == src.chip && x.line == src.line) {
                 combined[pos] = src;
             } else {
                 combined.push(src);
@@ -136,15 +133,14 @@ pub fn synthesize_presets_from_vision(
         }
         if !combined.is_empty() {
             out.push(LedStatePreset {
-                name: "off".to_string(),
+                name: "off".into(),
                 group: LedGroup::All,
-                color: "all_off".to_string(),
-                description: "Turn off all LEDs (Power and Net)".to_string(),
+                color: "all_off".into(),
+                description: "Turn off all LEDs (Power, Net, and IR)".into(),
                 pins: combined,
             });
         }
     }
-
     out
 }
 

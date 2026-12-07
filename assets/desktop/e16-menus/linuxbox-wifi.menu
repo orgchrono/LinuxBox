@@ -1,0 +1,4 @@
+"Wi-Fi & Network"
+"Wi-Fi Control Panel (Native)" NULL exec "/usr/local/bin/linuxbox-daemon desktop-ctl --open-network"
+"NetworkManager Editor" NULL exec "nm-connection-editor"
+"Terminal Network TUI (nmtui)" NULL exec "lxterminal -e nmtui"

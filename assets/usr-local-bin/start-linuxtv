@@ -35,7 +35,7 @@ LOG_FILE="/tmp/linuxbox-linuxtv.log"
 prewarm_linuxtv_cache() {
     [ "${LINUXBOX_KODI_PREWARM:-1}" = "0" ] && return 0
     (
-        sleep 12
+        sleep 2
         set --
         for _d in \
             "$HOME/.kodi/cdm" \

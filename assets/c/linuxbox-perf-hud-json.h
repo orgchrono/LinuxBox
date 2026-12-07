@@ -2,10 +2,7 @@
 #ifndef LINUXBOX_PERF_HUD_JSON_H
 #define LINUXBOX_PERF_HUD_JSON_H
 
-#include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "linuxbox-json-util.h"
 #include <sys/stat.h>
 
 #define HUD_FLAG_PATH "/run/linuxbox-perf-hud.on"
@@ -14,45 +11,8 @@
 
 typedef struct {
     char cpu_meta[96], cores[96], gpu[96], vpu[96], net[96], mem[96], mode[24];
-    int temp_c, cpu_pct, is_window, enabled;
+    int temp_c, cpu_pct, ram_pct, is_window, enabled;
 } HudTelemetry;
-
-static int hud_read_small_file(const char *path, char *buf, size_t cap) {
-    FILE *f = fopen(path, "r");
-    if (!f) return 0;
-    size_t n = fread(buf, 1, cap - 1, f);
-    fclose(f);
-    buf[n] = '\0';
-    return (int)n;
-}
-
-static void hud_json_str(const char *js, const char *key, char *dst, size_t cap) {
-    char pat[48];
-    dst[0] = '\0';
-    snprintf(pat, sizeof(pat), "\"%s\":\"", key);
-    const char *p = strstr(js, pat);
-    if (!p) return;
-    p += strlen(pat);
-    size_t i = 0;
-    while (*p && *p != '"' && i + 1 < cap) {
-        if (*p == '\\' && p[1]) {
-            p++;
-        }
-        dst[i++] = *p++;
-    }
-    dst[i] = '\0';
-}
-
-static int hud_json_int(const char *js, const char *key, int fallback) {
-    char pat[48];
-    snprintf(pat, sizeof(pat), "\"%s\":", key);
-    const char *p = strstr(js, pat);
-    if (!p) return fallback;
-    p += strlen(pat);
-    while (*p == ' ') p++;
-    if (*p == 'n') return fallback;
-    return atoi(p);
-}
 
 static void hud_extract_cores(const char *js, char *dst, size_t cap) {
     dst[0] = '\0';
@@ -80,10 +40,10 @@ static void hud_refresh_telemetry(HudTelemetry *t) {
     struct stat st;
     t->enabled = (stat(HUD_FLAG_PATH, &st) == 0);
     char mbuf[32];
-    t->is_window = hud_read_small_file(HUD_MODE_PATH, mbuf, sizeof(mbuf)) && strstr(mbuf, "window") != NULL;
+    t->is_window = lb_read_small_file(HUD_MODE_PATH, mbuf, sizeof(mbuf)) && strstr(mbuf, "window") != NULL;
 
     char js[2048];
-    if (!hud_read_small_file(HUD_JSON_PATH, js, sizeof(js))) {
+    if (!lb_read_small_file(HUD_JSON_PATH, js, sizeof(js))) {
         snprintf(t->cpu_meta, sizeof(t->cpu_meta), "CPU  waiting for sampler...");
         snprintf(t->cores, sizeof(t->cores), "C0: --%%  C1: --%%  C2: --%%  C3: --%%");
         snprintf(t->gpu, sizeof(t->gpu), "GPU  --");
@@ -92,16 +52,18 @@ static void hud_refresh_telemetry(HudTelemetry *t) {
         snprintf(t->mem, sizeof(t->mem), "RAM  --");
         t->temp_c = -1;
         t->cpu_pct = 0;
+        t->ram_pct = 0;
         return;
     }
-    hud_json_str(js, "cpu_meta", t->cpu_meta, sizeof(t->cpu_meta));
+    lb_json_str(js, "cpu_meta", t->cpu_meta, sizeof(t->cpu_meta));
     hud_extract_cores(js, t->cores, sizeof(t->cores));
-    hud_json_str(js, "gpu", t->gpu, sizeof(t->gpu));
-    hud_json_str(js, "vpu", t->vpu, sizeof(t->vpu));
-    hud_json_str(js, "net", t->net, sizeof(t->net));
-    hud_json_str(js, "mem", t->mem, sizeof(t->mem));
-    t->temp_c = hud_json_int(js, "temp_c", -1);
-    t->cpu_pct = hud_json_int(js, "cpu_pct", 0);
+    lb_json_str(js, "gpu", t->gpu, sizeof(t->gpu));
+    lb_json_str(js, "vpu", t->vpu, sizeof(t->vpu));
+    lb_json_str(js, "net", t->net, sizeof(t->net));
+    lb_json_str(js, "mem", t->mem, sizeof(t->mem));
+    t->temp_c = lb_json_int(js, "temp_c", -1);
+    t->cpu_pct = lb_json_int(js, "cpu_pct", 0);
+    t->ram_pct = lb_json_int(js, "ram_pct", 0);
 }
 
 static void hud_ascii_sanitize(const char *in, char *out, size_t cap) {
